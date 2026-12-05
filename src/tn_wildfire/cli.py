@@ -355,6 +355,25 @@ def train(version: str = typer.Option("p6-v1", help="model version / output name
 
 
 @app.command()
+def benchmark(version: str = "p6-v1") -> None:
+    """Extra model families on the same samples/features/split -> reports/metrics/<version>_benchmark.json."""
+    import json
+
+    import pandas as pd
+
+    from tn_wildfire.models import benchmark as bm
+
+    rep = get_settings().reports_dir
+    main = json.loads((rep / "metrics" / f"{version}.json").read_text(encoding="utf-8"))
+    df = pd.read_parquet(_data("interim", "samples.parquet"))
+    res = bm.run(df, main["features"], load_config("model"))
+    (rep / "metrics" / f"{version}_benchmark.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
+    tab = bm.table(res, main)
+    tab.to_csv(rep / "tables" / f"{version}_benchmark.csv", index=False)
+    log.info("benchmark:\n%s", tab.to_string(index=False))
+
+
+@app.command()
 def maps(version: str = "p6-v1", years: str = "2020,2021,2022,2023,2024,2025,2026") -> None:
     """Monthly susceptibility for May-Oct of each year, season means, classes, disagreement, burned-area check."""
     import json

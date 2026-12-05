@@ -1,0 +1,1411 @@
+{
+  "note": "relative susceptibility (1:2 sampling), not probability",
+  "seasons": {
+    "2020": {
+      "modis": {
+        "rf": {
+          "n_cells": 59573,
+          "n_burned": 277,
+          "auc": 0.7972648327621712,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.1969516391653937,
+              "share_of_burned": 0.0
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.17831903714770114,
+              "share_of_burned": 0.01444043321299639
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.1976230842831484,
+              "share_of_burned": 0.11552346570397112
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.21274738556057274,
+              "share_of_burned": 0.2743682310469314
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.21435885384318398,
+              "share_of_burned": 0.5956678700361011
+            }
+          ]
+        },
+        "xgb": {
+          "n_cells": 59573,
+          "n_burned": 277,
+          "auc": 0.8051202703782139,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.22025078475148138,
+              "share_of_burned": 0.0
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.19700199754922532,
+              "share_of_burned": 0.007220216606498195
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.18441240159132494,
+              "share_of_burned": 0.10108303249097472
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.20467325801957262,
+              "share_of_burned": 0.34657039711191334
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.19366155808839575,
+              "share_of_burned": 0.5451263537906137
+            }
+          ]
+        },
+        "mlp": {
+          "n_cells": 59573,
+          "n_burned": 277,
+          "auc": 0.6606513415653414,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.16005572994477363,
+              "share_of_burned": 0.032490974729241874
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.18869286421701106,
+              "share_of_burned": 0.1552346570397112
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.19329226327363067,
+              "share_of_burned": 0.1371841155234657
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.2198311315528847,
+              "share_of_burned": 0.21299638989169675
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.23812801101169992,
+              "share_of_burned": 0.4620938628158845
+            }
+          ]
+        }
+      },
+      "viirs": {
+        "rf": {
+          "n_cells": 59573,
+          "n_burned": 329,
+          "auc": 0.8483776023693883,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.1969516391653937,
+              "share_of_burned": 0.0
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.17831903714770114,
+              "share_of_burned": 0.0121580547112462
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.1976230842831484,
+              "share_of_burned": 0.060790273556231005
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.21274738556057274,
+              "share_of_burned": 0.20364741641337386
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.21435885384318398,
+              "share_of_burned": 0.723404255319149
+            }
+          ]
+        },
+        "xgb": {
+          "n_cells": 59573,
+          "n_burned": 329,
+          "auc": 0.8489263093909295,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.22025078475148138,
+              "share_of_burned": 0.0
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.19700199754922532,
+              "share_of_burned": 0.0060790273556231
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.18441240159132494,
+              "share_of_burned": 0.060790273556231005
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.20467325801957262,
+              "share_of_burned": 0.24620060790273557
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.19366155808839575,
+              "share_of_burned": 0.6869300911854104
+            }
+          ]
+        },
+        "mlp": {
+          "n_cells": 59573,
+          "n_burned": 329,
+          "auc": 0.7300976344493814,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.16005572994477363,
+              "share_of_burned": 0.0182370820668693
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.18869286421701106,
+              "share_of_burned": 0.12158054711246201
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.19329226327363067,
+              "share_of_burned": 0.0972644376899696
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.2198311315528847,
+              "share_of_burned": 0.14893617021276595
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.23812801101169992,
+              "share_of_burned": 0.6139817629179332
+            }
+          ]
+        }
+      }
+    },
+    "2021": {
+      "modis": {
+        "rf": {
+          "n_cells": 59573,
+          "n_burned": 802,
+          "auc": 0.7018028595795397,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.20341429842378259,
+              "share_of_burned": 0.0012468827930174563
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.20077887633659544,
+              "share_of_burned": 0.02369077306733167
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.18400953452067212,
+              "share_of_burned": 0.19201995012468828
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.21586960535813204,
+              "share_of_burned": 0.5286783042394015
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.1959276853608178,
+              "share_of_burned": 0.2543640897755611
+            }
+          ]
+        },
+        "xgb": {
+          "n_cells": 59573,
+          "n_burned": 802,
+          "auc": 0.7124961986315627,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.20228962785154347,
+              "share_of_burned": 0.004987531172069825
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.19649841371090931,
+              "share_of_burned": 0.03740648379052369
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.1810048176187199,
+              "share_of_burned": 0.17581047381546136
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.20262535041042082,
+              "share_of_burned": 0.4102244389027431
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.2175817904084065,
+              "share_of_burned": 0.371571072319202
+            }
+          ]
+        },
+        "mlp": {
+          "n_cells": 59573,
+          "n_burned": 802,
+          "auc": 0.538761504297652,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.20108102663958505,
+              "share_of_burned": 0.06359102244389027
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.20108102663958505,
+              "share_of_burned": 0.22942643391521197
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.1949037315562419,
+              "share_of_burned": 0.30798004987531175
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.20680509626844376,
+              "share_of_burned": 0.27805486284289277
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.19612911889614423,
+              "share_of_burned": 0.12094763092269327
+            }
+          ]
+        }
+      },
+      "viirs": {
+        "rf": {
+          "n_cells": 59573,
+          "n_burned": 791,
+          "auc": 0.7056065241984988,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.20341429842378259,
+              "share_of_burned": 0.0025284450063211127
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.20077887633659544,
+              "share_of_burned": 0.02654867256637168
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.18400953452067212,
+              "share_of_burned": 0.18836915297092288
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.21586960535813204,
+              "share_of_burned": 0.506953223767383
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.1959276853608178,
+              "share_of_burned": 0.27560050568900124
+            }
+          ]
+        },
+        "xgb": {
+          "n_cells": 59573,
+          "n_burned": 791,
+          "auc": 0.716643157401616,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.20228962785154347,
+              "share_of_burned": 0.0037926675094816687
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.19649841371090931,
+              "share_of_burned": 0.040455120101137804
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.1810048176187199,
+              "share_of_burned": 0.1731984829329962
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.20262535041042082,
+              "share_of_burned": 0.40328697850821743
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.2175817904084065,
+              "share_of_burned": 0.37926675094816686
+            }
+          ]
+        },
+        "mlp": {
+          "n_cells": 59573,
+          "n_burned": 791,
+          "auc": 0.5474050855631004,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.20108102663958505,
+              "share_of_burned": 0.051833122629582805
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.20108102663958505,
+              "share_of_burned": 0.22629582806573956
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.1949037315562419,
+              "share_of_burned": 0.3223767383059418
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.20680509626844376,
+              "share_of_burned": 0.27054361567635904
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.19612911889614423,
+              "share_of_burned": 0.12895069532237674
+            }
+          ]
+        }
+      }
+    },
+    "2022": {
+      "modis": {
+        "rf": {
+          "n_cells": 59573,
+          "n_burned": 709,
+          "auc": 0.6152442880934024,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.22948315512060832,
+              "share_of_burned": 0.056417489421720736
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.18704782367851208,
+              "share_of_burned": 0.32016925246826516
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.16332902489382775,
+              "share_of_burned": 0.09873060648801128
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.1711177882597821,
+              "share_of_burned": 0.0846262341325811
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.24902220804726974,
+              "share_of_burned": 0.4400564174894217
+            }
+          ]
+        },
+        "xgb": {
+          "n_cells": 59573,
+          "n_burned": 709,
+          "auc": 0.6034209500534999,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.2519429943095026,
+              "share_of_burned": 0.14809590973201692
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.20103066825575344,
+              "share_of_burned": 0.2637517630465444
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.16193577627448677,
+              "share_of_burned": 0.07052186177715092
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.15825961425477986,
+              "share_of_burned": 0.09449929478138223
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.2268309469054773,
+              "share_of_burned": 0.4231311706629055
+            }
+          ]
+        },
+        "mlp": {
+          "n_cells": 59573,
+          "n_burned": 709,
+          "auc": 0.5060354752376063,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.18706460980645595,
+              "share_of_burned": 0.16502115655853314
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.16564551055008142,
+              "share_of_burned": 0.2820874471086037
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.15980393802561563,
+              "share_of_burned": 0.05077574047954866
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.19262081815587598,
+              "share_of_burned": 0.1227080394922426
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.294865123461971,
+              "share_of_burned": 0.37940761636107195
+            }
+          ]
+        }
+      },
+      "viirs": {
+        "rf": {
+          "n_cells": 59573,
+          "n_burned": 761,
+          "auc": 0.6319200770972662,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.22948315512060832,
+              "share_of_burned": 0.06044678055190539
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.18704782367851208,
+              "share_of_burned": 0.2943495400788436
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.16332902489382775,
+              "share_of_burned": 0.08672798948751642
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.1711177882597821,
+              "share_of_burned": 0.08015768725361366
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.24902220804726974,
+              "share_of_burned": 0.4783180026281209
+            }
+          ]
+        },
+        "xgb": {
+          "n_cells": 59573,
+          "n_burned": 761,
+          "auc": 0.6179406452758038,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.2519429943095026,
+              "share_of_burned": 0.1498028909329829
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.20103066825575344,
+              "share_of_burned": 0.2352168199737188
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.16193577627448677,
+              "share_of_burned": 0.07490144546649145
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.15825961425477986,
+              "share_of_burned": 0.08015768725361366
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.2268309469054773,
+              "share_of_burned": 0.45992115637319314
+            }
+          ]
+        },
+        "mlp": {
+          "n_cells": 59573,
+          "n_burned": 761,
+          "auc": 0.5236942557692688,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.18706460980645595,
+              "share_of_burned": 0.1590013140604468
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.16564551055008142,
+              "share_of_burned": 0.2536136662286465
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.15980393802561563,
+              "share_of_burned": 0.04730617608409987
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.19262081815587598,
+              "share_of_burned": 0.14848883048620237
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.294865123461971,
+              "share_of_burned": 0.3915900131406045
+            }
+          ]
+        }
+      }
+    },
+    "2023": {
+      "modis": {
+        "rf": {
+          "n_cells": 59573,
+          "n_burned": 671,
+          "auc": 0.6709351550664796,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.18661138435197153,
+              "share_of_burned": 0.0029806259314456036
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.2645997347791785,
+              "share_of_burned": 0.30998509687034276
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.20527755862555183,
+              "share_of_burned": 0.044709388971684055
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.16799556846222283,
+              "share_of_burned": 0.27123695976154993
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.1755157537810753,
+              "share_of_burned": 0.3710879284649776
+            }
+          ]
+        },
+        "xgb": {
+          "n_cells": 59573,
+          "n_burned": 671,
+          "auc": 0.6969673945269976,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.23064139794873517,
+              "share_of_burned": 0.011922503725782414
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.20280999781780337,
+              "share_of_burned": 0.23248882265275708
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.1787554764742417,
+              "share_of_burned": 0.11028315946348734
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.19060648280261192,
+              "share_of_burned": 0.17138599105812222
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.19718664495660787,
+              "share_of_burned": 0.47391952309985097
+            }
+          ]
+        },
+        "mlp": {
+          "n_cells": 59573,
+          "n_burned": 671,
+          "auc": 0.5504439261333876,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.30621254595202524,
+              "share_of_burned": 0.2533532041728763
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.27076024373457774,
+              "share_of_burned": 0.16393442622950818
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.1695902506168902,
+              "share_of_burned": 0.34277198211624443
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.13554798314672756,
+              "share_of_burned": 0.19076005961251863
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.11788897654977926,
+              "share_of_burned": 0.04918032786885246
+            }
+          ]
+        }
+      },
+      "viirs": {
+        "rf": {
+          "n_cells": 59573,
+          "n_burned": 647,
+          "auc": 0.6844596589094194,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.18661138435197153,
+              "share_of_burned": 0.0030911901081916537
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.2645997347791785,
+              "share_of_burned": 0.28593508500772796
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.20527755862555183,
+              "share_of_burned": 0.017001545595054096
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.16799556846222283,
+              "share_of_burned": 0.2982998454404946
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.1755157537810753,
+              "share_of_burned": 0.3956723338485317
+            }
+          ]
+        },
+        "xgb": {
+          "n_cells": 59573,
+          "n_burned": 647,
+          "auc": 0.7130344920601172,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.23064139794873517,
+              "share_of_burned": 0.00927357032457496
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.20280999781780337,
+              "share_of_burned": 0.2241112828438949
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.1787554764742417,
+              "share_of_burned": 0.08191653786707882
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.19060648280261192,
+              "share_of_burned": 0.17156105100463678
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.19718664495660787,
+              "share_of_burned": 0.5131375579598145
+            }
+          ]
+        },
+        "mlp": {
+          "n_cells": 59573,
+          "n_burned": 647,
+          "auc": 0.5728353341400455,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.30621254595202524,
+              "share_of_burned": 0.23802163833075735
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.27076024373457774,
+              "share_of_burned": 0.12364760432766615
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.1695902506168902,
+              "share_of_burned": 0.3693972179289026
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.13554798314672756,
+              "share_of_burned": 0.20556414219474498
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.11788897654977926,
+              "share_of_burned": 0.0633693972179289
+            }
+          ]
+        }
+      }
+    },
+    "2024": {
+      "modis": {
+        "rf": {
+          "n_cells": 59573,
+          "n_burned": 47,
+          "auc": 0.7008739610297234,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.1376630352676548,
+              "share_of_burned": 0.0
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.20490826381078678,
+              "share_of_burned": 0.0
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.20950766286740638,
+              "share_of_burned": 0.10638297872340426
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.21942826448223188,
+              "share_of_burned": 0.574468085106383
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.22849277357192016,
+              "share_of_burned": 0.3191489361702128
+            }
+          ]
+        },
+        "xgb": {
+          "n_cells": 59573,
+          "n_burned": 47,
+          "auc": 0.8047136205813159,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.24811575713830092,
+              "share_of_burned": 0.0
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.18659459822402766,
+              "share_of_burned": 0.02127659574468085
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.1833548755308613,
+              "share_of_burned": 0.0425531914893617
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.18184412401591324,
+              "share_of_burned": 0.3404255319148936
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.20009064509089688,
+              "share_of_burned": 0.5957446808510638
+            }
+          ]
+        },
+        "mlp": {
+          "n_cells": 59573,
+          "n_burned": 47,
+          "auc": 0.5656469799358191,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.1834555922985245,
+              "share_of_burned": 0.0
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.19154650596746847,
+              "share_of_burned": 0.10638297872340426
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.17514645896631023,
+              "share_of_burned": 0.46808510638297873
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.1958437547210985,
+              "share_of_burned": 0.2553191489361702
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.2540076880465983,
+              "share_of_burned": 0.1702127659574468
+            }
+          ]
+        }
+      },
+      "viirs": {
+        "rf": {
+          "n_cells": 59573,
+          "n_burned": 47,
+          "auc": 0.7086057871368205,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.1376630352676548,
+              "share_of_burned": 0.0
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.20490826381078678,
+              "share_of_burned": 0.0
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.20950766286740638,
+              "share_of_burned": 0.14893617021276595
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.21942826448223188,
+              "share_of_burned": 0.44680851063829785
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.22849277357192016,
+              "share_of_burned": 0.40425531914893614
+            }
+          ]
+        },
+        "xgb": {
+          "n_cells": 59573,
+          "n_burned": 47,
+          "auc": 0.8014066444056986,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.24811575713830092,
+              "share_of_burned": 0.0
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.18659459822402766,
+              "share_of_burned": 0.0425531914893617
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.1833548755308613,
+              "share_of_burned": 0.06382978723404255
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.18184412401591324,
+              "share_of_burned": 0.3191489361702128
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.20009064509089688,
+              "share_of_burned": 0.574468085106383
+            }
+          ]
+        },
+        "mlp": {
+          "n_cells": 59573,
+          "n_burned": 47,
+          "auc": 0.5797874127593807,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.1834555922985245,
+              "share_of_burned": 0.0
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.19154650596746847,
+              "share_of_burned": 0.10638297872340426
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.17514645896631023,
+              "share_of_burned": 0.46808510638297873
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.1958437547210985,
+              "share_of_burned": 0.19148936170212766
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.2540076880465983,
+              "share_of_burned": 0.23404255319148937
+            }
+          ]
+        }
+      }
+    },
+    "2025": {
+      "modis": {
+        "rf": {
+          "n_cells": 59573,
+          "n_burned": 269,
+          "auc": 0.49041063448769046,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.15241804173031406,
+              "share_of_burned": 0.01486988847583643
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.22416195256240243,
+              "share_of_burned": 0.4312267657992565
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.19285582394709014,
+              "share_of_burned": 0.26394052044609667
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.2214090275796082,
+              "share_of_burned": 0.08550185873605948
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.20915515418058517,
+              "share_of_burned": 0.20446096654275092
+            }
+          ]
+        },
+        "xgb": {
+          "n_cells": 59573,
+          "n_burned": 269,
+          "auc": 0.5197631434177976,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.19522266798717539,
+              "share_of_burned": 0.048327137546468404
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.21618854178906552,
+              "share_of_burned": 0.3271375464684015
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.1991170496701526,
+              "share_of_burned": 0.30855018587360594
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.18954895674214828,
+              "share_of_burned": 0.16356877323420074
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.1999227838114582,
+              "share_of_burned": 0.1524163568773234
+            }
+          ]
+        },
+        "mlp": {
+          "n_cells": 59573,
+          "n_burned": 269,
+          "auc": 0.44365093573682723,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.18936430933476575,
+              "share_of_burned": 0.1412639405204461
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.20747654138619845,
+              "share_of_burned": 0.40148698884758366
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.21160592886038979,
+              "share_of_burned": 0.18587360594795538
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.21551709667131083,
+              "share_of_burned": 0.15985130111524162
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.1760361237473352,
+              "share_of_burned": 0.11152416356877323
+            }
+          ]
+        }
+      },
+      "viirs": {
+        "rf": {
+          "n_cells": 59573,
+          "n_burned": 267,
+          "auc": 0.38406374808948096,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.15241804173031406,
+              "share_of_burned": 0.0299625468164794
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.22416195256240243,
+              "share_of_burned": 0.6591760299625468
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.19285582394709014,
+              "share_of_burned": 0.1647940074906367
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.2214090275796082,
+              "share_of_burned": 0.02247191011235955
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.20915515418058517,
+              "share_of_burned": 0.12359550561797752
+            }
+          ]
+        },
+        "xgb": {
+          "n_cells": 59573,
+          "n_burned": 267,
+          "auc": 0.4543973735659818,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.19522266798717539,
+              "share_of_burned": 0.0749063670411985
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.21618854178906552,
+              "share_of_burned": 0.40074906367041196
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.1991170496701526,
+              "share_of_burned": 0.3445692883895131
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.18954895674214828,
+              "share_of_burned": 0.0749063670411985
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.1999227838114582,
+              "share_of_burned": 0.10486891385767791
+            }
+          ]
+        },
+        "mlp": {
+          "n_cells": 59573,
+          "n_burned": 267,
+          "auc": 0.3506564253624729,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.18936430933476575,
+              "share_of_burned": 0.2247191011235955
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.20747654138619845,
+              "share_of_burned": 0.49812734082397003
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.21160592886038979,
+              "share_of_burned": 0.12359550561797752
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.21551709667131083,
+              "share_of_burned": 0.0898876404494382
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.1760361237473352,
+              "share_of_burned": 0.06367041198501873
+            }
+          ]
+        }
+      }
+    },
+    "2026": {
+      "modis": {
+        "rf": {
+          "n_cells": 59573,
+          "n_burned": 2548,
+          "auc": 0.41870359333157603,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.014486428415557383,
+              "share_of_burned": 0.0
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.11406173937857754,
+              "share_of_burned": 0.08437990580847723
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.32430799187551407,
+              "share_of_burned": 0.5231554160125589
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.3288402464203582,
+              "share_of_burned": 0.2774725274725275
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.2183035939099928,
+              "share_of_burned": 0.11499215070643642
+            }
+          ]
+        },
+        "xgb": {
+          "n_cells": 59573,
+          "n_burned": 2548,
+          "auc": 0.4398986508575035,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.07191177211152704,
+              "share_of_burned": 0.04905808477237049
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.18738354623738943,
+              "share_of_burned": 0.23076923076923078
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.27502392023232003,
+              "share_of_burned": 0.3857927786499215
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.275275712151478,
+              "share_of_burned": 0.2217425431711146
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.19040504926728552,
+              "share_of_burned": 0.11263736263736264
+            }
+          ]
+        },
+        "mlp": {
+          "n_cells": 59573,
+          "n_burned": 2548,
+          "auc": 0.3172206928162962,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.14031524348278582,
+              "share_of_burned": 0.2708006279434851
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.15221660819498767,
+              "share_of_burned": 0.35086342229199374
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.14135598341530559,
+              "share_of_burned": 0.11577708006279434
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.20965873801890117,
+              "share_of_burned": 0.0945839874411303
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.35645342688801973,
+              "share_of_burned": 0.16797488226059654
+            }
+          ]
+        }
+      },
+      "viirs": {
+        "rf": {
+          "n_cells": 59573,
+          "n_burned": 2541,
+          "auc": 0.4102541299266582,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.014486428415557383,
+              "share_of_burned": 0.0
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.11406173937857754,
+              "share_of_burned": 0.08618654073199528
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.32430799187551407,
+              "share_of_burned": 0.5324675324675324
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.3288402464203582,
+              "share_of_burned": 0.2798110979929162
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.2183035939099928,
+              "share_of_burned": 0.10153482880755609
+            }
+          ]
+        },
+        "xgb": {
+          "n_cells": 59573,
+          "n_burned": 2541,
+          "auc": 0.4361189702513234,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.07191177211152704,
+              "share_of_burned": 0.051554506099960644
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.18738354623738943,
+              "share_of_burned": 0.21881149153876425
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.27502392023232003,
+              "share_of_burned": 0.40456513183785914
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.275275712151478,
+              "share_of_burned": 0.21605667060212513
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.19040504926728552,
+              "share_of_burned": 0.10901219992129083
+            }
+          ]
+        },
+        "mlp": {
+          "n_cells": 59573,
+          "n_burned": 2541,
+          "auc": 0.31472076144524785,
+          "per_class": [
+            {
+              "class": 1,
+              "share_of_forest": 0.14031524348278582,
+              "share_of_burned": 0.2676111767020858
+            },
+            {
+              "class": 2,
+              "share_of_forest": 0.15221660819498767,
+              "share_of_burned": 0.3754427390791027
+            },
+            {
+              "class": 3,
+              "share_of_forest": 0.14135598341530559,
+              "share_of_burned": 0.1058638331365604
+            },
+            {
+              "class": 4,
+              "share_of_forest": 0.20965873801890117,
+              "share_of_burned": 0.07241243604879968
+            },
+            {
+              "class": 5,
+              "share_of_forest": 0.35645342688801973,
+              "share_of_burned": 0.1786698150334514
+            }
+          ]
+        }
+      }
+    }
+  },
+  "breaks": {
+    "rf": [
+      0.12709192633628846,
+      0.22135836482048038,
+      0.2993837416172028,
+      0.377885240316391
+    ],
+    "xgb": [
+      0.04313806891441346,
+      0.10686887055635456,
+      0.21113063991069794,
+      0.3717691838741304
+    ],
+    "mlp": [
+      0.09454329907894135,
+      0.1890086352825165,
+      0.2712288200855255,
+      0.3743598461151124
+    ]
+  }
+}
