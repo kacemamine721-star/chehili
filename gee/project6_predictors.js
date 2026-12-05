@@ -6,7 +6,7 @@
  *   - static_250m   : aoi, gov_id, terrain, WorldCover fractions, forest_frac, lc_major, pop_log
  *   - cube_YYYY_MM  : 15 monthly predictors of one calendar month (used for samples of the NEXT month)
  *
- * Datasets checked on 2026-12-05 (docs/DECISIONS.md, D-004 to D-006).
+ * Dataset IDs checked against the Earth Engine catalog on 2026-12-05.
  */
 
 // ---------------------------------------------------------------- grid and study area

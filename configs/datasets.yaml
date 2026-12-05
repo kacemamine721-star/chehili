@@ -1,5 +1,5 @@
 # Data sources. IDs and bands verified against the live Earth Engine catalog on 2026-12-05
-# (see docs/DECISIONS.md D-004). Change only after re-checking the catalog.
+# Change only after re-checking the catalog.
 
 firms:
   api: https://firms.modaps.eosdis.nasa.gov/api/area/csv

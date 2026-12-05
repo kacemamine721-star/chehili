@@ -1,3 +1,8 @@
+# private (kept locally, not published)
+report/
+docs/
+CLAUDE.md
+
 # secrets
 .env
 *.json.key
@@ -20,16 +25,6 @@ outputs/maps/
 # hand-in bundle, rebuilt by `tn-wildfire export`
 outputs/deliverables/
 
-# LaTeX build files (report/main.pdf is tracked)
-report/*.aux
-report/*.bbl
-report/*.blg
-report/*.fdb_latexmk
-report/*.fls
-report/*.log
-report/*.out
-report/*.toc
-report/*.synctex.gz
 
 # python
 __pycache__/
