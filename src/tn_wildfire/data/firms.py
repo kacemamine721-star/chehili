@@ -128,6 +128,7 @@ def load_hotspots(csv_paths: list[Path]) -> pd.DataFrame:
     df["is_sp"] = df["source"].str.endswith("_SP")
     df = df.sort_values("is_sp", ascending=False)
     df["satellite"] = df["satellite"].astype(str)
+    df["version"] = df["version"].astype(str)  # SP: 2 / 2.0; NRT: "2.0NRT" (mixed types break parquet)
     df = df.drop_duplicates(subset=["latitude", "longitude", "acq_datetime", "satellite"], keep="first")
     # Consistent sensor set over time: NRT rows (any satellite, incl. NOAA-21) are used only after the end
     # of the SP archive, so earlier years are never compared with a period observed by an extra satellite.

@@ -327,10 +327,14 @@ def monthly_image(year: int, month: int):
     return ee.Image.cat([era_m, ch_m, lst, vi_m]).select(MONTHLY_BANDS).toFloat()
 
 
-def burned_months_available(year: int, months: list[int]) -> list[int]:
+# burned-area products: collection key in configs/datasets.yaml and burn-date band name
+BURNED_PRODUCTS = {"modis": ("burned", "BurnDate"), "viirs": ("burned_viirs", "Burn_Date")}
+
+
+def burned_months_available(year: int, months: list[int], product: str = "modis") -> list[int]:
     import ee
 
-    col = ee.ImageCollection(_ds()["burned"])
+    col = ee.ImageCollection(_ds()[BURNED_PRODUCTS[product][0]])
     sizes = ee.List(
         [
             col.filterDate(
@@ -342,19 +346,27 @@ def burned_months_available(year: int, months: list[int]) -> list[int]:
     return [m for m, n in zip(months, sizes, strict=True) if n > 0]
 
 
-def burned_image(year: int, months: list[int]):
-    """MCD64A1 burned flag (1/0) for each month, bands 'ba_MM'. Unmapped pixels stay masked (NODATA).
+def burned_image(year: int, months: list[int], product: str = "modis"):
+    """Monthly burned flag for MCD64A1 ("modis") or VNP64A1 ("viirs"), bands 'ba_MM'.
 
+    1 = burn date in the month, 0 = mapped land without burn, masked (NODATA) = water or no valid
+    observation. Both products mask unburned pixels in the burn-date band; the QA band (bit 0 land,
+    bit 1 valid data) tells unburned land apart from unmapped pixels (checked 2026-12-05, D-007).
     Only pass months returned by `burned_months_available`.
     """
     import ee
 
-    col = ee.ImageCollection(_ds()["burned"]).select("BurnDate")
+    key, band = BURNED_PRODUCTS[product]
+    col = ee.ImageCollection(_ds()[key])
     bands = []
     for m in months:
         s = ee.Date.fromYMD(year, m, 1)
-        img = col.filterDate(s, s.advance(1, "month")).first()
-        bands.append(ee.Image(img).gt(0).rename(f"ba_{m:02d}"))
+        img = ee.Image(col.filterDate(s, s.advance(1, "month")).first())
+        mapped = img.select("QA").bitwiseAnd(3).eq(3)
+        # Built from the QA band: a flag derived from the burn-date band itself comes back fully masked
+        # when resampled to the grid by getDownloadURL (tested 2026-12-05), even after unmask(0).
+        flag = mapped.multiply(0).where(img.select(band).gt(0), 1).updateMask(mapped)
+        bands.append(flag.rename(f"ba_{m:02d}"))
     return ee.Image.cat(bands).toFloat()
 
 

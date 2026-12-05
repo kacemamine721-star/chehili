@@ -33,7 +33,13 @@ MODEL_LABEL = {"rf": "Random forest", "xgb": "XGBoost", "mlp": "MLP (ANN)"}
 MODEL_COLOR = {"rf": OKABE[0], "xgb": OKABE[1], "mlp": OKABE[2]}
 
 
-def _map_decor(ax, grid: Grid) -> None:
+def _land(ax, govs, grid: Grid) -> None:
+    """Governorates as light-grey land under the raster layers (non-forest land shows grey, no grid rectangle)."""
+    govs.to_crs(grid.crs).plot(ax=ax, color="#e6e6e6", edgecolor="none", zorder=0)
+
+
+def _map_decor(ax, grid: Grid, govs=None, margin_m: float = 3000.0) -> None:
+    """Scale bar, north arrow, no frame; zoom to the governorates (not to the computation grid)."""
     from matplotlib_scalebar.scalebar import ScaleBar
 
     ax.add_artist(
@@ -41,8 +47,8 @@ def _map_decor(ax, grid: Grid) -> None:
     )
     ax.annotate(
         "N",
-        xy=(0.95, 0.95),
-        xytext=(0.95, 0.83),
+        xy=(0.94, 0.62),
+        xytext=(0.94, 0.50),
         xycoords="axes fraction",
         ha="center",
         va="center",
@@ -50,10 +56,19 @@ def _map_decor(ax, grid: Grid) -> None:
         fontweight="bold",
         arrowprops={"facecolor": "black", "width": 4, "headwidth": 12},
     )
-    ax.set_xlim(grid.x0, grid.x0 + grid.width * grid.cell)
-    ax.set_ylim(grid.y0 - grid.height * grid.cell, grid.y0)
+    if govs is not None:
+        x0, y0, x1, y1 = govs.to_crs(grid.crs).total_bounds
+        ax.set_xlim(x0 - margin_m, x1 + margin_m)
+        ax.set_ylim(y0 - margin_m, y1 + margin_m)
+    else:
+        ax.set_xlim(grid.x0, grid.x0 + grid.width * grid.cell)
+        ax.set_ylim(grid.y0 - grid.height * grid.cell, grid.y0)
     ax.set_xticks([])
     ax.set_yticks([])
+    ax.set_xlabel("")
+    ax.set_ylabel("")
+    for spine in ax.spines.values():
+        spine.set_visible(False)
     ax.set_aspect("equal")
 
 
@@ -66,6 +81,7 @@ def fig1_study_area(
 ) -> Path:
     """Governorates, forest cells, fire samples coloured by train / test / 2026 period."""
     fig, ax = plt.subplots(figsize=(8, 9))
+    _land(ax, govs, grid)
     ax.imshow(
         np.where(forest, 1, np.nan),
         extent=_extent(grid),
@@ -103,8 +119,9 @@ def fig1_study_area(
                 label=f"Fires {min(years)}-{max(years)} ({name}, n={len(f)})",
             )
     ax.plot([], [], "s", color="#9ccc9c", ms=10, label="Forest cell (tree + shrub >= 50 %)")
-    ax.legend(loc="lower right", framealpha=0.9)
-    _map_decor(ax, grid)
+    ax.plot([], [], "s", color="#e6e6e6", ms=10, label="Other land (not modelled)")
+    ax.legend(loc="upper left", framealpha=0.9)
+    _map_decor(ax, grid, govs)
     ax.set_title("Study area: five governorates of Northern Tunisia (EPSG:32632, 250 m grid)")
     return _save(fig, out)
 
@@ -191,6 +208,7 @@ def fig6_maps(grid: Grid, season: np.ndarray, names: list[str], govs, title: str
     fig, axes = plt.subplots(2, 2, figsize=(14, 15))
     gb = govs.to_crs(grid.crs)
     for ax, name in zip(axes.flat[:3], MODEL_LABEL, strict=True):
+        _land(ax, govs, grid)
         im = ax.imshow(
             season[names.index(f"susc_{name}")],
             extent=_extent(grid),
@@ -200,15 +218,16 @@ def fig6_maps(grid: Grid, season: np.ndarray, names: list[str], govs, title: str
             interpolation="nearest",
         )
         gb.boundary.plot(ax=ax, color="#333333", linewidth=0.8)
-        _map_decor(ax, grid)
+        _map_decor(ax, grid, govs)
         ax.set_title(f"{MODEL_LABEL[name]}: relative susceptibility")
     fig.colorbar(im, ax=axes.flat[:3].tolist(), shrink=0.5, label="Susceptibility (0-1, not a probability)")
     ax = axes.flat[3]
     d = season[names.index("disagreement_sd")]
     vmax = float(np.nanpercentile(d, 99))
+    _land(ax, govs, grid)
     im2 = ax.imshow(d, extent=_extent(grid), cmap="magma", vmin=0, vmax=vmax, interpolation="nearest")
     gb.boundary.plot(ax=ax, color="#333333", linewidth=0.8)
-    _map_decor(ax, grid)
+    _map_decor(ax, grid, govs)
     ax.set_title("Model disagreement (SD across the 3 models)")
     fig.colorbar(im2, ax=ax, shrink=0.8, label="SD of susceptibility")
     fig.suptitle(title)
@@ -221,6 +240,7 @@ def class_map(
     """Five risk classes (sequential single-hue) with MODIS burned cells outlined."""
     cmap = ListedColormap(["#fff5eb", "#fdbe85", "#fd8d3c", "#d94701", "#8c2d04"])
     fig, ax = plt.subplots(figsize=(8, 9))
+    _land(ax, govs, grid)
     ax.imshow(
         np.where(classes > 0, classes, np.nan),
         extent=_extent(grid),
@@ -241,8 +261,8 @@ def class_map(
     for k, lab in enumerate(["Very low", "Low", "Moderate", "High", "Very high"]):
         ax.plot([], [], "s", ms=10, color=cmap(k), label=lab)
     govs.to_crs(grid.crs).boundary.plot(ax=ax, color="#333333", linewidth=0.8)
-    ax.legend(loc="lower right", framealpha=0.9)
-    _map_decor(ax, grid)
+    ax.legend(loc="upper left", framealpha=0.9)
+    _map_decor(ax, grid, govs)
     ax.set_title(title)
     return _save(fig, out)
 

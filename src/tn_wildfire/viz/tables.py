@@ -146,16 +146,18 @@ def external(metrics: dict) -> pd.DataFrame | None:
 
 def burned_area(maps_metrics: dict) -> pd.DataFrame:
     rows = []
-    for year, d in maps_metrics["seasons"].items():
-        for n, v in d.items():
-            hi = sum(c["share_of_burned"] or 0 for c in v["per_class"] if c["class"] >= 4)
-            rows.append(
-                {
-                    "season": year,
-                    "model": MODELS[n],
-                    "burned forest cells": v["n_burned"],
-                    "AUC vs MCD64A1": None if v["auc"] is None else round(v["auc"], 3),
-                    "burned share in High+Very high": round(hi, 3),
-                }
-            )
+    for year, prods in maps_metrics["seasons"].items():
+        for product, d in prods.items():
+            for n, v in d.items():
+                hi = sum(c["share_of_burned"] or 0 for c in v["per_class"] if c["class"] >= 4)
+                rows.append(
+                    {
+                        "season": year,
+                        "burned-area product": {"modis": "MCD64A1", "viirs": "VNP64A1"}[product],
+                        "model": MODELS[n],
+                        "burned forest cells": v["n_burned"],
+                        "AUC": None if v["auc"] is None else round(v["auc"], 3),
+                        "burned share in High+Very high": round(hi, 3),
+                    }
+                )
     return pd.DataFrame(rows)

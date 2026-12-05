@@ -28,6 +28,7 @@ ee:
   worldpop: WorldPop/GP/100m/R2025A/v1/pop   # GP/100m/pop is deprecated (D-004)
   dem: USGS/SRTMGL1_003
   burned: MODIS/061/MCD64A1
+  burned_viirs: NASA/VIIRS/002/VNP64A1
 
 osm:
   url: https://download.geofabrik.de/africa/tunisia/tunisia-latest-free.shp.zip   # moved under africa/tunisia/ (D-004)

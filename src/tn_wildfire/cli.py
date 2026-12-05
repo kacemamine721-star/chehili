@@ -97,20 +97,24 @@ def cube(
 
 
 @app.command()
-def burned(years: str = "2020,2021,2022,2023,2024,2025,2026") -> None:
-    """Download MCD64A1 monthly burned flags (May-Oct) to data/cube/burned_YYYY.tif."""
+def burned(years: str = "2020,2021,2022,2023,2024,2025,2026", product: str = "modis") -> None:
+    """Monthly burned flags (May-Oct) from MCD64A1 (modis) or VNP64A1 (viirs) -> data/cube/burned[_viirs]_YYYY.tif."""
     from tn_wildfire.data import gee
 
     gee.init()
     grid = _grid()
     for y in map(int, years.split(",")):
-        ms = gee.burned_months_available(y, [5, 6, 7, 8, 9, 10])
+        ms = gee.burned_months_available(y, [5, 6, 7, 8, 9, 10], product)
         if not ms:
-            log.warning("no MCD64A1 months for %s", y)
+            log.warning("no %s burned-area months for %s", product, y)
             continue
         gee.download(
-            gee.burned_image(y, ms), grid, [f"ba_{m:02d}" for m in ms], _data("cube", f"burned_{y}.tif")
+            gee.burned_image(y, ms, product), grid, [f"ba_{m:02d}" for m in ms], _burned_path(y, product)
         )
+
+
+def _burned_path(year: int, product: str = "modis"):
+    return _data("cube", f"burned_{year}.tif" if product == "modis" else f"burned_{product}_{year}.tif")
 
 
 # --------------------------------------------------------------------------------------------------------
@@ -407,14 +411,16 @@ def maps(version: str = "p6-v1", years: str = "2020,2021,2022,2023,2024,2025,202
             out / f"class_{y}.tif", grid, classes, band_names=[f"class_{n}" for n in models], nodata=0
         )
         report["seasons"][y] = {}
-        bpath = _data("cube", f"burned_{y}.tif")
-        if bpath.exists():
+        for product in ["modis", "viirs"]:
+            bpath = _burned_path(y, product)
+            if not bpath.exists():
+                continue
             b, _ = read_raster(bpath, grid)
             burned = np.where(mask, np.nanmax(b, axis=0), np.nan)
-            for i, n in enumerate(models):
-                report["seasons"][y][n] = mp.burned_validation(
-                    np.where(mask, d[n], np.nan), burned, classes[i], ncls
-                )
+            report["seasons"][y][product] = {
+                n: mp.burned_validation(np.where(mask, d[n], np.nan), burned, classes[i], ncls)
+                for i, n in enumerate(models)
+            }
     rep = get_settings().reports_dir / "metrics" / f"{version}_maps.json"
     rep.write_text(json.dumps(report, indent=2), encoding="utf-8")
     meta["class_breaks"] = report["breaks"]
@@ -441,16 +447,16 @@ def figures(version: str = "p6-v1", map_year: int = 2025) -> None:
     """Figs 1-6 of the report from the generated metrics, predictions and maps -> reports/figures/."""
     import json
 
-    import geopandas as gpd
     import numpy as np
     import pandas as pd
 
     from tn_wildfire.geo.grid import read_raster
+    from tn_wildfire.geo.regions import load_governorates
     from tn_wildfire.viz import figures as fg
 
     grid, rep = _grid(), get_settings().reports_dir
     figs = rep / "figures"
-    govs = gpd.read_file(_data("raw", "governorates.geojson"))
+    govs = load_governorates(_data("raw", "governorates.geojson"))
     metrics = json.loads((rep / "metrics" / f"{version}.json").read_text(encoding="utf-8"))
     preds = pd.read_csv(rep / "tables" / f"{version}_test_predictions.csv")
     mask = np.load(_data("interim", "forest_mask.npy"))
