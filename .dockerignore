@@ -1,0 +1,13 @@
+.git
+.venv
+.env
+*.key
+data
+reports
+notebooks
+**/__pycache__
+.pytest_cache
+.ruff_cache
+*.tif
+*.parquet
+*.joblib

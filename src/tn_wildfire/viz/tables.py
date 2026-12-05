@@ -161,3 +161,21 @@ def burned_area(maps_metrics: dict) -> pd.DataFrame:
                     }
                 )
     return pd.DataFrame(rows)
+
+
+def within_month_auc(preds: pd.DataFrame, min_fires: int = 3) -> pd.DataFrame:
+    """ROC-AUC computed separately in each sample month (removes the seasonal signal), plus the
+    fire-weighted mean. Months with fewer than `min_fires` fires are skipped."""
+    from sklearn.metrics import roc_auc_score
+
+    rows = []
+    for col, label in [("p_rf", MODELS["rf"]), ("p_xgb", MODELS["xgb"]), ("p_mlp", MODELS["mlp"])]:
+        per, w = {}, {}
+        for m, g in preds.groupby("month"):
+            if g["label"].nunique() == 2 and g["label"].sum() >= min_fires:
+                per[int(m)] = roc_auc_score(g["label"], g[col])
+                w[int(m)] = int(g["label"].sum())
+        mean = sum(per[m] * w[m] for m in per) / sum(w.values())
+        rows.append({"model": label, **{f"month {m}": round(v, 3) for m, v in per.items()},
+                     "fire-weighted mean": round(mean, 3)})
+    return pd.DataFrame(rows)
