@@ -14,8 +14,18 @@ from sklearn.metrics import roc_curve
 
 from tn_wildfire.geo.grid import Grid
 
-mpl.rcParams.update({"font.size": 12, "axes.titlesize": 13, "axes.labelsize": 12, "legend.fontsize": 12,
-                     "xtick.labelsize": 12, "ytick.labelsize": 12, "savefig.dpi": 300, "figure.dpi": 100})
+mpl.rcParams.update(
+    {
+        "font.size": 12,
+        "axes.titlesize": 13,
+        "axes.labelsize": 12,
+        "legend.fontsize": 12,
+        "xtick.labelsize": 12,
+        "ytick.labelsize": 12,
+        "savefig.dpi": 300,
+        "figure.dpi": 100,
+    }
+)
 
 # Okabe-Ito (colour-blind safe)
 OKABE = ["#0072B2", "#E69F00", "#009E73", "#CC79A7", "#56B4E9", "#D55E00", "#F0E442", "#000000"]
@@ -26,9 +36,20 @@ MODEL_COLOR = {"rf": OKABE[0], "xgb": OKABE[1], "mlp": OKABE[2]}
 def _map_decor(ax, grid: Grid) -> None:
     from matplotlib_scalebar.scalebar import ScaleBar
 
-    ax.add_artist(ScaleBar(1.0, units="m", location="lower left", box_alpha=0.8, font_properties={"size": 12}))
-    ax.annotate("N", xy=(0.95, 0.95), xytext=(0.95, 0.83), xycoords="axes fraction", ha="center", va="center",
-                fontsize=14, fontweight="bold", arrowprops={"facecolor": "black", "width": 4, "headwidth": 12})
+    ax.add_artist(
+        ScaleBar(1.0, units="m", location="lower left", box_alpha=0.8, font_properties={"size": 12})
+    )
+    ax.annotate(
+        "N",
+        xy=(0.95, 0.95),
+        xytext=(0.95, 0.83),
+        xycoords="axes fraction",
+        ha="center",
+        va="center",
+        fontsize=14,
+        fontweight="bold",
+        arrowprops={"facecolor": "black", "width": 4, "headwidth": 12},
+    )
     ax.set_xlim(grid.x0, grid.x0 + grid.width * grid.cell)
     ax.set_ylim(grid.y0 - grid.height * grid.cell, grid.y0)
     ax.set_xticks([])
@@ -40,24 +61,47 @@ def _extent(grid: Grid) -> list[float]:
     return [grid.x0, grid.x0 + grid.width * grid.cell, grid.y0 - grid.height * grid.cell, grid.y0]
 
 
-def fig1_study_area(grid: Grid, govs, forest: np.ndarray, fires: pd.DataFrame, out: Path,
-                    split: dict) -> Path:
+def fig1_study_area(
+    grid: Grid, govs, forest: np.ndarray, fires: pd.DataFrame, out: Path, split: dict
+) -> Path:
     """Governorates, forest cells, fire samples coloured by train / test / 2026 period."""
     fig, ax = plt.subplots(figsize=(8, 9))
-    ax.imshow(np.where(forest, 1, np.nan), extent=_extent(grid), cmap=ListedColormap(["#9ccc9c"]),
-              interpolation="nearest")
+    ax.imshow(
+        np.where(forest, 1, np.nan),
+        extent=_extent(grid),
+        cmap=ListedColormap(["#9ccc9c"]),
+        interpolation="nearest",
+    )
     govs.to_crs(grid.crs).boundary.plot(ax=ax, color="#444444", linewidth=1.2)
     for _, g in govs.to_crs(grid.crs).iterrows():
         p = g.geometry.representative_point()
-        ax.text(p.x, p.y, g["gov_name"], fontsize=12, ha="center", fontweight="bold",
-                bbox={"facecolor": "white", "alpha": 0.7, "edgecolor": "none", "pad": 1})
-    groups = [("train", split["train_years"], OKABE[0], "o"), ("test", split["test_years"], OKABE[5], "^"),
-              ("external", split["external_years"], OKABE[3], "s")]
+        ax.text(
+            p.x,
+            p.y,
+            g["gov_name"],
+            fontsize=12,
+            ha="center",
+            fontweight="bold",
+            bbox={"facecolor": "white", "alpha": 0.7, "edgecolor": "none", "pad": 1},
+        )
+    groups = [
+        ("train", split["train_years"], OKABE[0], "o"),
+        ("test", split["test_years"], OKABE[5], "^"),
+        ("external", split["external_years"], OKABE[3], "s"),
+    ]
     for name, years, col, mk in groups:
         f = fires[fires["year"].isin(years)]
         if len(f):
-            ax.scatter(f["x"], f["y"], s=14, c=col, marker=mk, edgecolors="white", linewidths=0.3,
-                       label=f"Fires {min(years)}-{max(years)} ({name}, n={len(f)})")
+            ax.scatter(
+                f["x"],
+                f["y"],
+                s=14,
+                c=col,
+                marker=mk,
+                edgecolors="white",
+                linewidths=0.3,
+                label=f"Fires {min(years)}-{max(years)} ({name}, n={len(f)})",
+            )
     ax.plot([], [], "s", color="#9ccc9c", ms=10, label="Forest cell (tree + shrub >= 50 %)")
     ax.legend(loc="lower right", framealpha=0.9)
     _map_decor(ax, grid)
@@ -87,8 +131,15 @@ def fig3_confusion(metrics: dict, out: Path, key: str = "tuned") -> Path:
         ax.imshow(m, cmap="Blues")
         for i in range(2):
             for j in range(2):
-                ax.text(j, i, str(m[i, j]), ha="center", va="center", fontsize=16,
-                        color="white" if m[i, j] > m.max() / 2 else "black")
+                ax.text(
+                    j,
+                    i,
+                    str(m[i, j]),
+                    ha="center",
+                    va="center",
+                    fontsize=16,
+                    color="white" if m[i, j] > m.max() / 2 else "black",
+                )
         ax.set_xticks([0, 1], ["No fire", "Fire"])
         ax.set_yticks([0, 1], ["No fire", "Fire"])
         ax.set_xlabel("Predicted (threshold 0.5)")
@@ -105,8 +156,13 @@ def fig4_roc(preds: pd.DataFrame, metrics: dict, out: Path) -> Path:
         fpr, tpr, _ = roc_curve(y, preds[f"p_{name}"])
         m = metrics["models"][name]["tuned"]["test_t050"]
         lo, hi = m["ci95"]["roc_auc"]
-        ax.plot(fpr, tpr, color=MODEL_COLOR[name], lw=2.2,
-                label=f"{MODEL_LABEL[name]}  AUC {m['roc_auc']:.3f} [{lo:.3f}-{hi:.3f}]")
+        ax.plot(
+            fpr,
+            tpr,
+            color=MODEL_COLOR[name],
+            lw=2.2,
+            label=f"{MODEL_LABEL[name]}  AUC {m['roc_auc']:.3f} [{lo:.3f}-{hi:.3f}]",
+        )
     ref = metrics["reference"]
     ax.plot([0, 1], [0, 1], ls=":", color="grey", label=f"Random  AUC {ref['random']['roc_auc']:.3f}")
     ax.plot([], [], " ", label=f"Month only  AUC {ref['month_only']['roc_auc']:.3f}")
@@ -135,8 +191,14 @@ def fig6_maps(grid: Grid, season: np.ndarray, names: list[str], govs, title: str
     fig, axes = plt.subplots(2, 2, figsize=(14, 15))
     gb = govs.to_crs(grid.crs)
     for ax, name in zip(axes.flat[:3], MODEL_LABEL, strict=True):
-        im = ax.imshow(season[names.index(f"susc_{name}")], extent=_extent(grid), cmap="viridis", vmin=0, vmax=1,
-                       interpolation="nearest")
+        im = ax.imshow(
+            season[names.index(f"susc_{name}")],
+            extent=_extent(grid),
+            cmap="viridis",
+            vmin=0,
+            vmax=1,
+            interpolation="nearest",
+        )
         gb.boundary.plot(ax=ax, color="#333333", linewidth=0.8)
         _map_decor(ax, grid)
         ax.set_title(f"{MODEL_LABEL[name]}: relative susceptibility")
@@ -153,15 +215,28 @@ def fig6_maps(grid: Grid, season: np.ndarray, names: list[str], govs, title: str
     return _save(fig, out)
 
 
-def class_map(grid: Grid, classes: np.ndarray, govs, burned: np.ndarray | None, title: str, out: Path) -> Path:
+def class_map(
+    grid: Grid, classes: np.ndarray, govs, burned: np.ndarray | None, title: str, out: Path
+) -> Path:
     """Five risk classes (sequential single-hue) with MODIS burned cells outlined."""
     cmap = ListedColormap(["#fff5eb", "#fdbe85", "#fd8d3c", "#d94701", "#8c2d04"])
     fig, ax = plt.subplots(figsize=(8, 9))
-    ax.imshow(np.where(classes > 0, classes, np.nan), extent=_extent(grid), cmap=cmap,
-              norm=BoundaryNorm([0.5, 1.5, 2.5, 3.5, 4.5, 5.5], 5), interpolation="nearest")
+    ax.imshow(
+        np.where(classes > 0, classes, np.nan),
+        extent=_extent(grid),
+        cmap=cmap,
+        norm=BoundaryNorm([0.5, 1.5, 2.5, 3.5, 4.5, 5.5], 5),
+        interpolation="nearest",
+    )
     if burned is not None:
-        ax.contour(np.nan_to_num(burned) > 0.5, levels=[0.5], colors=OKABE[4], linewidths=0.8,
-                   extent=[_extent(grid)[0], _extent(grid)[1], _extent(grid)[3], _extent(grid)[2]], origin="upper")
+        ax.contour(
+            np.nan_to_num(burned) > 0.5,
+            levels=[0.5],
+            colors=OKABE[4],
+            linewidths=0.8,
+            extent=[_extent(grid)[0], _extent(grid)[1], _extent(grid)[3], _extent(grid)[2]],
+            origin="upper",
+        )
         ax.plot([], [], color=OKABE[4], label="MODIS MCD64A1 burned")
     for k, lab in enumerate(["Very low", "Low", "Moderate", "High", "Very high"]):
         ax.plot([], [], "s", ms=10, color=cmap(k), label=lab)

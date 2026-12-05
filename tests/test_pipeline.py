@@ -126,3 +126,44 @@ def test_pipeline_recovers_planted_signal(world):
         m.fit(tr[feats], tr["label"])
         auc = roc_auc_score(te["label"], m.predict_proba(te[feats])[:, 1])
         assert auc > 0.7, (name, auc)
+
+
+def test_nrt_used_only_after_sp_archive(tmp_path):
+    from tn_wildfire.data.firms import load_hotspots
+
+    base = {
+        "latitude": 36.7,
+        "longitude": 8.7,
+        "acq_time": 1200,
+        "satellite": "N",
+        "confidence": "n",
+        "type": 0,
+    }
+    sp = pd.DataFrame(
+        [
+            {**base, "acq_date": "2024-07-01", "source": "VIIRS_SNPP_SP"},
+            {**base, "acq_date": "2024-08-31", "latitude": 37.0, "source": "VIIRS_SNPP_SP"},  # archive end
+        ]
+    )
+    nrt = pd.DataFrame(
+        [
+            {**base, "acq_date": "2024-07-01", "source": "VIIRS_SNPP_NRT"},  # duplicate of SP
+            {
+                **base,
+                "acq_date": "2024-07-05",
+                "satellite": "N21",
+                "source": "VIIRS_NOAA21_NRT",
+            },  # inside SP period
+            {
+                **base,
+                "acq_date": "2024-09-03",
+                "satellite": "N21",
+                "source": "VIIRS_NOAA21_NRT",
+            },  # after SP end
+        ]
+    )
+    sp.to_csv(tmp_path / "sp.csv", index=False)
+    nrt.to_csv(tmp_path / "nrt.csv", index=False)
+    df = load_hotspots([tmp_path / "sp.csv", tmp_path / "nrt.csv"])
+    assert df["acq_date"].tolist() == ["2024-07-01", "2024-08-31", "2024-09-03"]
+    assert df["source"].tolist() == ["VIIRS_SNPP_SP", "VIIRS_SNPP_SP", "VIIRS_NOAA21_NRT"]

@@ -38,16 +38,42 @@ def _windows(start: date, end: date, step: int) -> list[tuple[date, int]]:
     return out
 
 
-def _get(url: str, retries: int = 5) -> str:
-    for attempt in range(retries):
+def _quota_exhausted(url: str) -> bool:
+    """FIRMS answers 'Invalid MAP_KEY.' when the 10-minute quota is used up; check the key's status."""
+    key = url.split("/csv/")[1].split("/", maxsplit=1)[0] if "/csv/" in url else ""
+    try:
+        st = requests.get(
+            f"https://firms.modaps.eosdis.nasa.gov/mapserver/mapkey_status/?MAP_KEY={key}", timeout=60
+        ).json()
+        return st["current_transactions"] >= st["transaction_limit"] - 20
+    except (requests.RequestException, ValueError, KeyError):
+        return False
+
+
+def _get(url: str, retries: int = 5, quota_waits: int = 20) -> str:
+    """GET with retries. When the MAP_KEY quota (transactions per 10 min) is exhausted, wait for it to refill."""
+    attempt = waits = 0
+    msg = ""
+    while attempt < retries:
         try:
             r = requests.get(url, timeout=120)
-            if r.status_code == 200 and not r.text.lstrip().lower().startswith(("invalid", "error")):
-                return r.text
-            msg = r.text[:200]
+            text = r.text
+            if "transaction limit" in text.lower() or (
+                "invalid map_key" in text.lower() and _quota_exhausted(url)
+            ):
+                if waits >= quota_waits:
+                    raise RuntimeError(f"FIRMS quota still exhausted after {waits} waits")
+                waits += 1
+                log.info("FIRMS quota exhausted; waiting 60 s (%d/%d)", waits, quota_waits)
+                time.sleep(60)
+                continue
+            if r.status_code == 200 and not text.lstrip().lower().startswith(("invalid", "error")):
+                return text
+            msg = text[:200]
         except requests.RequestException as exc:
             msg = str(exc)
-        time.sleep(3 * (attempt + 1))
+        attempt += 1
+        time.sleep(3 * attempt)
     raise RuntimeError(f"FIRMS request failed after {retries} tries: {msg}")
 
 
@@ -103,6 +129,11 @@ def load_hotspots(csv_paths: list[Path]) -> pd.DataFrame:
     df = df.sort_values("is_sp", ascending=False)
     df["satellite"] = df["satellite"].astype(str)
     df = df.drop_duplicates(subset=["latitude", "longitude", "acq_datetime", "satellite"], keep="first")
+    # Consistent sensor set over time: NRT rows (any satellite, incl. NOAA-21) are used only after the end
+    # of the SP archive, so earlier years are never compared with a period observed by an extra satellite.
+    if df["is_sp"].any():
+        sp_end = df.loc[df["is_sp"], "acq_datetime"].max().normalize() + pd.Timedelta(days=1)
+        df = df[df["is_sp"] | (df["acq_datetime"] >= sp_end)]
     return df.sort_values("acq_datetime").reset_index(drop=True)
 
 

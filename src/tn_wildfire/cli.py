@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import typer
@@ -117,7 +117,7 @@ def burned(years: str = "2020,2021,2022,2023,2024,2025,2026") -> None:
 # FIRMS
 # --------------------------------------------------------------------------------------------------------
 @app.command()
-def firms(workers: int = 4) -> None:
+def firms(workers: int = 2, overwrite: bool = False) -> None:
     """Download FIRMS VIIRS hotspots (SP archive, then NRT for the not-yet-reprocessed period)."""
     import pandas as pd
 
@@ -140,18 +140,26 @@ def firms(workers: int = 4) -> None:
             continue
         s, e = max(first, av[src][0]), min(last, av[src][1])
         sp_end[src.split("_")[1]] = e
-        fm.download_source(src, s, e, bbox, _data("raw", "firms", f"{src}.csv"), workers)
+        out = _data("raw", "firms", f"{src}.csv")
+        if out.exists() and not overwrite:
+            log.info("%s exists, skipped (use --overwrite)", out.name)
+            continue
+        fm.download_source(src, s, e, bbox, out, workers)
     for src in cfg["sources_nrt"]:
         if src not in av:
             log.warning("%s not in FIRMS availability table", src)
             continue
         sat = src.split("_")[1]
         s = max(first, av[src][0])
-        if sat in sp_end:  # NRT only after the SP archive ends
-            s = max(s, sp_end[sat])
+        # NRT only after the SP archive ends (for satellites without SP, e.g. NOAA-21: after the latest SP end)
+        s = max(s, sp_end.get(sat, max(sp_end.values())) + timedelta(days=1))
         e = min(last, av[src][1])
+        out = _data("raw", "firms", f"{src}.csv")
+        if out.exists() and not overwrite:
+            log.info("%s exists, skipped (use --overwrite)", out.name)
+            continue
         if s <= e:
-            fm.download_source(src, s, e, bbox, _data("raw", "firms", f"{src}.csv"), workers)
+            fm.download_source(src, s, e, bbox, out, workers)
 
 
 @app.command()
@@ -457,13 +465,25 @@ def figures(version: str = "p6-v1", map_year: int = 2025) -> None:
     fg.fig4_roc(preds, metrics, figs / "fig4_roc.png")
     fg.fig5_importance(metrics, figs / "fig5_importance.png")
     season, names = read_raster(_data("maps", version, f"season_{map_year}.tif"), grid)
-    fg.fig6_maps(grid, season, names, govs, f"Fire season (May-Oct) {map_year}: mean monthly susceptibility",
-                 figs / f"fig6_maps_{map_year}.png")
+    fg.fig6_maps(
+        grid,
+        season,
+        names,
+        govs,
+        f"Fire season (May-Oct) {map_year}: mean monthly susceptibility",
+        figs / f"fig6_maps_{map_year}.png",
+    )
     cls, _ = read_raster(_data("maps", version, f"class_{map_year}.tif"), grid)
     bpath = _data("cube", f"burned_{map_year}.tif")
     burned = np.nanmax(read_raster(bpath, grid)[0], axis=0) if bpath.exists() else None
-    fg.class_map(grid, np.nan_to_num(cls[0]).astype(int), govs, burned,
-                 f"Random forest risk classes, season {map_year}", figs / f"fig_classes_rf_{map_year}.png")
+    fg.class_map(
+        grid,
+        np.nan_to_num(cls[0]).astype(int),
+        govs,
+        burned,
+        f"Random forest risk classes, season {map_year}",
+        figs / f"fig_classes_rf_{map_year}.png",
+    )
     log.info("figures written to %s", figs)
 
 
