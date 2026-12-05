@@ -136,8 +136,8 @@ def static_image(grid: Grid):
         .select("population")
     )
     # mosaic() drops the native 100 m projection; restore it so reduceResolution averages correctly
-    # R2025A is settlement-constrained: unsettled pixels are masked, i.e. 0 people (checked 2026-12-05,
-    # D-005). Fill them with 0 on land (WorldCover footprint) only.
+    # R2025A is settlement-constrained: unsettled pixels are masked, i.e. 0 people (checked 2026-12-05).
+    # Fill them with 0 on land (WorldCover footprint) only.
     pop_proj = pop_col.first().projection()
     land = wc.neq(80).reproject(pop_proj)
     pop = pop_col.mosaic().unmask(0).updateMask(land).setDefaultProjection(pop_proj)
@@ -351,7 +351,7 @@ def burned_image(year: int, months: list[int], product: str = "modis"):
 
     1 = burn date in the month, 0 = mapped land without burn, masked (NODATA) = water or no valid
     observation. Both products mask unburned pixels in the burn-date band; the QA band (bit 0 land,
-    bit 1 valid data) tells unburned land apart from unmapped pixels (checked 2026-12-05, D-007).
+    bit 1 valid data) tells unburned land apart from unmapped pixels (checked 2026-12-05).
     Only pass months returned by `burned_months_available`.
     """
     import ee

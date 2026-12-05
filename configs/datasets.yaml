@@ -25,12 +25,12 @@ ee:
   lst: MODIS/061/MOD11A1
   ndvi: MODIS/061/MOD13Q1
   worldcover: ESA/WorldCover/v200
-  worldpop: WorldPop/GP/100m/R2025A/v1/pop   # GP/100m/pop is deprecated (D-004)
+  worldpop: WorldPop/GP/100m/R2025A/v1/pop   # GP/100m/pop is deprecated in the catalog
   dem: USGS/SRTMGL1_003
   burned: MODIS/061/MCD64A1
   burned_viirs: NASA/VIIRS/002/VNP64A1
 
 osm:
-  url: https://download.geofabrik.de/africa/tunisia/tunisia-latest-free.shp.zip   # moved under africa/tunisia/ (D-004)
+  url: https://download.geofabrik.de/africa/tunisia/tunisia-latest-free.shp.zip   # moved under africa/tunisia/
   road_layer: gis_osm_roads_free_1
   raster_cell: 50           # rasterise roads at 50 m, then average distance to the 250 m grid

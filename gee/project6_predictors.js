@@ -45,7 +45,7 @@ Object.keys(classes).forEach(function (k) { fr[k] = agg(wc.eq(classes[k]).toFloa
 var popCol = ee.ImageCollection('WorldPop/GP/100m/R2025A/v1/pop')
   .filter(ee.Filter.eq('country', 'TUN')).filter(ee.Filter.eq('year', 2020)).select('population');
 var popProj = popCol.first().projection();
-// R2025A is settlement-constrained: masked land pixels are 0 people (D-005)
+// R2025A is settlement-constrained: masked land pixels are 0 people
 var pop = popCol.mosaic().unmask(0).updateMask(wc.neq(80).reproject(popProj)).setDefaultProjection(popProj);
 
 var staticImg = ee.Image.cat([
