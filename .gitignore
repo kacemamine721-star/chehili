@@ -1,0 +1,45 @@
+# secrets
+.env
+*.json.key
+service-account*.json
+
+# data and artifacts (tracked with DVC later, never with git)
+data/**
+!data/README.md
+*.tif
+*.tiff
+*.nc
+*.parquet
+*.joblib
+*.pt
+*.db
+mlruns/
+
+# generated reports: small json/csv/png are tracked, GeoTIFFs are not
+reports/maps/
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
+
+# notebooks
+.ipynb_checkpoints/
+
+# node
+node_modules/
+frontend/dist/
+
+# os/editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

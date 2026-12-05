@@ -1,0 +1,35 @@
+# Data sources. IDs and bands verified against the live Earth Engine catalog on 2026-12-05
+# (see docs/DECISIONS.md D-004). Change only after re-checking the catalog.
+
+firms:
+  api: https://firms.modaps.eosdis.nasa.gov/api/area/csv
+  max_day_range: 5          # the area API rejects longer ranges ("Invalid day range. Expects [1..5].")
+  # Standard-processing archive first; NRT fills the period not yet reprocessed.
+  sources_sp: [VIIRS_SNPP_SP, VIIRS_NOAA20_SP]
+  sources_nrt: [VIIRS_SNPP_NRT, VIIRS_NOAA20_NRT, VIIRS_NOAA21_NRT]
+  years: [2020, 2021, 2022, 2023, 2024, 2025, 2026]
+  # Download box (lon/lat) = grid bounds plus margin, so the 1 km grouping is not cut at the border.
+  bbox_margin_deg: 0.05
+
+labels:
+  confidence: [n, h]        # VIIRS nominal / high
+  vegetation_type: 0        # 'type' column: 0 = presumed vegetation fire (absent in NRT files)
+  season_months: [5, 6, 7, 8, 9, 10]
+  group_distance_m: 1000
+  group_days: 2
+
+ee:
+  boundaries: WM/geoLab/geoBoundaries/600/ADM1
+  era5: ECMWF/ERA5_LAND/DAILY_AGGR
+  chirps: UCSB-CHC/CHIRPS/V3/DAILY_RNL
+  lst: MODIS/061/MOD11A1
+  ndvi: MODIS/061/MOD13Q1
+  worldcover: ESA/WorldCover/v200
+  worldpop: WorldPop/GP/100m/R2025A/v1/pop   # GP/100m/pop is deprecated (D-004)
+  dem: USGS/SRTMGL1_003
+  burned: MODIS/061/MCD64A1
+
+osm:
+  url: https://download.geofabrik.de/africa/tunisia/tunisia-latest-free.shp.zip   # moved under africa/tunisia/ (D-004)
+  road_layer: gis_osm_roads_free_1
+  raster_cell: 50           # rasterise roads at 50 m, then average distance to the 250 m grid

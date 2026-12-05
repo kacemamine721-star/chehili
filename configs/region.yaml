@@ -1,0 +1,28 @@
+# Study area and analysis grid. Single source of truth: every raster is produced on this grid.
+name: northern_tunisia_5gov
+
+boundaries:
+  collection: WM/geoLab/geoBoundaries/600/ADM1
+  filter: {property: shapeGroup, value: TUN}
+  # Governorates are selected by one point inside each (names vary in spelling/encoding).
+  # lon, lat (EPSG:4326)
+  points:
+    Jendouba: [8.753, 36.678]
+    Beja: [9.204, 36.746]
+    Le Kef: [8.725, 36.037]
+    Siliana: [9.358, 35.972]
+    Bizerte: [9.639, 37.037]
+
+grid:
+  crs: EPSG:32632          # UTM 32N
+  cell: 250                # metres
+  # Upper-left corner; study-area bounds rounded outwards to 1 km (computed 2026-12-05 from geoBoundaries).
+  x0: 424000
+  y0: 4155000
+  width: 760
+  height: 916
+
+forest:
+  # WorldCover v200 classes counted as burnable forest fuel: 10 tree cover, 20 shrubland.
+  classes: [10, 20]
+  min_fraction: 0.5

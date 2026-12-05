@@ -1,0 +1,27 @@
+# Modelling protocol (Projects.pdf, Project 6 "Replication protocol", plus documented extensions).
+seed: 42
+
+split:
+  train_years: [2020, 2021, 2022, 2023]
+  test_years: [2024, 2025]
+  external_years: [2026]      # extension: unseen 2026 season
+
+sampling:
+  ratio: 2                    # non-fire : fire, per year
+  buffer_m: 1000              # non-fire cells at least this far from every 2020-2026 vegetation hotspot
+  sensitivity_buffers_m: [0, 500, 1000, 2000, 5000]
+  sensitivity_ratios: [1, 2, 3, 4, 5]
+
+screening:
+  max_abs_r: 0.8
+
+baseline_models:
+  rf: {n_estimators: 50}
+  xgb: {n_estimators: 100, learning_rate: 0.1, subsample: 0.7}
+  mlp: {hidden_layer_sizes: [64, 32], activation: relu, max_iter: 2000}
+
+evaluation:
+  threshold: 0.5
+  bootstrap: 1000
+  permutation_repeats: 10
+  risk_classes: 5             # quintiles of forest cells on the reference period

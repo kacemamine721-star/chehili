@@ -1,0 +1,471 @@
+"""Command line: `tn-wildfire <command>`. Each command reads configs/*.yaml and writes under data/ or reports/."""
+
+from __future__ import annotations
+
+import logging
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import date
+from pathlib import Path
+
+import typer
+
+from tn_wildfire.settings import get_settings, load_config, setup_logging
+
+app = typer.Typer(add_completion=False, no_args_is_help=True)
+log = logging.getLogger("tn_wildfire")
+
+
+def _grid():
+    from tn_wildfire.geo.grid import Grid
+
+    return Grid.from_config(load_config("region"))
+
+
+def _data(*parts: str) -> Path:
+    return get_settings().data_dir.joinpath(*parts)
+
+
+@app.callback()
+def main(verbose: bool = False) -> None:
+    setup_logging(logging.DEBUG if verbose else logging.INFO)
+
+
+# --------------------------------------------------------------------------------------------------------
+# Earth Engine layers
+# --------------------------------------------------------------------------------------------------------
+@app.command()
+def static() -> None:
+    """Download static predictors to data/cube/static_250m.tif."""
+    from tn_wildfire.data import gee
+
+    gee.init()
+    gee.download(
+        gee.static_image(_grid()),
+        _grid(),
+        gee.STATIC_BANDS,
+        _data("cube", "static_250m.tif"),
+        chunk=3,
+        tile=96,
+        workers=8,
+    )
+
+
+@app.command()
+def cube(
+    start: str = typer.Option("2020-04", help="first predictor month YYYY-MM"),
+    end: str = typer.Option("2026-09", help="last predictor month YYYY-MM"),
+    months: str = typer.Option("4,5,6,7,8,9", help="calendar months to export (predictors for May-Oct)"),
+    workers: int = 4,
+    overwrite: bool = False,
+) -> None:
+    """Download monthly predictor stacks data/cube/cube_YYYY_MM.tif (incomplete months are refused)."""
+    from tn_wildfire.data import gee
+
+    gee.init()
+    grid = _grid()
+    keep = {int(m) for m in months.split(",")}
+    y0, m0 = map(int, start.split("-"))
+    y1, m1 = map(int, end.split("-"))
+    todo = [
+        (y, m)
+        for y in range(y0, y1 + 1)
+        for m in range(1, 13)
+        if (y, m) >= (y0, m0) and (y, m) <= (y1, m1) and m in keep
+    ]
+
+    def job(ym):
+        y, m = ym
+        out = _data("cube", f"cube_{y}_{m:02d}.tif")
+        if out.exists() and not overwrite:
+            return f"{y}-{m:02d} exists"
+        gee.assert_month_complete(y, m)
+        gee.download(gee.monthly_image(y, m), grid, gee.MONTHLY_BANDS, out)
+        return f"{y}-{m:02d} done"
+
+    failures = []
+    with ThreadPoolExecutor(workers) as ex:
+        futs = {ex.submit(job, ym): ym for ym in todo}
+        for f in as_completed(futs):
+            try:
+                log.info(f.result())
+            except Exception as exc:  # report and continue; the month stays missing (never filled)
+                failures.append((futs[f], str(exc)[:200]))
+                log.error("%s failed: %s", futs[f], exc)
+    if failures:
+        log.error("%d months failed: %s", len(failures), failures)
+        raise typer.Exit(1)
+
+
+@app.command()
+def burned(years: str = "2020,2021,2022,2023,2024,2025,2026") -> None:
+    """Download MCD64A1 monthly burned flags (May-Oct) to data/cube/burned_YYYY.tif."""
+    from tn_wildfire.data import gee
+
+    gee.init()
+    grid = _grid()
+    for y in map(int, years.split(",")):
+        ms = gee.burned_months_available(y, [5, 6, 7, 8, 9, 10])
+        if not ms:
+            log.warning("no MCD64A1 months for %s", y)
+            continue
+        gee.download(
+            gee.burned_image(y, ms), grid, [f"ba_{m:02d}" for m in ms], _data("cube", f"burned_{y}.tif")
+        )
+
+
+# --------------------------------------------------------------------------------------------------------
+# FIRMS
+# --------------------------------------------------------------------------------------------------------
+@app.command()
+def firms(workers: int = 4) -> None:
+    """Download FIRMS VIIRS hotspots (SP archive, then NRT for the not-yet-reprocessed period)."""
+    import pandas as pd
+
+    from tn_wildfire.data import firms as fm
+
+    cfg = load_config("datasets")["firms"]
+    bbox = _grid().lonlat_bbox(cfg["bbox_margin_deg"])
+    avail = fm.data_availability()
+    _data("raw", "firms").mkdir(parents=True, exist_ok=True)
+    avail.to_csv(_data("raw", "firms", "data_availability.csv"), index=False)
+    av = {
+        r.data_id: (pd.Timestamp(r.min_date).date(), pd.Timestamp(r.max_date).date())
+        for r in avail.itertuples()
+    }
+    first, last = date(min(cfg["years"]), 1, 1), date(max(cfg["years"]), 12, 31)
+    sp_end: dict[str, date] = {}
+    for src in cfg["sources_sp"]:
+        if src not in av:
+            log.warning("%s not in FIRMS availability table", src)
+            continue
+        s, e = max(first, av[src][0]), min(last, av[src][1])
+        sp_end[src.split("_")[1]] = e
+        fm.download_source(src, s, e, bbox, _data("raw", "firms", f"{src}.csv"), workers)
+    for src in cfg["sources_nrt"]:
+        if src not in av:
+            log.warning("%s not in FIRMS availability table", src)
+            continue
+        sat = src.split("_")[1]
+        s = max(first, av[src][0])
+        if sat in sp_end:  # NRT only after the SP archive ends
+            s = max(s, sp_end[sat])
+        e = min(last, av[src][1])
+        if s <= e:
+            fm.download_source(src, s, e, bbox, _data("raw", "firms", f"{src}.csv"), workers)
+
+
+@app.command()
+def events() -> None:
+    """Filter hotspots and group them into fire events -> data/interim/{hotspots,events}.parquet."""
+    import numpy as np
+
+    from tn_wildfire.data import firms as fm
+
+    grid = _grid()
+    lab = load_config("datasets")["labels"]
+    hot = fm.load_hotspots(sorted(_data("raw", "firms").glob("VIIRS_*.csv")))
+    hot = fm.filter_hotspots(hot)
+    hot["x"], hot["y"] = grid.to_xy(hot["longitude"].to_numpy(), hot["latitude"].to_numpy())
+    r, c = grid.rowcol(hot["x"].to_numpy(), hot["y"].to_numpy())
+    hot["cell_id"] = grid.cell_id(r, c)
+    hot = hot[hot["cell_id"] >= 0].reset_index(drop=True)
+    labels = fm.group_events(
+        hot["x"].to_numpy(),
+        hot["y"].to_numpy(),
+        hot["acq_datetime"],
+        lab["group_distance_m"],
+        lab["group_days"],
+    )
+    ev = fm.summarise_events(hot, labels)
+    r, c = grid.rowcol(ev["x"].to_numpy(), ev["y"].to_numpy())
+    ev["cell_id"] = grid.cell_id(r, c)
+    out = _data("interim")
+    out.mkdir(parents=True, exist_ok=True)
+    hot.assign(event=labels).to_parquet(out / "hotspots.parquet")
+    ev.to_parquet(out / "events.parquet")
+    log.info(
+        "hotspots %d -> events %d (season events %d)",
+        len(hot),
+        len(ev),
+        int(np.isin(ev["month"], lab["season_months"]).sum()),
+    )
+
+
+# --------------------------------------------------------------------------------------------------------
+# local layers
+# --------------------------------------------------------------------------------------------------------
+def _static():
+    from tn_wildfire.geo.grid import read_raster
+
+    return read_raster(_data("cube", "static_250m.tif"), _grid())
+
+
+def _extra() -> dict:
+    from tn_wildfire.geo.grid import read_raster
+
+    arr, names = read_raster(_data("cube", "distances_250m.tif"), _grid())
+    return {n: arr[i] for i, n in enumerate(names)}
+
+
+@app.command()
+def distances() -> None:
+    """Distance to OSM roads, cropland and built-up (m) -> data/cube/distances_250m.tif."""
+    import numpy as np
+
+    from tn_wildfire.data import osm
+    from tn_wildfire.geo.grid import write_raster
+
+    grid = _grid()
+    cfg = load_config("datasets")["osm"]
+    z = osm.download_geofabrik(cfg["url"], _data("raw", "osm", "tunisia-latest-free.shp.zip"))
+    road = osm.road_distance(z, cfg["road_layer"], grid, cfg["raster_cell"])
+    st, names = _static()
+    crop = osm.class_distance(st[names.index("frac_crop")], grid.cell)
+    built = osm.class_distance(st[names.index("frac_built")], grid.cell)
+    write_raster(
+        _data("cube", "distances_250m.tif"),
+        grid,
+        np.stack([road, crop, built]),
+        band_names=["dist_road_m", "dist_crop_m", "dist_built_m"],
+    )
+
+
+@app.command()
+def climatology(years: str = "2020,2021,2022,2023", months: str = "4,5,6,7,8,9") -> None:
+    """All-years average of the monthly predictors (training years only) -> data/cube/clim_2020_2023.tif.
+
+    Used for question 4 (static model on multi-year averages, as in Choi et al.).
+    """
+    import numpy as np
+
+    from tn_wildfire.features.extract import cube_path
+    from tn_wildfire.geo.grid import read_raster, write_raster
+
+    grid = _grid()
+    ys, ms = [int(v) for v in years.split(",")], [int(v) for v in months.split(",")]
+    stack, names = [], None
+    for y in ys:
+        for m in ms:
+            a, names = read_raster(cube_path(_data("cube"), y, m), grid)
+            stack.append(a)
+    mean = np.nanmean(np.stack(stack), axis=0).astype("float32")
+    write_raster(_data("cube", f"clim_{ys[0]}_{ys[-1]}.tif"), grid, mean, band_names=names)
+
+
+@app.command()
+def samples() -> None:
+    """Build fire / non-fire samples with predictors -> data/interim/samples.parquet (+ samples_static)."""
+    import numpy as np
+    import pandas as pd
+
+    from tn_wildfire.features import extract as fx
+    from tn_wildfire.features import sampling as fs
+    from tn_wildfire.geo.grid import read_raster
+
+    grid = _grid()
+    region, lab, mcfg = load_config("region"), load_config("datasets")["labels"], load_config("model")
+    st, names = _static()
+    mask = fs.forest_cells(st, names, region["forest"]["min_fraction"])
+    ev = pd.read_parquet(_data("interim", "events.parquet"))
+    hot = pd.read_parquet(_data("interim", "hotspots.parquet"))
+    fires = fs.fire_samples(ev, mask, grid, lab["season_months"])
+    neg = fs.nonfire_samples(
+        fires,
+        mask,
+        hot[["x", "y"]].to_numpy(),
+        grid,
+        lab["season_months"],
+        mcfg["sampling"]["ratio"],
+        mcfg["sampling"]["buffer_m"],
+        mcfg["seed"],
+    )
+    s = pd.concat([fires, neg], ignore_index=True)
+    extra = _extra()
+    df = fx.extract(s, grid, st, names, _data("cube"), extra)
+    out = _data("interim")
+    df.to_parquet(out / "samples.parquet")
+    # all-years-average variant for question 4
+    clim, cn = read_raster(_data("cube", "clim_2020_2023.tif"), grid)
+    r, c = grid.rowcol_from_id(s["cell_id"].to_numpy())
+    sdf = df.drop(columns=cn).copy()
+    for i, n in enumerate(cn):
+        sdf[n] = clim[i, r, c]
+    sdf.to_parquet(out / "samples_static.parquet")
+    log.info(
+        "samples: %d fires, %d non-fires; forest cells %d; per year %s",
+        len(fires),
+        len(neg),
+        int(mask.sum()),
+        s.groupby(["year", "label"]).size().unstack().to_dict(),
+    )
+    np.save(out / "forest_mask.npy", mask)
+
+
+@app.command()
+def train(version: str = typer.Option("p6-v1", help="model version / output name")) -> None:
+    """Run the Project 6 protocol; write reports/metrics/<version>.json, tables and data/registry/<version>/."""
+    import json
+
+    import joblib
+    import pandas as pd
+
+    from tn_wildfire import __version__
+    from tn_wildfire.data.gee import MONTHLY_BANDS
+    from tn_wildfire.features.extract import predictor_columns
+    from tn_wildfire.models import experiment
+
+    cfg = load_config("model")
+    df = pd.read_parquet(_data("interim", "samples.parquet"))
+    sdf = pd.read_parquet(_data("interim", "samples_static.parquet"))
+    _, names = _static()
+    cand = predictor_columns(names, MONTHLY_BANDS, list(_extra().keys()))
+    res = experiment.run(df, cand, cfg, static_df=sdf)
+    models, preds = res.pop("_models"), res.pop("_preds_test")
+    res["version"], res["package_version"] = version, __version__
+    rep = get_settings().reports_dir
+    (rep / "metrics").mkdir(parents=True, exist_ok=True)
+    (rep / "tables").mkdir(parents=True, exist_ok=True)
+    (rep / "metrics" / f"{version}.json").write_text(json.dumps(res, indent=2, default=str), encoding="utf-8")
+    preds.to_csv(rep / "tables" / f"{version}_test_predictions.csv", index=False)
+    reg = _data("registry", version)
+    reg.mkdir(parents=True, exist_ok=True)
+    for n, m in models.items():
+        joblib.dump(m, reg / f"{n}.joblib")
+    meta = {
+        "version": version,
+        "features": res["features"],
+        "train_years": cfg["split"]["train_years"],
+        "grid": load_config("region")["grid"],
+        "tuned_params": {n: res["models"][n]["tuned_params"] for n in models},
+    }
+    (reg / "metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    log.info("features used: %s", res["features"])
+
+
+@app.command()
+def maps(version: str = "p6-v1", years: str = "2020,2021,2022,2023,2024,2025,2026") -> None:
+    """Monthly susceptibility for May-Oct of each year, season means, classes, disagreement, burned-area check."""
+    import json
+
+    import joblib
+    import numpy as np
+
+    from tn_wildfire.geo.grid import read_raster, write_raster
+    from tn_wildfire.maps import predict as mp
+
+    grid = _grid()
+    reg = _data("registry", version)
+    meta = json.loads((reg / "metadata.json").read_text(encoding="utf-8"))
+    feats = meta["features"]
+    models = {n: joblib.load(reg / f"{n}.joblib") for n in ["rf", "xgb", "mlp"]}
+    st, names = _static()
+    mask = np.load(_data("interim", "forest_mask.npy"))
+    extra = _extra()
+    ys = [int(v) for v in years.split(",")]
+    season = load_config("datasets")["labels"]["season_months"]
+    out = _data("maps", version)
+    seasons: dict[int, dict[str, np.ndarray]] = {}
+    for y in ys:
+        acc = {n: [] for n in models}
+        for m in season:
+            try:
+                df = mp.feature_frame(grid, mask, st, names, extra, _data("cube"), y, m)
+            except FileNotFoundError as exc:
+                log.warning("skip %s-%02d: %s", y, m, exc)
+                continue
+            for n, model in models.items():
+                g = mp.to_grid(grid, df["cell_id"].to_numpy(), model.predict_proba(df[feats])[:, 1])
+                acc[n].append(g)
+                write_raster(out / f"risk_{n}_{y}_{m:02d}.tif", grid, g, band_names=[f"susceptibility_{n}"])
+        if all(acc.values()):
+            seasons[y] = {n: np.nanmean(np.stack(v), axis=0) for n, v in acc.items()}
+    ncls = load_config("model")["evaluation"]["risk_classes"]
+    train_years = load_config("model")["split"]["train_years"]
+    report = {"note": "relative susceptibility (1:2 sampling), not probability", "seasons": {}, "breaks": {}}
+    for n in models:
+        ref = np.nanmean(np.stack([seasons[y][n] for y in train_years if y in seasons]), axis=0)
+        report["breaks"][n] = mp.class_breaks(ref[mask], ncls)
+    for y, d in seasons.items():
+        stack = np.stack([d[n] for n in models])
+        disagreement = np.nanstd(stack, axis=0)
+        write_raster(
+            out / f"season_{y}.tif",
+            grid,
+            np.concatenate([stack, disagreement[None]]),
+            band_names=[f"susc_{n}" for n in models] + ["disagreement_sd"],
+        )
+        classes = np.stack([mp.classify(d[n], report["breaks"][n]) for n in models])
+        write_raster(
+            out / f"class_{y}.tif", grid, classes, band_names=[f"class_{n}" for n in models], nodata=0
+        )
+        report["seasons"][y] = {}
+        bpath = _data("cube", f"burned_{y}.tif")
+        if bpath.exists():
+            b, _ = read_raster(bpath, grid)
+            burned = np.where(mask, np.nanmax(b, axis=0), np.nan)
+            for i, n in enumerate(models):
+                report["seasons"][y][n] = mp.burned_validation(
+                    np.where(mask, d[n], np.nan), burned, classes[i], ncls
+                )
+    rep = get_settings().reports_dir / "metrics" / f"{version}_maps.json"
+    rep.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    meta["class_breaks"] = report["breaks"]
+    (reg / "metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+
+
+@app.command()
+def boundaries() -> None:
+    """Governorate polygons (geoBoundaries ADM1 via Earth Engine) -> data/raw/governorates.geojson."""
+    import json
+
+    from tn_wildfire.data import gee
+
+    gee.init(get_settings().require("ee_project"))
+    fc = gee.governorates().map(lambda f: f.simplify(50))
+    out = _data("raw", "governorates.geojson")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(fc.getInfo()), encoding="utf-8")
+    log.info("wrote %s", out)
+
+
+@app.command()
+def figures(version: str = "p6-v1", map_year: int = 2025) -> None:
+    """Figs 1-6 of the report from the generated metrics, predictions and maps -> reports/figures/."""
+    import json
+
+    import geopandas as gpd
+    import numpy as np
+    import pandas as pd
+
+    from tn_wildfire.geo.grid import read_raster
+    from tn_wildfire.viz import figures as fg
+
+    grid, rep = _grid(), get_settings().reports_dir
+    figs = rep / "figures"
+    govs = gpd.read_file(_data("raw", "governorates.geojson"))
+    metrics = json.loads((rep / "metrics" / f"{version}.json").read_text(encoding="utf-8"))
+    preds = pd.read_csv(rep / "tables" / f"{version}_test_predictions.csv")
+    mask = np.load(_data("interim", "forest_mask.npy"))
+    s = pd.read_parquet(_data("interim", "samples.parquet"))
+    fires = s[s["label"] == 1].copy()
+    fires["x"], fires["y"] = grid.center_xy(*grid.rowcol_from_id(fires["cell_id"].to_numpy()))
+    fg.fig1_study_area(grid, govs, mask, fires, figs / "fig1_study_area.png", load_config("model")["split"])
+    corr = pd.DataFrame(metrics["corr_train"])
+    dropped = [d["dropped"] for d in metrics["screening_drops"]]
+    fg.fig2_correlation(corr, dropped, figs / "fig2_correlation.png")
+    fg.fig3_confusion(metrics, figs / "fig3_confusion.png")
+    fg.fig4_roc(preds, metrics, figs / "fig4_roc.png")
+    fg.fig5_importance(metrics, figs / "fig5_importance.png")
+    season, names = read_raster(_data("maps", version, f"season_{map_year}.tif"), grid)
+    fg.fig6_maps(grid, season, names, govs, f"Fire season (May-Oct) {map_year}: mean monthly susceptibility",
+                 figs / f"fig6_maps_{map_year}.png")
+    cls, _ = read_raster(_data("maps", version, f"class_{map_year}.tif"), grid)
+    bpath = _data("cube", f"burned_{map_year}.tif")
+    burned = np.nanmax(read_raster(bpath, grid)[0], axis=0) if bpath.exists() else None
+    fg.class_map(grid, np.nan_to_num(cls[0]).astype(int), govs, burned,
+                 f"Random forest risk classes, season {map_year}", figs / f"fig_classes_rf_{map_year}.png")
+    log.info("figures written to %s", figs)
+
+
+if __name__ == "__main__":
+    app()

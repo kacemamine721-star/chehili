@@ -1,0 +1,172 @@
+"""NASA FIRMS VIIRS 375 m hotspots: download (area API), filter, and group into fire events.
+
+Grouping rule (Projects.pdf, Project 6): hotspots <= 1 km and <= 2 days apart belong to the same fire
+(transitive: connected components of that graph). Each event keeps its first detection (time and place).
+"""
+
+from __future__ import annotations
+
+import io
+import logging
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, timedelta
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import requests
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
+from scipy.spatial import cKDTree
+
+from tn_wildfire.settings import get_settings, load_config
+
+log = logging.getLogger(__name__)
+
+
+# --------------------------------------------------------------------------------------------------------
+# download
+# --------------------------------------------------------------------------------------------------------
+def _windows(start: date, end: date, step: int) -> list[tuple[date, int]]:
+    """(window start, n days) covering [start, end] with windows of at most `step` days."""
+    out, d = [], start
+    while d <= end:
+        n = min(step, (end - d).days + 1)
+        out.append((d, n))
+        d += timedelta(days=n)
+    return out
+
+
+def _get(url: str, retries: int = 5) -> str:
+    for attempt in range(retries):
+        try:
+            r = requests.get(url, timeout=120)
+            if r.status_code == 200 and not r.text.lstrip().lower().startswith(("invalid", "error")):
+                return r.text
+            msg = r.text[:200]
+        except requests.RequestException as exc:
+            msg = str(exc)
+        time.sleep(3 * (attempt + 1))
+    raise RuntimeError(f"FIRMS request failed after {retries} tries: {msg}")
+
+
+def download_source(
+    source: str,
+    start: date,
+    end: date,
+    bbox: tuple[float, float, float, float],
+    out_csv: Path,
+    workers: int = 4,
+) -> pd.DataFrame:
+    """Download one FIRMS source (e.g. VIIRS_NOAA20_SP) for [start, end] inside bbox (lon/lat) to a CSV."""
+    cfg = load_config("datasets")["firms"]
+    key = get_settings().require("firms_map_key")
+    area = ",".join(f"{v:.4f}" for v in bbox)
+    urls = [
+        f"{cfg['api']}/{key}/{source}/{area}/{n}/{d.isoformat()}"
+        for d, n in _windows(start, end, cfg["max_day_range"])
+    ]
+    with ThreadPoolExecutor(workers) as ex:
+        texts = list(ex.map(_get, urls))
+    frames = [pd.read_csv(io.StringIO(t)) for t in texts if t.strip() and "\n" in t.strip()]
+    df = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+    if len(df):
+        df["source"] = source
+    out_csv.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(out_csv, index=False)
+    log.info("%s %s..%s: %d rows -> %s", source, start, end, len(df), out_csv)
+    return df
+
+
+def data_availability() -> pd.DataFrame:
+    """FIRMS table of first/last available dates per source."""
+    key = get_settings().require("firms_map_key")
+    txt = _get(f"https://firms.modaps.eosdis.nasa.gov/api/data_availability/csv/{key}/all")
+    return pd.read_csv(io.StringIO(txt))
+
+
+# --------------------------------------------------------------------------------------------------------
+# cleaning and grouping
+# --------------------------------------------------------------------------------------------------------
+def load_hotspots(csv_paths: list[Path]) -> pd.DataFrame:
+    """Read FIRMS CSVs, add UTC acquisition datetime, drop exact duplicates (SP and NRT overlap).
+
+    When the same detection exists in standard processing (SP) and NRT, the SP row is kept.
+    """
+    frames = [pd.read_csv(p) for p in csv_paths if p.stat().st_size > 0]
+    frames = [f for f in frames if len(f)]
+    df = pd.concat(frames, ignore_index=True)
+    hhmm = df["acq_time"].astype(int).astype(str).str.zfill(4)
+    df["acq_datetime"] = pd.to_datetime(df["acq_date"] + " " + hhmm, format="%Y-%m-%d %H%M", utc=True)
+    df["is_sp"] = df["source"].str.endswith("_SP")
+    df = df.sort_values("is_sp", ascending=False)
+    df["satellite"] = df["satellite"].astype(str)
+    df = df.drop_duplicates(subset=["latitude", "longitude", "acq_datetime", "satellite"], keep="first")
+    return df.sort_values("acq_datetime").reset_index(drop=True)
+
+
+def filter_hotspots(df: pd.DataFrame) -> pd.DataFrame:
+    """Keep vegetation fires (type 0 when the column exists), confidence nominal/high.
+
+    NRT rows have no `type`; they are kept and flagged (`type_missing`). Season filtering is done on events.
+    """
+    cfg = load_config("datasets")["labels"]
+    out = df.copy()
+    out["confidence"] = out["confidence"].astype(str).str.lower().str[0]
+    out = out[out["confidence"].isin(cfg["confidence"])]
+    if "type" in out.columns:
+        out["type_missing"] = out["type"].isna()
+        out = out[out["type"].isna() | (out["type"] == cfg["vegetation_type"])]
+    else:
+        out["type_missing"] = True
+    return out.reset_index(drop=True)
+
+
+def group_events(
+    x_m: np.ndarray, y_m: np.ndarray, t: pd.Series, max_dist_m: float = 1000.0, max_days: float = 2.0
+) -> np.ndarray:
+    """Event label per hotspot: connected components of the graph 'distance <= max_dist_m and
+    |time difference| <= max_days' (transitive). Coordinates in metres (projected CRS)."""
+    n = len(x_m)
+    if n == 0:
+        return np.zeros(0, int)
+    xy = np.c_[x_m, y_m]
+    pairs = cKDTree(xy).query_pairs(max_dist_m, output_type="ndarray")
+    tt = (
+        pd.to_datetime(pd.Series(t), utc=True)
+        .dt.tz_convert(None)
+        .to_numpy()
+        .astype("datetime64[s]")
+        .astype("int64")
+        / 86400.0
+    )
+    if len(pairs):
+        keep = np.abs(tt[pairs[:, 0]] - tt[pairs[:, 1]]) <= max_days
+        pairs = pairs[keep]
+    adj = (
+        coo_matrix((np.ones(len(pairs)), (pairs[:, 0], pairs[:, 1])), shape=(n, n))
+        if len(pairs)
+        else coo_matrix((n, n))
+    )
+    _, labels = connected_components(adj, directed=False)
+    return labels
+
+
+def summarise_events(hot: pd.DataFrame, labels: np.ndarray) -> pd.DataFrame:
+    """One row per event: first detection (time, lon/lat, x/y), hotspot count, duration, satellites."""
+    h = hot.assign(event=labels).sort_values("acq_datetime")
+    first = h.groupby("event").first()
+    agg = h.groupby("event").agg(
+        n_hotspots=("acq_datetime", "size"),
+        last_datetime=("acq_datetime", "max"),
+        satellites=("satellite", lambda s: ",".join(sorted(set(s)))),
+        frp_sum=("frp", "sum"),
+        any_type_missing=("type_missing", "any"),
+    )
+    ev = first[["acq_datetime", "latitude", "longitude", "x", "y"]].join(agg)
+    ev = ev.rename(columns={"acq_datetime": "start"})
+    ev["duration_h"] = (ev["last_datetime"] - ev["start"]).dt.total_seconds() / 3600
+    ev["year"] = ev["start"].dt.year
+    ev["month"] = ev["start"].dt.month
+    return ev.reset_index()
