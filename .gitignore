@@ -15,8 +15,21 @@ data/**
 *.db
 mlruns/
 
-# generated reports: small json/csv/png are tracked, GeoTIFFs are not
-reports/maps/
+# generated outputs: small json/csv/png are tracked, GeoTIFFs are not
+outputs/maps/
+# hand-in bundle, rebuilt by `tn-wildfire export`
+outputs/deliverables/
+
+# LaTeX build files (report/main.pdf is tracked)
+report/*.aux
+report/*.bbl
+report/*.blg
+report/*.fdb_latexmk
+report/*.fls
+report/*.log
+report/*.out
+report/*.toc
+report/*.synctex.gz
 
 # python
 __pycache__/

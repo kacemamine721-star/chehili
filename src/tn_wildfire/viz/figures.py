@@ -57,7 +57,9 @@ def _map_decor(ax, grid: Grid, govs=None, margin_m: float = 3000.0) -> None:
         arrowprops={"facecolor": "black", "width": 4, "headwidth": 12},
     )
     if govs is not None:
-        x0, y0, x1, y1 = govs.to_crs(grid.crs).total_bounds
+        # zoom on the mainland: polygons under 50 km2 (La Galite islands, Bizerte) would leave a blank band
+        parts = govs.to_crs(grid.crs).explode(index_parts=False)
+        x0, y0, x1, y1 = parts[parts.area > 50e6].total_bounds
         ax.set_xlim(x0 - margin_m, x1 + margin_m)
         ax.set_ylim(y0 - margin_m, y1 + margin_m)
     else:
@@ -116,11 +118,11 @@ def fig1_study_area(
                 marker=mk,
                 edgecolors="white",
                 linewidths=0.3,
-                label=f"Fires {min(years)}-{max(years)} ({name}, n={len(f)})",
+                label=f"Fires {min(years)}" + (f"-{max(years)}" if max(years) > min(years) else "") + f" ({name}, n={len(f)})",
             )
     ax.plot([], [], "s", color="#9ccc9c", ms=10, label="Forest cell (tree + shrub >= 50 %)")
     ax.plot([], [], "s", color="#e6e6e6", ms=10, label="Other land (not modelled)")
-    ax.legend(loc="upper left", framealpha=0.9)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, 0.0), ncol=2, frameon=False, fontsize=12)
     _map_decor(ax, grid, govs)
     ax.set_title("Study area: five governorates of Northern Tunisia (EPSG:32632, 250 m grid)")
     return _save(fig, out)
@@ -268,7 +270,7 @@ def class_map(
     for k, lab in enumerate(["Very low", "Low", "Moderate", "High", "Very high"]):
         ax.plot([], [], "s", ms=10, color=cmap(k), label=lab)
     govs.to_crs(grid.crs).boundary.plot(ax=ax, color="#333333", linewidth=0.8)
-    ax.legend(loc="lower right", framealpha=0.9)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, 0.0), ncol=3, frameon=False, fontsize=12)
     _map_decor(ax, grid, govs)
     ax.set_title(title)
     return _save(fig, out)
@@ -279,3 +281,65 @@ def _save(fig, out: Path) -> Path:
     fig.savefig(out, bbox_inches="tight")
     plt.close(fig)
     return out
+
+
+def fig_pr(preds: pd.DataFrame, metrics: dict, out: Path) -> Path:
+    """Precision-recall curves (threshold and imbalance extension), with the 0.5 and F1-optimal points."""
+    from sklearn.metrics import precision_recall_curve
+
+    fig, ax = plt.subplots(figsize=(7, 7))
+    y = preds["label"].to_numpy()
+    for name in MODEL_LABEL:
+        p = preds[f"p_{name}"].to_numpy()
+        prec, rec, _ = precision_recall_curve(y, p)
+        m = metrics["models"][name]["tuned"]
+        ax.plot(
+            rec,
+            prec,
+            color=MODEL_COLOR[name],
+            lw=2.2,
+            label=f"{MODEL_LABEL[name]}  PR-AUC {m['test_t050']['pr_auc']:.3f}",
+        )
+        for key, marker in [("test_t050", "o"), ("test_tf1", "s")]:
+            ax.plot(
+                m[key]["recall"], m[key]["precision"], marker, ms=10, color=MODEL_COLOR[name], mec="black"
+            )
+    ax.axhline(y.mean(), ls=":", color="grey", label=f"No skill (fire share {y.mean():.2f})")
+    ax.plot([], [], "o", color="white", mec="black", label="threshold 0.5")
+    ax.plot([], [], "s", color="white", mec="black", label="F1-optimal threshold (chosen on 2020-2023)")
+    ax.set_xlabel("Recall (share of fires detected)")
+    ax.set_ylabel("Precision")
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1.02)
+    ax.legend(loc="lower left", fontsize=11)
+    ax.set_title("Precision-recall curves, test 2024-2025")
+    return _save(fig, out)
+
+
+def fig_sensitivity(sens: dict, out: Path) -> Path:
+    """Test ROC-AUC and F1 of the baseline models against the non-fire buffer and the sampling ratio."""
+    fig, axes = plt.subplots(2, 2, figsize=(13, 9), sharey="row")
+    for col, factor, xlab in [
+        (0, "buffer_m", "Non-fire buffer around hotspots (m)"),
+        (1, "ratio", "Fire : non-fire ratio"),
+    ]:
+        levels = list(sens[factor])
+        for row, metric, ylab in [(0, "roc_auc", "Test ROC-AUC"), (1, "f1", "Test F1 (threshold 0.5)")]:
+            ax = axes[row, col]
+            for name in MODEL_LABEL:
+                ax.plot(
+                    range(len(levels)),
+                    [sens[factor][lv][name][metric] for lv in levels],
+                    "o-",
+                    color=MODEL_COLOR[name],
+                    lw=2,
+                    label=MODEL_LABEL[name],
+                )
+            ax.set_xticks(range(len(levels)), levels)
+            ax.set_ylabel(ylab)
+            if row == 1:
+                ax.set_xlabel(xlab)
+            ax.grid(alpha=0.3)
+    axes[0, 0].legend()
+    fig.suptitle("Sensitivity to the non-fire sampling (baseline models, test 2024-2025)")
+    return _save(fig, out)

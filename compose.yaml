@@ -12,11 +12,12 @@ x-common: &common
   env_file: .env
   volumes:
     - ./data:/app/data
-    - ./reports:/app/reports
+    - ./outputs:/app/outputs
     - ./configs:/app/configs:ro
     - ./src:/app/src:ro            # live code (editable install), no rebuild needed after edits
     - ./tests:/app/tests:ro
     - ./notebooks:/app/notebooks
+    - ./report:/app/report
     - ${EE_CREDENTIALS:-~/.config/earthengine/credentials}:/home/app/.config/earthengine/credentials:ro
 
 services:

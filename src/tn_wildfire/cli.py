@@ -1,4 +1,4 @@
-"""Command line: `tn-wildfire <command>`. Each command reads configs/*.yaml and writes under data/ or reports/."""
+"""Command line: `tn-wildfire <command>`. Each command reads configs/*.yaml and writes under data/ or outputs/."""
 
 from __future__ import annotations
 
@@ -264,15 +264,12 @@ def climatology(years: str = "2020,2021,2022,2023", months: str = "4,5,6,7,8,9")
     write_raster(_data("cube", f"clim_{ys[0]}_{ys[-1]}.tif"), grid, mean, band_names=names)
 
 
-@app.command()
-def samples() -> None:
-    """Build fire / non-fire samples with predictors -> data/interim/samples.parquet (+ samples_static)."""
-    import numpy as np
+def _build_samples(ratio: int, buffer_m: float):
+    """Fire samples + non-fire samples (given ratio and buffer) with their predictors extracted."""
     import pandas as pd
 
     from tn_wildfire.features import extract as fx
     from tn_wildfire.features import sampling as fs
-    from tn_wildfire.geo.grid import read_raster
 
     grid = _grid()
     region, lab, mcfg = load_config("region"), load_config("datasets")["labels"], load_config("model")
@@ -282,18 +279,23 @@ def samples() -> None:
     hot = pd.read_parquet(_data("interim", "hotspots.parquet"))
     fires = fs.fire_samples(ev, mask, grid, lab["season_months"])
     neg = fs.nonfire_samples(
-        fires,
-        mask,
-        hot[["x", "y"]].to_numpy(),
-        grid,
-        lab["season_months"],
-        mcfg["sampling"]["ratio"],
-        mcfg["sampling"]["buffer_m"],
-        mcfg["seed"],
+        fires, mask, hot[["x", "y"]].to_numpy(), grid, lab["season_months"], ratio, buffer_m, mcfg["seed"]
     )
     s = pd.concat([fires, neg], ignore_index=True)
-    extra = _extra()
-    df = fx.extract(s, grid, st, names, _data("cube"), extra)
+    df = fx.extract(s, grid, st, names, _data("cube"), _extra())
+    return fires, neg, s, df, mask
+
+
+@app.command()
+def samples() -> None:
+    """Build fire / non-fire samples with predictors -> data/interim/samples.parquet (+ samples_static)."""
+    import numpy as np
+
+    from tn_wildfire.geo.grid import read_raster
+
+    grid = _grid()
+    mcfg = load_config("model")
+    fires, neg, s, df, mask = _build_samples(mcfg["sampling"]["ratio"], mcfg["sampling"]["buffer_m"])
     out = _data("interim")
     df.to_parquet(out / "samples.parquet")
     # all-years-average variant for question 4
@@ -315,7 +317,7 @@ def samples() -> None:
 
 @app.command()
 def train(version: str = typer.Option("p6-v1", help="model version / output name")) -> None:
-    """Run the Project 6 protocol; write reports/metrics/<version>.json, tables and data/registry/<version>/."""
+    """Run the Project 6 protocol; write outputs/metrics/<version>.json, tables and data/registry/<version>/."""
     import json
 
     import joblib
@@ -334,7 +336,7 @@ def train(version: str = typer.Option("p6-v1", help="model version / output name
     res = experiment.run(df, cand, cfg, static_df=sdf)
     models, preds = res.pop("_models"), res.pop("_preds_test")
     res["version"], res["package_version"] = version, __version__
-    rep = get_settings().reports_dir
+    rep = get_settings().outputs_dir
     (rep / "metrics").mkdir(parents=True, exist_ok=True)
     (rep / "tables").mkdir(parents=True, exist_ok=True)
     (rep / "metrics" / f"{version}.json").write_text(json.dumps(res, indent=2, default=str), encoding="utf-8")
@@ -356,14 +358,14 @@ def train(version: str = typer.Option("p6-v1", help="model version / output name
 
 @app.command()
 def benchmark(version: str = "p6-v1") -> None:
-    """Extra model families on the same samples/features/split -> reports/metrics/<version>_benchmark.json."""
+    """Extra model families on the same samples/features/split -> outputs/metrics/<version>_benchmark.json."""
     import json
 
     import pandas as pd
 
     from tn_wildfire.models import benchmark as bm
 
-    rep = get_settings().reports_dir
+    rep = get_settings().outputs_dir
     main = json.loads((rep / "metrics" / f"{version}.json").read_text(encoding="utf-8"))
     df = pd.read_parquet(_data("interim", "samples.parquet"))
     res = bm.run(df, main["features"], load_config("model"))
@@ -371,6 +373,69 @@ def benchmark(version: str = "p6-v1") -> None:
     tab = bm.table(res, main)
     tab.to_csv(rep / "tables" / f"{version}_benchmark.csv", index=False)
     log.info("benchmark:\n%s", tab.to_string(index=False))
+
+
+@app.command()
+def sensitivity(version: str = "p6-v1") -> None:
+    """Buffer distance, fire:non-fire ratio and LST in/out (baseline models) -> <version>_sensitivity.json."""
+    import json
+
+    import pandas as pd
+
+    from tn_wildfire.models import sensitivity as sv
+
+    cfg, rep = load_config("model"), get_settings().outputs_dir
+    feats = json.loads((rep / "metrics" / f"{version}.json").read_text(encoding="utf-8"))["features"]
+    sc = cfg["sampling"]
+    res: dict = {"features": feats, "buffer_m": {}, "ratio": {}, "lst": {}}
+    for b in sc["sensitivity_buffers_m"]:
+        df = _build_samples(sc["ratio"], b)[3]
+        res["buffer_m"][str(b)] = sv.score(df, feats, cfg)
+        log.info(
+            "buffer %s m: %s", b, {k: round(v["roc_auc"], 3) for k, v in res["buffer_m"][str(b)].items()}
+        )
+    for r in sc["sensitivity_ratios"]:
+        df = _build_samples(r, sc["buffer_m"])[3]
+        res["ratio"][f"1:{r}"] = sv.score(df, feats, cfg)
+        log.info("ratio 1:%s: %s", r, {k: round(v["roc_auc"], 3) for k, v in res["ratio"][f"1:{r}"].items()})
+    df = pd.read_parquet(_data("interim", "samples.parquet"))
+    res["lst"]["without LST (screened set)"] = sv.score(df, feats, cfg)
+    res["lst"]["with LST (lst_day forced in)"] = sv.score(df, [*feats, "lst_day"], cfg)
+    res["lst"]["LST instead of t2m"] = sv.score(df, [f if f != "t2m" else "lst_day" for f in feats], cfg)
+    (rep / "metrics" / f"{version}_sensitivity.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
+    for factor in ["buffer_m", "ratio", "lst"]:
+        sv.table(res, factor).to_csv(rep / "tables" / f"{version}_sensitivity_{factor}.csv", index=False)
+
+
+@app.command()
+def export(version: str = "p6-v1") -> None:
+    """Hand-in bundle: sample tables as CSV, season GeoTIFFs, package versions -> outputs/deliverables/."""
+    import shutil
+    import subprocess
+    import sys
+
+    import pandas as pd
+
+    out = get_settings().outputs_dir / "deliverables"
+    (out / "samples").mkdir(parents=True, exist_ok=True)
+    (out / "maps_geotiff").mkdir(parents=True, exist_ok=True)
+    for name in ["samples", "samples_static"]:
+        pd.read_parquet(_data("interim", f"{name}.parquet")).to_csv(
+            out / "samples" / f"{name}.csv", index=False
+        )
+    for f in ["events", "hotspots"]:
+        pd.read_parquet(_data("interim", f"{f}.parquet")).to_csv(
+            out / "samples" / f"firms_{f}.csv", index=False
+        )
+    for f in sorted(_data("maps", version).glob("*_20[0-9][0-9].tif")):  # season and class rasters
+        shutil.copy2(f, out / "maps_geotiff" / f.name)
+    freeze = subprocess.run(
+        ["uv", "pip", "freeze", "--python", sys.executable], check=True, capture_output=True, text=True
+    )
+    (out / "requirements-frozen.txt").write_text(
+        f"# python {sys.version.split()[0]}\n{freeze.stdout}", encoding="utf-8"
+    )
+    log.info("deliverables in %s", out)
 
 
 @app.command()
@@ -429,7 +494,19 @@ def maps(version: str = "p6-v1", years: str = "2020,2021,2022,2023,2024,2025,202
         write_raster(
             out / f"class_{y}.tif", grid, classes, band_names=[f"class_{n}" for n in models], nodata=0
         )
-        report["seasons"][y] = {}
+        gid = st[names.index("gov_id")]
+        report["seasons"][y] = {
+            "gov_classes": {
+                n: {
+                    str(int(g)): np.bincount(classes[i][mask & (gid == g)].astype(int), minlength=ncls + 1)[
+                        1:
+                    ].tolist()
+                    for g in np.unique(gid[mask])
+                    if g > 0
+                }
+                for i, n in enumerate(models)
+            }
+        }
         for product in ["modis", "viirs"]:
             bpath = _burned_path(y, product)
             if not bpath.exists():
@@ -440,7 +517,7 @@ def maps(version: str = "p6-v1", years: str = "2020,2021,2022,2023,2024,2025,202
                 n: mp.burned_validation(np.where(mask, d[n], np.nan), burned, classes[i], ncls)
                 for i, n in enumerate(models)
             }
-    rep = get_settings().reports_dir / "metrics" / f"{version}_maps.json"
+    rep = get_settings().outputs_dir / "metrics" / f"{version}_maps.json"
     rep.write_text(json.dumps(report, indent=2), encoding="utf-8")
     meta["class_breaks"] = report["breaks"]
     (reg / "metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
@@ -463,7 +540,7 @@ def boundaries() -> None:
 
 @app.command()
 def figures(version: str = "p6-v1", map_year: int = 2025) -> None:
-    """Figs 1-6 of the report from the generated metrics, predictions and maps -> reports/figures/."""
+    """Figs 1-6 of the report from the generated metrics, predictions and maps -> outputs/figures/."""
     import json
 
     import numpy as np
@@ -473,7 +550,7 @@ def figures(version: str = "p6-v1", map_year: int = 2025) -> None:
     from tn_wildfire.geo.regions import load_governorates
     from tn_wildfire.viz import figures as fg
 
-    grid, rep = _grid(), get_settings().reports_dir
+    grid, rep = _grid(), get_settings().outputs_dir
     figs = rep / "figures"
     govs = load_governorates(_data("raw", "governorates.geojson"))
     metrics = json.loads((rep / "metrics" / f"{version}.json").read_text(encoding="utf-8"))
@@ -489,6 +566,10 @@ def figures(version: str = "p6-v1", map_year: int = 2025) -> None:
     fg.fig3_confusion(metrics, figs / "fig3_confusion.png")
     fg.fig4_roc(preds, metrics, figs / "fig4_roc.png")
     fg.fig5_importance(metrics, figs / "fig5_importance.png")
+    fg.fig_pr(preds, metrics, figs / "fig_pr_curves.png")
+    sens_path = rep / "metrics" / f"{version}_sensitivity.json"
+    if sens_path.exists():
+        fg.fig_sensitivity(json.loads(sens_path.read_text(encoding="utf-8")), figs / "fig_sensitivity.png")
     season, names = read_raster(_data("maps", version, f"season_{map_year}.tif"), grid)
     fg.fig6_maps(
         grid,

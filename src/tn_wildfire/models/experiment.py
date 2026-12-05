@@ -1,7 +1,7 @@
 """The Project 6 protocol end to end, on a sample table that already carries its predictors.
 
-Outputs (all generated, nothing typed by hand): a metrics dict (-> reports/metrics/*.json), prediction
-tables (-> reports/tables), fitted models (-> data/registry/<version>/).
+Outputs (all generated, nothing typed by hand): a metrics dict (-> outputs/metrics/*.json), prediction
+tables (-> outputs/tables), fitted models (-> data/registry/<version>/).
 """
 
 from __future__ import annotations

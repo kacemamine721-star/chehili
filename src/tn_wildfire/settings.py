@@ -29,7 +29,7 @@ class Settings(BaseSettings):
         default=None, validation_alias=AliasChoices("TNW_FIRMS_MAP_KEY", "FIRMS_MAP_KEY")
     )
     data_dir: Path = ROOT / "data"
-    reports_dir: Path = ROOT / "reports"
+    outputs_dir: Path = ROOT / "outputs"
     configs_dir: Path = ROOT / "configs"
 
     def require(self, name: str) -> str:

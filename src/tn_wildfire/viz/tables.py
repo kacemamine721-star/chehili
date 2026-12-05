@@ -1,4 +1,4 @@
-"""Result tables built only from the metrics files the pipeline wrote (reports/metrics/*.json)."""
+"""Result tables built only from the metrics files the pipeline wrote (outputs/metrics/*.json)."""
 
 from __future__ import annotations
 
@@ -148,6 +148,8 @@ def burned_area(maps_metrics: dict) -> pd.DataFrame:
     rows = []
     for year, prods in maps_metrics["seasons"].items():
         for product, d in prods.items():
+            if product not in ("modis", "viirs"):
+                continue
             for n, v in d.items():
                 hi = sum(c["share_of_burned"] or 0 for c in v["per_class"] if c["class"] >= 4)
                 rows.append(
@@ -176,6 +178,29 @@ def within_month_auc(preds: pd.DataFrame, min_fires: int = 3) -> pd.DataFrame:
                 per[int(m)] = roc_auc_score(g["label"], g[col])
                 w[int(m)] = int(g["label"].sum())
         mean = sum(per[m] * w[m] for m in per) / sum(w.values())
-        rows.append({"model": label, **{f"month {m}": round(v, 3) for m, v in per.items()},
-                     "fire-weighted mean": round(mean, 3)})
+        rows.append(
+            {
+                "model": label,
+                **{f"month {m}": round(v, 3) for m, v in per.items()},
+                "fire-weighted mean": round(mean, 3),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def governorate_classes(maps_metrics: dict, year: int, model: str = "rf") -> pd.DataFrame:
+    """Share of forest cells in each risk class, per governorate (season `year`)."""
+    d = maps_metrics["seasons"][str(year)]["gov_classes"][model]
+    labels = ["very low", "low", "moderate", "high", "very high"]
+    rows = []
+    for g, counts in d.items():
+        tot = sum(counts)
+        rows.append(
+            {
+                "governorate": GOVS.get(int(g), g),
+                "forest cells": tot,
+                **{f"{lab} (%)": round(100 * c / tot, 1) for lab, c in zip(labels, counts, strict=True)},
+                "high + very high (%)": round(100 * (counts[3] + counts[4]) / tot, 1),
+            }
+        )
     return pd.DataFrame(rows)
