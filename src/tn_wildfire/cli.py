@@ -500,7 +500,9 @@ def figures(version: str = "p6-v1", map_year: int = 2025) -> None:
     )
     cls, _ = read_raster(_data("maps", version, f"class_{map_year}.tif"), grid)
     bpath = _data("cube", f"burned_{map_year}.tif")
-    burned = np.nanmax(read_raster(bpath, grid)[0], axis=0) if bpath.exists() else None
+    aoi = read_raster(_data("cube", "static_250m.tif"), grid)
+    aoi = aoi[0][aoi[1].index("aoi")] > 0.5
+    burned = np.where(aoi, np.nanmax(read_raster(bpath, grid)[0], axis=0), np.nan) if bpath.exists() else None
     fg.class_map(
         grid,
         np.nan_to_num(cls[0]).astype(int),

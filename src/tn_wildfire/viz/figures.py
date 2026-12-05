@@ -204,9 +204,13 @@ def fig5_importance(metrics: dict, out: Path, top: int = 12) -> Path:
 
 
 def fig6_maps(grid: Grid, season: np.ndarray, names: list[str], govs, title: str, out: Path) -> Path:
-    """Three susceptibility maps (same scale) + model disagreement (SD across models)."""
-    fig, axes = plt.subplots(2, 2, figsize=(14, 15))
+    """Three susceptibility maps (same colour scale) + model disagreement (SD across models)."""
+    fig, axes = plt.subplots(2, 2, figsize=(14, 14), layout="constrained")
     gb = govs.to_crs(grid.crs)
+    stack = np.stack([season[names.index(f"susc_{n}")] for n in MODEL_LABEL])
+    vmax = float(
+        np.nanpercentile(stack, 99)
+    )  # shared scale; 0-1 would push most cells into the darkest colours
     for ax, name in zip(axes.flat[:3], MODEL_LABEL, strict=True):
         _land(ax, govs, grid)
         im = ax.imshow(
@@ -214,23 +218,29 @@ def fig6_maps(grid: Grid, season: np.ndarray, names: list[str], govs, title: str
             extent=_extent(grid),
             cmap="viridis",
             vmin=0,
-            vmax=1,
+            vmax=vmax,
             interpolation="nearest",
         )
         gb.boundary.plot(ax=ax, color="#333333", linewidth=0.8)
         _map_decor(ax, grid, govs)
-        ax.set_title(f"{MODEL_LABEL[name]}: relative susceptibility")
-    fig.colorbar(im, ax=axes.flat[:3].tolist(), shrink=0.5, label="Susceptibility (0-1, not a probability)")
+        ax.set_title(f"{MODEL_LABEL[name]}")
+        fig.colorbar(im, ax=ax, shrink=0.7, extend="max", label="Relative susceptibility (not a probability)")
     ax = axes.flat[3]
     d = season[names.index("disagreement_sd")]
-    vmax = float(np.nanpercentile(d, 99))
     _land(ax, govs, grid)
-    im2 = ax.imshow(d, extent=_extent(grid), cmap="magma", vmin=0, vmax=vmax, interpolation="nearest")
+    im2 = ax.imshow(
+        d,
+        extent=_extent(grid),
+        cmap="magma",
+        vmin=0,
+        vmax=float(np.nanpercentile(d, 99)),
+        interpolation="nearest",
+    )
     gb.boundary.plot(ax=ax, color="#333333", linewidth=0.8)
     _map_decor(ax, grid, govs)
-    ax.set_title("Model disagreement (SD across the 3 models)")
-    fig.colorbar(im2, ax=ax, shrink=0.8, label="SD of susceptibility")
-    fig.suptitle(title)
+    ax.set_title("Model disagreement")
+    fig.colorbar(im2, ax=ax, shrink=0.7, extend="max", label="SD of susceptibility across the 3 models")
+    fig.suptitle(title, fontsize=14)
     return _save(fig, out)
 
 
@@ -249,19 +259,16 @@ def class_map(
         interpolation="nearest",
     )
     if burned is not None:
+        xc = grid.x0 + (np.arange(grid.width) + 0.5) * grid.cell  # cell centres, row 0 = north
+        yc = grid.y0 - (np.arange(grid.height) + 0.5) * grid.cell
         ax.contour(
-            np.nan_to_num(burned) > 0.5,
-            levels=[0.5],
-            colors=OKABE[4],
-            linewidths=0.8,
-            extent=[_extent(grid)[0], _extent(grid)[1], _extent(grid)[3], _extent(grid)[2]],
-            origin="upper",
+            xc, yc, (np.nan_to_num(burned) > 0.5).astype(float), levels=[0.5], colors=OKABE[4], linewidths=1.0
         )
-        ax.plot([], [], color=OKABE[4], label="MODIS MCD64A1 burned")
+        ax.plot([], [], color=OKABE[4], label="MODIS MCD64A1 burned (season)")
     for k, lab in enumerate(["Very low", "Low", "Moderate", "High", "Very high"]):
         ax.plot([], [], "s", ms=10, color=cmap(k), label=lab)
     govs.to_crs(grid.crs).boundary.plot(ax=ax, color="#333333", linewidth=0.8)
-    ax.legend(loc="upper left", framealpha=0.9)
+    ax.legend(loc="lower right", framealpha=0.9)
     _map_decor(ax, grid, govs)
     ax.set_title(title)
     return _save(fig, out)
