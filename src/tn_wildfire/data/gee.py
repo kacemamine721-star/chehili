@@ -327,6 +327,58 @@ def monthly_image(year: int, month: int):
     return ee.Image.cat([era_m, ch_m, lst, vi_m]).select(MONTHLY_BANDS).toFloat()
 
 
+ERA5_HOURLY_BANDS = [
+    "temperature_2m",
+    "dewpoint_temperature_2m",
+    "u_component_of_wind_10m",
+    "v_component_of_wind_10m",
+]
+
+
+def point_weather(points, dataset: str, scale_m: float, chunk: int = 300):
+    """ERA5-Land hourly values at points and times.
+
+    `points`: DataFrame with columns id, lon, lat (EPSG:4326) and time (UTC, tz-aware, on the hour).
+    Returns id + t2m_c, td2m_c (degC), wind_10m_kmh. A point without data (ERA5-Land is land-only, ~9 km
+    cells) keeps NaN; nothing is filled.
+    """
+    import ee
+    import pandas as pd
+
+    col = ee.ImageCollection(dataset).select(ERA5_HOURLY_BANDS)
+    out = []
+    for i in range(0, len(points), chunk):
+        part = points.iloc[i : i + chunk]
+        feats = [
+            ee.Feature(
+                ee.Geometry.Point([float(r.lon), float(r.lat)]),
+                {"id": int(r.id), "t": int(pd.Timestamp(r.time).timestamp() * 1000)},
+            )
+            for r in part.itertuples()
+        ]
+
+        def sample(f):
+            t = ee.Date(f.get("t"))
+            img = ee.Image(col.filterDate(t, t.advance(1, "hour")).first())
+            return f.set(img.reduceRegion(ee.Reducer.first(), f.geometry(), scale_m))
+
+        info = ee.FeatureCollection(feats).map(sample).getInfo()
+        rows = [ft["properties"] for ft in info["features"]]
+        out.append(pd.DataFrame(rows))
+        log.info("ERA5-Land hourly: %d / %d points", min(i + chunk, len(points)), len(points))
+    df = pd.concat(out, ignore_index=True)
+    for b in ERA5_HOURLY_BANDS:
+        if b not in df:
+            df[b] = np.nan
+    res = pd.DataFrame({"id": df["id"].astype(int)})
+    res["t2m_c"] = df["temperature_2m"].astype(float) - 273.15
+    res["td2m_c"] = df["dewpoint_temperature_2m"].astype(float) - 273.15
+    res["wind_10m_kmh"] = np.hypot(
+        df["u_component_of_wind_10m"].astype(float), df["v_component_of_wind_10m"].astype(float)
+    ) * 3.6
+    return res
+
+
 # burned-area products: collection key in configs/datasets.yaml and burn-date band name
 BURNED_PRODUCTS = {"modis": ("burned", "BurnDate"), "viirs": ("burned_viirs", "Burn_Date")}
 

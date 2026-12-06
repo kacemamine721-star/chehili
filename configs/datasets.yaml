@@ -11,6 +11,37 @@ firms:
   # Download box (lon/lat) = grid bounds plus margin, so the 1 km grouping is not cut at the border.
   bbox_margin_deg: 0.05
 
+# FIRMS yearly per-country archive (standard processing, no MAP_KEY, no quota). Checked 2026-12-06:
+# viirs-snpp files exist for 2012-2025 (2026 not yet published). Algeria is included because the grid
+# (and the 1 km event grouping) crosses the border; rows are clipped to the grid bbox + margin.
+firms_archive:
+  base: https://firms.modaps.eosdis.nasa.gov/data/country
+  sensor: viirs-snpp
+  source: VIIRS_SNPP_SP
+  countries: [Tunisia, Algeria]
+  years: [2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025]
+  out: archive/VIIRS_SNPP_SP_2012_2025.csv   # under data/raw/firms
+
+effis:
+  # EFFIS rapid damage assessment burnt areas, public WFS (checked 2026-12-06; 2016 onward, earlier on request)
+  wfs: https://maps.effis.emergency.copernicus.eu/effis
+  layer: ms:modis.ba.poly
+  bbox_margin_deg: 0.1
+  out: effis/burnt_areas.geojson          # under data/raw
+  # data-request deliveries (EFFIS form, e-mailed zip; kept as delivered with their readme), under data/raw
+  requests:
+    - {path: effis/request_2000_2015_TN_DZ.geojson, label: request_2000_2015}   # received 2026-12-06
+  check:
+    hotspot_buffer_m: 375                 # one VIIRS I-band pixel
+    date_tolerance_days: 3
+    event_match_m: 1000                   # same distance as the event grouping rule
+    size_edges_ha: [0, 5, 30, 100]
+    burned_months: [5, 6, 7, 8, 9, 10]    # months held by data/cube/burned*_YYYY.tif
+    # credibility rule, fixed before the first check: polygons >= 30 ha (the classic EFFIS mapping size)
+    # must have a matching S-NPP detection in >= 80 % of cases, with a median date offset within +-2 days
+    min_match_rate_ge30: 0.8
+    max_abs_median_offset_days: 2
+
 labels:
   confidence: [n, h]        # VIIRS nominal / high
   vegetation_type: 0        # 'type' column: 0 = presumed vegetation fire (absent in NRT files)

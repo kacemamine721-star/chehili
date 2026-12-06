@@ -23,14 +23,14 @@ WORKDIR /app
 # 1) dependencies only (cached layer), exactly as pinned in uv.lock; the uv download cache stays out of the image
 COPY pyproject.toml uv.lock README.md ./
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-install-project --extra science --extra dev
+    uv sync --frozen --no-install-project --extra science --extra spread --extra dev
 
 # 2) the package itself
 COPY src ./src
 COPY tests ./tests
 COPY configs ./configs
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --extra science --extra dev \
+    uv sync --frozen --extra science --extra spread --extra dev \
  && mkdir -p /app/data /app/outputs /home/app/.config/earthengine \
  && chown -R app:app /app /home/app
 

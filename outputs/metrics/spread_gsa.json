@@ -1,0 +1,2306 @@
+{
+  "spec": {
+    "seed": 42,
+    "fuel_models": [
+      "GR2",
+      "GS2",
+      "SH2",
+      "SH5",
+      "SH7",
+      "TU5",
+      "TL8"
+    ],
+    "sobol_n": 2048,
+    "morris_trajectories": 200,
+    "morris_levels": 4,
+    "outputs": [
+      "spread_rate_m_min",
+      "flame_length_m"
+    ],
+    "factors": {
+      "wind_10m_kmh": {
+        "dist": "empirical",
+        "source": "fire_weather"
+      },
+      "m1h_pct": {
+        "dist": "empirical",
+        "source": "fire_weather"
+      },
+      "slope_deg": {
+        "dist": "empirical",
+        "source": "forest_cells"
+      },
+      "wind_adjustment": {
+        "dist": "uniform",
+        "min": 0.1,
+        "max": 0.5
+      },
+      "live_herb_pct": {
+        "dist": "uniform",
+        "min": 30,
+        "max": 120
+      },
+      "live_woody_pct": {
+        "dist": "uniform",
+        "min": 50,
+        "max": 150
+      },
+      "load_factor": {
+        "dist": "uniform",
+        "min": 0.5,
+        "max": 1.5
+      },
+      "depth_factor": {
+        "dist": "uniform",
+        "min": 0.5,
+        "max": 1.5
+      }
+    }
+  },
+  "fire_weather": {
+    "background": {
+      "t2m_c": {
+        "p5": 19.35,
+        "p25": 24.93,
+        "p50": 28.94,
+        "p75": 33.0,
+        "p95": 38.38
+      },
+      "rh_pct": {
+        "p5": 14.58,
+        "p25": 25.3,
+        "p50": 37.17,
+        "p75": 50.59,
+        "p95": 70.56
+      },
+      "wind_10m_kmh": {
+        "p5": 3.95,
+        "p25": 7.53,
+        "p50": 10.57,
+        "p75": 14.0,
+        "p95": 21.81
+      },
+      "m1h_pct": {
+        "p5": 3.22,
+        "p25": 5.11,
+        "p50": 7.14,
+        "p75": 9.71,
+        "p95": 13.26
+      }
+    },
+    "fire": {
+      "t2m_c": {
+        "p5": 25.02,
+        "p25": 29.98,
+        "p50": 34.18,
+        "p75": 37.48,
+        "p95": 41.09
+      },
+      "rh_pct": {
+        "p5": 10.51,
+        "p25": 16.99,
+        "p50": 25.96,
+        "p75": 37.78,
+        "p95": 54.46
+      },
+      "wind_10m_kmh": {
+        "p5": 4.48,
+        "p25": 8.25,
+        "p50": 11.36,
+        "p75": 14.64,
+        "p95": 22.86
+      },
+      "m1h_pct": {
+        "p5": 2.46,
+        "p25": 3.61,
+        "p50": 5.13,
+        "p75": 7.21,
+        "p95": 10.06
+      }
+    }
+  },
+  "n_fire_starts": 639,
+  "observed_conditions": {
+    "GR2": {
+      "spread_rate_m_min": {
+        "p5": 0.12232700973968347,
+        "p25": 0.5877743268781209,
+        "p50": 2.088147096165331,
+        "p75": 4.308118478788829,
+        "p95": 9.935150813797339
+      },
+      "flame_length_m": {
+        "p5": 0.06681032095655633,
+        "p25": 0.18948698508226236,
+        "p50": 0.5989778920698116,
+        "p75": 0.8861538074852672,
+        "p95": 1.2799903301151756
+      },
+      "fireline_intensity_kw_m": {
+        "p5": 0.725274935323907,
+        "p25": 6.9937242523355,
+        "p50": 85.36863752695736,
+        "p75": 200.0219273164464,
+        "p95": 444.8832296209396
+      }
+    },
+    "GS2": {
+      "spread_rate_m_min": {
+        "p5": 0.2896019807865296,
+        "p25": 0.7414452941169117,
+        "p50": 1.4797950747614788,
+        "p75": 2.6583931622386006,
+        "p95": 5.535443533406915
+      },
+      "flame_length_m": {
+        "p5": 0.17902768782121048,
+        "p25": 0.3519768481787004,
+        "p50": 0.6317550829578533,
+        "p75": 0.9417534993863266,
+        "p95": 1.3643280979693453
+      },
+      "fireline_intensity_kw_m": {
+        "p5": 6.181607393957572,
+        "p25": 26.875035161270098,
+        "p50": 95.85135247838548,
+        "p75": 228.31254728023313,
+        "p95": 511.081134784714
+      }
+    },
+    "SH2": {
+      "spread_rate_m_min": {
+        "p5": 0.09274177896326177,
+        "p25": 0.1998693564007356,
+        "p50": 0.38663529547306663,
+        "p75": 0.7891287242049734,
+        "p95": 1.8160283333411427
+      },
+      "flame_length_m": {
+        "p5": 0.17152890187051886,
+        "p25": 0.2555618872242127,
+        "p50": 0.39367171403845264,
+        "p75": 0.7497799141392272,
+        "p95": 1.2782643699551863
+      },
+      "fireline_intensity_kw_m": {
+        "p5": 5.632537595879704,
+        "p25": 13.400961441787189,
+        "p50": 34.280323454289885,
+        "p75": 139.0928832787465,
+        "p95": 443.5831602286944
+      }
+    },
+    "SH5": {
+      "spread_rate_m_min": {
+        "p5": 1.9839976846509249,
+        "p25": 4.051802878444439,
+        "p50": 6.328064637536991,
+        "p75": 10.06167472208811,
+        "p95": 19.303469867769664
+      },
+      "flame_length_m": {
+        "p5": 1.2774058993064348,
+        "p25": 1.9002051265540199,
+        "p50": 2.4776147021509014,
+        "p75": 3.1525060207326985,
+        "p95": 4.342036958246162
+      },
+      "fireline_intensity_kw_m": {
+        "p5": 442.93316036868316,
+        "p25": 1050.2095037923216,
+        "p50": 1869.748017220455,
+        "p75": 3156.6225114086233,
+        "p95": 6331.088589775823
+      }
+    },
+    "SH7": {
+      "spread_rate_m_min": {
+        "p5": 1.360887055255263,
+        "p25": 2.765080745281087,
+        "p50": 4.2654232873895745,
+        "p75": 6.830142481832073,
+        "p95": 12.86974499470131
+      },
+      "flame_length_m": {
+        "p5": 1.2014577773703836,
+        "p25": 1.8127499674392942,
+        "p50": 2.3824713297615134,
+        "p75": 2.996791162546722,
+        "p95": 4.119207611004817
+      },
+      "fireline_intensity_kw_m": {
+        "p5": 387.683931506681,
+        "p25": 947.9645717695427,
+        "p50": 1717.1701421490134,
+        "p75": 2827.4831465848556,
+        "p95": 5645.989930018128
+      }
+    },
+    "TU5": {
+      "spread_rate_m_min": {
+        "p5": 0.37864329750313047,
+        "p25": 0.7635498411882449,
+        "p50": 1.2595469456626136,
+        "p75": 1.9373764193360543,
+        "p95": 3.5776526649039067
+      },
+      "flame_length_m": {
+        "p5": 0.6694840780834882,
+        "p25": 1.056491173295587,
+        "p50": 1.4306260177780965,
+        "p75": 1.8409280125119254,
+        "p95": 2.524285355038597
+      },
+      "fireline_intensity_kw_m": {
+        "p5": 108.73351587556222,
+        "p25": 293.13676000078186,
+        "p50": 566.6151586503363,
+        "p75": 980.2908446553904,
+        "p95": 1947.1770625765785
+      }
+    },
+    "TL8": {
+      "spread_rate_m_min": {
+        "p5": 0.18969138697055488,
+        "p25": 0.4649654993600505,
+        "p50": 0.819407485473493,
+        "p75": 1.308119904854375,
+        "p95": 2.626661316932284
+      },
+      "flame_length_m": {
+        "p5": 0.15288265714244195,
+        "p25": 0.3942395249456402,
+        "p50": 0.697472468372215,
+        "p75": 0.9363147441864382,
+        "p95": 1.3401922066823297
+      },
+      "fireline_intensity_kw_m": {
+        "p5": 4.386558389110166,
+        "p25": 34.38791359545862,
+        "p50": 118.85826462858381,
+        "p75": 225.46447273052843,
+        "p95": 491.6363905252611
+      }
+    }
+  },
+  "sobol": [
+    {
+      "fuel_model": "GR2",
+      "output": "spread_rate_m_min",
+      "factor": "wind_10m_kmh",
+      "S1": 0.15595275024875505,
+      "S1_conf": 0.04898689549633869,
+      "ST": 0.3215117921062224,
+      "ST_conf": 0.04952109453525215,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "GR2",
+      "output": "spread_rate_m_min",
+      "factor": "m1h_pct",
+      "S1": 0.021932126762642726,
+      "S1_conf": 0.011279432548176324,
+      "ST": 0.04112441757511314,
+      "ST_conf": 0.005828271901899916,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "GR2",
+      "output": "spread_rate_m_min",
+      "factor": "slope_deg",
+      "S1": 0.02802192052192588,
+      "S1_conf": 0.01798424077379916,
+      "ST": 0.04267106942787279,
+      "ST_conf": 0.010053824096396297,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "GR2",
+      "output": "spread_rate_m_min",
+      "factor": "wind_adjustment",
+      "S1": 0.09243618619723445,
+      "S1_conf": 0.024203341126038048,
+      "ST": 0.27383067325050287,
+      "ST_conf": 0.04897655832910796,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "GR2",
+      "output": "spread_rate_m_min",
+      "factor": "live_herb_pct",
+      "S1": 0.3320183087691631,
+      "S1_conf": 0.0391610449292337,
+      "ST": 0.5503094340310373,
+      "ST_conf": 0.08294926076602605,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "GR2",
+      "output": "spread_rate_m_min",
+      "factor": "live_woody_pct",
+      "S1": 0.0,
+      "S1_conf": 0.0,
+      "ST": 0.0,
+      "ST_conf": 0.0,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "GR2",
+      "output": "spread_rate_m_min",
+      "factor": "load_factor",
+      "S1": -0.0004729453738944003,
+      "S1_conf": 0.0006540725021420923,
+      "ST": 0.0001348114498972683,
+      "ST_conf": 3.218832693122413e-05,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "GR2",
+      "output": "spread_rate_m_min",
+      "factor": "depth_factor",
+      "S1": 0.06519934723122517,
+      "S1_conf": 0.01870047425915835,
+      "ST": 0.13170271373137848,
+      "ST_conf": 0.018286189516727246,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "GR2",
+      "output": "flame_length_m",
+      "factor": "wind_10m_kmh",
+      "S1": 0.08743616702345375,
+      "S1_conf": 0.026943506190240447,
+      "ST": 0.13196418310360464,
+      "ST_conf": 0.013486106634738933,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "GR2",
+      "output": "flame_length_m",
+      "factor": "m1h_pct",
+      "S1": 0.03912487159089476,
+      "S1_conf": 0.01486073476323729,
+      "ST": 0.05935740625087096,
+      "ST_conf": 0.007020492252811383,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "GR2",
+      "output": "flame_length_m",
+      "factor": "slope_deg",
+      "S1": 0.02031462396734792,
+      "S1_conf": 0.01218077324974258,
+      "ST": 0.02607291266747172,
+      "ST_conf": 0.004437183486316461,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "GR2",
+      "output": "flame_length_m",
+      "factor": "wind_adjustment",
+      "S1": 0.0588560656562053,
+      "S1_conf": 0.017421387964828287,
+      "ST": 0.1060313935131799,
+      "ST_conf": 0.012406814359886897,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "GR2",
+      "output": "flame_length_m",
+      "factor": "live_herb_pct",
+      "S1": 0.5979138836714245,
+      "S1_conf": 0.046072686141186474,
+      "ST": 0.6843608465033922,
+      "ST_conf": 0.05874455926992325,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "GR2",
+      "output": "flame_length_m",
+      "factor": "live_woody_pct",
+      "S1": 0.0,
+      "S1_conf": 0.0,
+      "ST": 0.0,
+      "ST_conf": 0.0,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "GR2",
+      "output": "flame_length_m",
+      "factor": "load_factor",
+      "S1": 0.058152895570536454,
+      "S1_conf": 0.01589074666827843,
+      "ST": 0.09084098148838606,
+      "ST_conf": 0.008217149600449784,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "GR2",
+      "output": "flame_length_m",
+      "factor": "depth_factor",
+      "S1": 0.020127816564731543,
+      "S1_conf": 0.01019796349040417,
+      "ST": 0.031982697419759176,
+      "ST_conf": 0.0030438157714386127,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "GS2",
+      "output": "spread_rate_m_min",
+      "factor": "wind_10m_kmh",
+      "S1": 0.18207173360842177,
+      "S1_conf": 0.05537419095144104,
+      "ST": 0.34951005167739463,
+      "ST_conf": 0.05735786868557879,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "GS2",
+      "output": "spread_rate_m_min",
+      "factor": "m1h_pct",
+      "S1": 0.05421736130534742,
+      "S1_conf": 0.019732632137707574,
+      "ST": 0.11058079424423523,
+      "ST_conf": 0.023785469758742222,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "GS2",
+      "output": "spread_rate_m_min",
+      "factor": "slope_deg",
+      "S1": 0.035181073976915604,
+      "S1_conf": 0.017441970290404143,
+      "ST": 0.04707744334554413,
+      "ST_conf": 0.01000729093885644,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "GS2",
+      "output": "spread_rate_m_min",
+      "factor": "wind_adjustment",
+      "S1": 0.12268701210509622,
+      "S1_conf": 0.029246974385876208,
+      "ST": 0.2913657832041378,
+      "ST_conf": 0.0536258712420732,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "GS2",
+      "output": "spread_rate_m_min",
+      "factor": "live_herb_pct",
+      "S1": 0.12687930392033658,
+      "S1_conf": 0.025323934136204245,
+      "ST": 0.22084578898404436,
+      "ST_conf": 0.03340203956881257,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "GS2",
+      "output": "spread_rate_m_min",
+      "factor": "live_woody_pct",
+      "S1": 0.07631297490618169,
+      "S1_conf": 0.022281970994425422,
+      "ST": 0.1242913347980467,
+      "ST_conf": 0.018441227877491514,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "GS2",
+      "output": "spread_rate_m_min",
+      "factor": "load_factor",
+      "S1": -0.0008444423517953379,
+      "S1_conf": 0.0008579664099339966,
+      "ST": 0.0002669701724542516,
+      "ST_conf": 6.360439360103764e-05,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "GS2",
+      "output": "spread_rate_m_min",
+      "factor": "depth_factor",
+      "S1": 0.08907138243633164,
+      "S1_conf": 0.019760279747037358,
+      "ST": 0.15262579343597066,
+      "ST_conf": 0.020808972905737445,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "GS2",
+      "output": "flame_length_m",
+      "factor": "wind_10m_kmh",
+      "S1": 0.10380187914906928,
+      "S1_conf": 0.02928002237013572,
+      "ST": 0.15193819200553388,
+      "ST_conf": 0.015319991196728859,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "GS2",
+      "output": "flame_length_m",
+      "factor": "m1h_pct",
+      "S1": 0.13346610329707406,
+      "S1_conf": 0.026627764965044945,
+      "ST": 0.21810174073834163,
+      "ST_conf": 0.028192803293957007,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "GS2",
+      "output": "flame_length_m",
+      "factor": "slope_deg",
+      "S1": 0.025297620797162988,
+      "S1_conf": 0.013290759830029971,
+      "ST": 0.03126323210417937,
+      "ST_conf": 0.004948658799040785,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "GS2",
+      "output": "flame_length_m",
+      "factor": "wind_adjustment",
+      "S1": 0.07729995690806253,
+      "S1_conf": 0.01838898131231229,
+      "ST": 0.12249764642325875,
+      "ST_conf": 0.013649624870942656,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "GS2",
+      "output": "flame_length_m",
+      "factor": "live_herb_pct",
+      "S1": 0.2750424846898677,
+      "S1_conf": 0.03491012538621053,
+      "ST": 0.3766241509745689,
+      "ST_conf": 0.038180293537427384,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "GS2",
+      "output": "flame_length_m",
+      "factor": "live_woody_pct",
+      "S1": 0.10238190307235337,
+      "S1_conf": 0.022919340616204025,
+      "ST": 0.13448479865400137,
+      "ST_conf": 0.01327130703418535,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "GS2",
+      "output": "flame_length_m",
+      "factor": "load_factor",
+      "S1": 0.07582023881708351,
+      "S1_conf": 0.017692200519820126,
+      "ST": 0.10098470119948243,
+      "ST_conf": 0.00876379360271614,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "GS2",
+      "output": "flame_length_m",
+      "factor": "depth_factor",
+      "S1": 0.03204344146118055,
+      "S1_conf": 0.013237301040786142,
+      "ST": 0.04696370462034992,
+      "ST_conf": 0.004427245034257921,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH2",
+      "output": "spread_rate_m_min",
+      "factor": "wind_10m_kmh",
+      "S1": 0.09025943784721911,
+      "S1_conf": 0.04718991579649335,
+      "ST": 0.24064063479582715,
+      "ST_conf": 0.04838640826933801,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH2",
+      "output": "spread_rate_m_min",
+      "factor": "m1h_pct",
+      "S1": 0.09957268435030485,
+      "S1_conf": 0.028880999923113833,
+      "ST": 0.2202072501589586,
+      "ST_conf": 0.04491445272099293,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH2",
+      "output": "spread_rate_m_min",
+      "factor": "slope_deg",
+      "S1": 0.03322603593151757,
+      "S1_conf": 0.01445141595388039,
+      "ST": 0.038587791382869004,
+      "ST_conf": 0.008346502897016415,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH2",
+      "output": "spread_rate_m_min",
+      "factor": "wind_adjustment",
+      "S1": 0.08419740450378152,
+      "S1_conf": 0.030683663069980858,
+      "ST": 0.1945456648811317,
+      "ST_conf": 0.0451590824561238,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH2",
+      "output": "spread_rate_m_min",
+      "factor": "live_herb_pct",
+      "S1": 0.0,
+      "S1_conf": 0.0,
+      "ST": 0.0,
+      "ST_conf": 0.0,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH2",
+      "output": "spread_rate_m_min",
+      "factor": "live_woody_pct",
+      "S1": 0.23722673005429823,
+      "S1_conf": 0.04996104191317603,
+      "ST": 0.40900978677077304,
+      "ST_conf": 0.06968860207334504,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH2",
+      "output": "spread_rate_m_min",
+      "factor": "load_factor",
+      "S1": -0.0011256985382341817,
+      "S1_conf": 0.0045467563980860805,
+      "ST": 0.00467508241456724,
+      "ST_conf": 0.0009639616814255751,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH2",
+      "output": "spread_rate_m_min",
+      "factor": "depth_factor",
+      "S1": 0.09108276550270866,
+      "S1_conf": 0.021710730670313004,
+      "ST": 0.168859305614194,
+      "ST_conf": 0.022847747565194126,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH2",
+      "output": "flame_length_m",
+      "factor": "wind_10m_kmh",
+      "S1": 0.04370815096751818,
+      "S1_conf": 0.020010926267593786,
+      "ST": 0.08732808598266788,
+      "ST_conf": 0.010236062372034869,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH2",
+      "output": "flame_length_m",
+      "factor": "m1h_pct",
+      "S1": 0.2135774005557308,
+      "S1_conf": 0.03675579899918731,
+      "ST": 0.3622774958036723,
+      "ST_conf": 0.03630869302960424,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH2",
+      "output": "flame_length_m",
+      "factor": "slope_deg",
+      "S1": 0.02044445066648096,
+      "S1_conf": 0.0104553231232638,
+      "ST": 0.020595300855030748,
+      "ST_conf": 0.0033484856496721156,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH2",
+      "output": "flame_length_m",
+      "factor": "wind_adjustment",
+      "S1": 0.04318994477881535,
+      "S1_conf": 0.015585471502429976,
+      "ST": 0.07067448958667699,
+      "ST_conf": 0.010111585666189764,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH2",
+      "output": "flame_length_m",
+      "factor": "live_herb_pct",
+      "S1": 0.0,
+      "S1_conf": 0.0,
+      "ST": 0.0,
+      "ST_conf": 0.0,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH2",
+      "output": "flame_length_m",
+      "factor": "live_woody_pct",
+      "S1": 0.3636068172969981,
+      "S1_conf": 0.04487699571812186,
+      "ST": 0.517477069624668,
+      "ST_conf": 0.04851263954015547,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH2",
+      "output": "flame_length_m",
+      "factor": "load_factor",
+      "S1": 0.017109371686503342,
+      "S1_conf": 0.010616208096038172,
+      "ST": 0.028091399809762073,
+      "ST_conf": 0.00368975743549262,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH2",
+      "output": "flame_length_m",
+      "factor": "depth_factor",
+      "S1": 0.0761989683939958,
+      "S1_conf": 0.018351451515461373,
+      "ST": 0.11428205354456064,
+      "ST_conf": 0.011768993296523263,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH5",
+      "output": "spread_rate_m_min",
+      "factor": "wind_10m_kmh",
+      "S1": 0.2668825977154112,
+      "S1_conf": 0.04962581328074926,
+      "ST": 0.394600421076276,
+      "ST_conf": 0.049149525919122194,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH5",
+      "output": "spread_rate_m_min",
+      "factor": "m1h_pct",
+      "S1": 0.036954681440411696,
+      "S1_conf": 0.013690206775481042,
+      "ST": 0.04896933198782528,
+      "ST_conf": 0.011402750162533445,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH5",
+      "output": "spread_rate_m_min",
+      "factor": "slope_deg",
+      "S1": 0.0373881338090672,
+      "S1_conf": 0.014684072876937496,
+      "ST": 0.039016228924145795,
+      "ST_conf": 0.006590811754374568,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH5",
+      "output": "spread_rate_m_min",
+      "factor": "wind_adjustment",
+      "S1": 0.19860432014762905,
+      "S1_conf": 0.03845528638234813,
+      "ST": 0.3023353888784483,
+      "ST_conf": 0.04239831360947515,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH5",
+      "output": "spread_rate_m_min",
+      "factor": "live_herb_pct",
+      "S1": 0.0,
+      "S1_conf": 0.0,
+      "ST": 0.0,
+      "ST_conf": 0.0,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH5",
+      "output": "spread_rate_m_min",
+      "factor": "live_woody_pct",
+      "S1": 0.11401971962723861,
+      "S1_conf": 0.025826158792716568,
+      "ST": 0.15544543866180918,
+      "ST_conf": 0.019779560287052793,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH5",
+      "output": "spread_rate_m_min",
+      "factor": "load_factor",
+      "S1": -0.0004350686498949298,
+      "S1_conf": 0.0009909896672901522,
+      "ST": 0.0003269919140884985,
+      "ST_conf": 6.800370645802124e-05,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH5",
+      "output": "spread_rate_m_min",
+      "factor": "depth_factor",
+      "S1": 0.14402277101612368,
+      "S1_conf": 0.02556058341867691,
+      "ST": 0.19701790813848513,
+      "ST_conf": 0.022661620933603115,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH5",
+      "output": "flame_length_m",
+      "factor": "wind_10m_kmh",
+      "S1": 0.21248470740227127,
+      "S1_conf": 0.03422599746405824,
+      "ST": 0.2540010182257711,
+      "ST_conf": 0.02111796928403439,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH5",
+      "output": "flame_length_m",
+      "factor": "m1h_pct",
+      "S1": 0.1040843731460844,
+      "S1_conf": 0.02676124854561339,
+      "ST": 0.12060906483838556,
+      "ST_conf": 0.0189183377470314,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH5",
+      "output": "flame_length_m",
+      "factor": "slope_deg",
+      "S1": 0.03223670750916511,
+      "S1_conf": 0.01493711876441515,
+      "ST": 0.037243492273702716,
+      "ST_conf": 0.005428202560153821,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH5",
+      "output": "flame_length_m",
+      "factor": "wind_adjustment",
+      "S1": 0.1629976563917234,
+      "S1_conf": 0.025453494730853836,
+      "ST": 0.19890359978334785,
+      "ST_conf": 0.017799404693139054,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH5",
+      "output": "flame_length_m",
+      "factor": "live_herb_pct",
+      "S1": 0.0,
+      "S1_conf": 0.0,
+      "ST": 0.0,
+      "ST_conf": 0.0,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH5",
+      "output": "flame_length_m",
+      "factor": "live_woody_pct",
+      "S1": 0.1256579136984174,
+      "S1_conf": 0.021600969069148854,
+      "ST": 0.14416114394863552,
+      "ST_conf": 0.011115282506870043,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH5",
+      "output": "flame_length_m",
+      "factor": "load_factor",
+      "S1": 0.23720298287244576,
+      "S1_conf": 0.03155430952106269,
+      "ST": 0.2585598518304388,
+      "ST_conf": 0.020100878532460988,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH5",
+      "output": "flame_length_m",
+      "factor": "depth_factor",
+      "S1": 0.04682135500068477,
+      "S1_conf": 0.015342743799473691,
+      "ST": 0.05679835926042079,
+      "ST_conf": 0.004867932222627459,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH7",
+      "output": "spread_rate_m_min",
+      "factor": "wind_10m_kmh",
+      "S1": 0.25193854807327976,
+      "S1_conf": 0.04834017183950675,
+      "ST": 0.3776985542315796,
+      "ST_conf": 0.0476351539461056,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH7",
+      "output": "spread_rate_m_min",
+      "factor": "m1h_pct",
+      "S1": 0.03788309187831832,
+      "S1_conf": 0.013944800632781638,
+      "ST": 0.04966695077016277,
+      "ST_conf": 0.011960170611488083,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH7",
+      "output": "spread_rate_m_min",
+      "factor": "slope_deg",
+      "S1": 0.041517914871996235,
+      "S1_conf": 0.015917360906174204,
+      "ST": 0.04341438062493569,
+      "ST_conf": 0.007280295868088893,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH7",
+      "output": "spread_rate_m_min",
+      "factor": "wind_adjustment",
+      "S1": 0.1901316189703803,
+      "S1_conf": 0.03759279937703597,
+      "ST": 0.28994028598434335,
+      "ST_conf": 0.04088834184897721,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH7",
+      "output": "spread_rate_m_min",
+      "factor": "live_herb_pct",
+      "S1": 0.0,
+      "S1_conf": 0.0,
+      "ST": 0.0,
+      "ST_conf": 0.0,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH7",
+      "output": "spread_rate_m_min",
+      "factor": "live_woody_pct",
+      "S1": 0.12275894289324163,
+      "S1_conf": 0.026829648807036928,
+      "ST": 0.16515735628302422,
+      "ST_conf": 0.020812689386876946,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH7",
+      "output": "spread_rate_m_min",
+      "factor": "load_factor",
+      "S1": -0.0008660784980589749,
+      "S1_conf": 0.0009187923113561101,
+      "ST": 0.00035865041817557746,
+      "ST_conf": 7.053871638146228e-05,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH7",
+      "output": "spread_rate_m_min",
+      "factor": "depth_factor",
+      "S1": 0.15465339668460878,
+      "S1_conf": 0.026351301088893844,
+      "ST": 0.20905667734622504,
+      "ST_conf": 0.023692374048795907,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH7",
+      "output": "flame_length_m",
+      "factor": "wind_10m_kmh",
+      "S1": 0.20075477554536422,
+      "S1_conf": 0.0332946413173419,
+      "ST": 0.24234221991511967,
+      "ST_conf": 0.020434934117011336,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH7",
+      "output": "flame_length_m",
+      "factor": "m1h_pct",
+      "S1": 0.10862056412761677,
+      "S1_conf": 0.028329237805985875,
+      "ST": 0.12575297115143028,
+      "ST_conf": 0.02055109651195548,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH7",
+      "output": "flame_length_m",
+      "factor": "slope_deg",
+      "S1": 0.035054869860014624,
+      "S1_conf": 0.015789220542463102,
+      "ST": 0.04007805405419546,
+      "ST_conf": 0.0057431808642041055,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH7",
+      "output": "flame_length_m",
+      "factor": "wind_adjustment",
+      "S1": 0.15533254413226874,
+      "S1_conf": 0.024933125552287917,
+      "ST": 0.18966984593789546,
+      "ST_conf": 0.01708180619324416,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH7",
+      "output": "flame_length_m",
+      "factor": "live_herb_pct",
+      "S1": 0.0,
+      "S1_conf": 0.0,
+      "ST": 0.0,
+      "ST_conf": 0.0,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH7",
+      "output": "flame_length_m",
+      "factor": "live_woody_pct",
+      "S1": 0.13682333929523288,
+      "S1_conf": 0.02248971944013173,
+      "ST": 0.15554664058202658,
+      "ST_conf": 0.011870467056171377,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH7",
+      "output": "flame_length_m",
+      "factor": "load_factor",
+      "S1": 0.218844606988276,
+      "S1_conf": 0.030650078503863795,
+      "ST": 0.23953967254556802,
+      "ST_conf": 0.01901125864495691,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "SH7",
+      "output": "flame_length_m",
+      "factor": "depth_factor",
+      "S1": 0.0648913553383884,
+      "S1_conf": 0.017880611451130953,
+      "ST": 0.07892340719950414,
+      "ST_conf": 0.006820594225082104,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "TU5",
+      "output": "spread_rate_m_min",
+      "factor": "wind_10m_kmh",
+      "S1": 0.1929275980247508,
+      "S1_conf": 0.03697792626636134,
+      "ST": 0.31435966139459987,
+      "ST_conf": 0.04252970193411902,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "TU5",
+      "output": "spread_rate_m_min",
+      "factor": "m1h_pct",
+      "S1": 0.027371724214024003,
+      "S1_conf": 0.011919247607850719,
+      "ST": 0.03540202409610103,
+      "ST_conf": 0.004348121181070035,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "TU5",
+      "output": "spread_rate_m_min",
+      "factor": "slope_deg",
+      "S1": 0.06255025470582612,
+      "S1_conf": 0.020008699901245965,
+      "ST": 0.0632526669246631,
+      "ST_conf": 0.010778427314579125,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "TU5",
+      "output": "spread_rate_m_min",
+      "factor": "wind_adjustment",
+      "S1": 0.1527258468084288,
+      "S1_conf": 0.03184428838007578,
+      "ST": 0.24456362598475462,
+      "ST_conf": 0.03548827485326068,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "TU5",
+      "output": "spread_rate_m_min",
+      "factor": "live_herb_pct",
+      "S1": 0.0,
+      "S1_conf": 0.0,
+      "ST": 0.0,
+      "ST_conf": 0.0,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "TU5",
+      "output": "spread_rate_m_min",
+      "factor": "live_woody_pct",
+      "S1": 0.061582043960066425,
+      "S1_conf": 0.016987052854974042,
+      "ST": 0.08203434685886682,
+      "ST_conf": 0.010728344097644886,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "TU5",
+      "output": "spread_rate_m_min",
+      "factor": "load_factor",
+      "S1": 0.011786134734315643,
+      "S1_conf": 0.01009512413956116,
+      "ST": 0.024454251968153026,
+      "ST_conf": 0.0031922914252085046,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "TU5",
+      "output": "spread_rate_m_min",
+      "factor": "depth_factor",
+      "S1": 0.28931967754872606,
+      "S1_conf": 0.03411690165920663,
+      "ST": 0.36995910015486366,
+      "ST_conf": 0.039081173211957865,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "TU5",
+      "output": "flame_length_m",
+      "factor": "wind_10m_kmh",
+      "S1": 0.13551437617410683,
+      "S1_conf": 0.02412373695259556,
+      "ST": 0.1850604836802611,
+      "ST_conf": 0.018907367282545873,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "TU5",
+      "output": "flame_length_m",
+      "factor": "m1h_pct",
+      "S1": 0.05398634059572527,
+      "S1_conf": 0.0153168503169869,
+      "ST": 0.059384587576339534,
+      "ST_conf": 0.0050553395915105695,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "TU5",
+      "output": "flame_length_m",
+      "factor": "slope_deg",
+      "S1": 0.045803777278890796,
+      "S1_conf": 0.01701762037935767,
+      "ST": 0.047694369667323475,
+      "ST_conf": 0.006474990064253011,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "TU5",
+      "output": "flame_length_m",
+      "factor": "wind_adjustment",
+      "S1": 0.12000070804106892,
+      "S1_conf": 0.021830261550973163,
+      "ST": 0.14560099613721855,
+      "ST_conf": 0.013964986612221984,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "TU5",
+      "output": "flame_length_m",
+      "factor": "live_herb_pct",
+      "S1": 0.0,
+      "S1_conf": 0.0,
+      "ST": 0.0,
+      "ST_conf": 0.0,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "TU5",
+      "output": "flame_length_m",
+      "factor": "live_woody_pct",
+      "S1": 0.0685277468934261,
+      "S1_conf": 0.016383886902854874,
+      "ST": 0.07314721150907309,
+      "ST_conf": 0.006008128205986566,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "TU5",
+      "output": "flame_length_m",
+      "factor": "load_factor",
+      "S1": 0.011909564545956456,
+      "S1_conf": 0.01171747369127842,
+      "ST": 0.04118125390282007,
+      "ST_conf": 0.004453849201163277,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "TU5",
+      "output": "flame_length_m",
+      "factor": "depth_factor",
+      "S1": 0.47308149244048453,
+      "S1_conf": 0.04253810061279244,
+      "ST": 0.5307064993194207,
+      "ST_conf": 0.04006883344240246,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "TL8",
+      "output": "spread_rate_m_min",
+      "factor": "wind_10m_kmh",
+      "S1": 0.16337857584608195,
+      "S1_conf": 0.03437760009464711,
+      "ST": 0.3208737775803765,
+      "ST_conf": 0.04738210795891701,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "TL8",
+      "output": "spread_rate_m_min",
+      "factor": "m1h_pct",
+      "S1": 0.05715327984911091,
+      "S1_conf": 0.018174348867658785,
+      "ST": 0.08328372112906049,
+      "ST_conf": 0.012743990430114127,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "TL8",
+      "output": "spread_rate_m_min",
+      "factor": "slope_deg",
+      "S1": 0.05706773368630835,
+      "S1_conf": 0.01897398888964147,
+      "ST": 0.06406454741617716,
+      "ST_conf": 0.013117479179136424,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "TL8",
+      "output": "spread_rate_m_min",
+      "factor": "wind_adjustment",
+      "S1": 0.1171998619997217,
+      "S1_conf": 0.026047768420939494,
+      "ST": 0.23398275196451052,
+      "ST_conf": 0.04015237003854996,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "TL8",
+      "output": "spread_rate_m_min",
+      "factor": "live_herb_pct",
+      "S1": 0.0,
+      "S1_conf": 0.0,
+      "ST": 0.0,
+      "ST_conf": 0.0,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "TL8",
+      "output": "spread_rate_m_min",
+      "factor": "live_woody_pct",
+      "S1": 0.0,
+      "S1_conf": 0.0,
+      "ST": 0.0,
+      "ST_conf": 0.0,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "TL8",
+      "output": "spread_rate_m_min",
+      "factor": "load_factor",
+      "S1": 0.04346084719092504,
+      "S1_conf": 0.016375937544995146,
+      "ST": 0.07241182127223127,
+      "ST_conf": 0.010278230920321887,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "TL8",
+      "output": "spread_rate_m_min",
+      "factor": "depth_factor",
+      "S1": 0.31702405679093093,
+      "S1_conf": 0.03726173805463901,
+      "ST": 0.4289834649018211,
+      "ST_conf": 0.05192045404015621,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "TL8",
+      "output": "flame_length_m",
+      "factor": "wind_10m_kmh",
+      "S1": 0.06763371098097737,
+      "S1_conf": 0.020597045287734282,
+      "ST": 0.12256648193027526,
+      "ST_conf": 0.014183281039236242,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "TL8",
+      "output": "flame_length_m",
+      "factor": "m1h_pct",
+      "S1": 0.07076102708578533,
+      "S1_conf": 0.017995462723748443,
+      "ST": 0.08632108800359738,
+      "ST_conf": 0.008239337959873338,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "TL8",
+      "output": "flame_length_m",
+      "factor": "slope_deg",
+      "S1": 0.030547115050108164,
+      "S1_conf": 0.013013086350784986,
+      "ST": 0.033566875706983225,
+      "ST_conf": 0.005099324793778313,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "TL8",
+      "output": "flame_length_m",
+      "factor": "wind_adjustment",
+      "S1": 0.06317785832373676,
+      "S1_conf": 0.01567531654826835,
+      "ST": 0.09432952583995144,
+      "ST_conf": 0.010808499282383349,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "TL8",
+      "output": "flame_length_m",
+      "factor": "live_herb_pct",
+      "S1": 0.0,
+      "S1_conf": 0.0,
+      "ST": 0.0,
+      "ST_conf": 0.0,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "TL8",
+      "output": "flame_length_m",
+      "factor": "live_woody_pct",
+      "S1": 0.0,
+      "S1_conf": 0.0,
+      "ST": 0.0,
+      "ST_conf": 0.0,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "TL8",
+      "output": "flame_length_m",
+      "factor": "load_factor",
+      "S1": 0.061748414962854326,
+      "S1_conf": 0.017504864007632952,
+      "ST": 0.07706518552256043,
+      "ST_conf": 0.006061262568657934,
+      "n_runs": 20480
+    },
+    {
+      "fuel_model": "TL8",
+      "output": "flame_length_m",
+      "factor": "depth_factor",
+      "S1": 0.6189383038967199,
+      "S1_conf": 0.04569260710430627,
+      "ST": 0.6652844974976144,
+      "ST_conf": 0.042682060729050446,
+      "n_runs": 20480
+    }
+  ],
+  "morris": [
+    {
+      "fuel_model": "GR2",
+      "output": "spread_rate_m_min",
+      "factor": "wind_10m_kmh",
+      "mu_star": 8.872248475730622,
+      "mu_star_conf": 2.1370589949254195,
+      "sigma": 17.39316070782012
+    },
+    {
+      "fuel_model": "GR2",
+      "output": "spread_rate_m_min",
+      "factor": "m1h_pct",
+      "mu_star": 7.427064049696445,
+      "mu_star_conf": 2.1971583491914,
+      "sigma": 13.683713309830711
+    },
+    {
+      "fuel_model": "GR2",
+      "output": "spread_rate_m_min",
+      "factor": "slope_deg",
+      "mu_star": 6.164129611285636,
+      "mu_star_conf": 1.3643587252717475,
+      "sigma": 9.964546009273475
+    },
+    {
+      "fuel_model": "GR2",
+      "output": "spread_rate_m_min",
+      "factor": "wind_adjustment",
+      "mu_star": 7.133507671547072,
+      "mu_star_conf": 1.9994459242530875,
+      "sigma": 15.240063756791148
+    },
+    {
+      "fuel_model": "GR2",
+      "output": "spread_rate_m_min",
+      "factor": "live_herb_pct",
+      "mu_star": 12.797505937267182,
+      "mu_star_conf": 2.45133148315416,
+      "sigma": 18.837931259187126
+    },
+    {
+      "fuel_model": "GR2",
+      "output": "spread_rate_m_min",
+      "factor": "live_woody_pct",
+      "mu_star": 0.0,
+      "mu_star_conf": 0.0,
+      "sigma": 0.0
+    },
+    {
+      "fuel_model": "GR2",
+      "output": "spread_rate_m_min",
+      "factor": "load_factor",
+      "mu_star": 0.20681347964238003,
+      "mu_star_conf": 0.053522208837197036,
+      "sigma": 0.4202966927125702
+    },
+    {
+      "fuel_model": "GR2",
+      "output": "spread_rate_m_min",
+      "factor": "depth_factor",
+      "mu_star": 6.523337273012487,
+      "mu_star_conf": 1.4556163327082643,
+      "sigma": 10.480703095828773
+    },
+    {
+      "fuel_model": "GR2",
+      "output": "flame_length_m",
+      "factor": "wind_10m_kmh",
+      "mu_star": 0.5139509191649398,
+      "mu_star_conf": 0.07648830679373755,
+      "sigma": 0.6051861929473038
+    },
+    {
+      "fuel_model": "GR2",
+      "output": "flame_length_m",
+      "factor": "m1h_pct",
+      "mu_star": 0.6900732459463315,
+      "mu_star_conf": 0.10298685548635751,
+      "sigma": 0.7145562014781441
+    },
+    {
+      "fuel_model": "GR2",
+      "output": "flame_length_m",
+      "factor": "slope_deg",
+      "mu_star": 0.40802081518418504,
+      "mu_star_conf": 0.07176559815840261,
+      "sigma": 0.5191248705570138
+    },
+    {
+      "fuel_model": "GR2",
+      "output": "flame_length_m",
+      "factor": "wind_adjustment",
+      "mu_star": 0.3434355025663233,
+      "mu_star_conf": 0.06396189108295211,
+      "sigma": 0.4818938528102086
+    },
+    {
+      "fuel_model": "GR2",
+      "output": "flame_length_m",
+      "factor": "live_herb_pct",
+      "mu_star": 1.0975130880640778,
+      "mu_star_conf": 0.1328940089774725,
+      "sigma": 0.9136374589676922
+    },
+    {
+      "fuel_model": "GR2",
+      "output": "flame_length_m",
+      "factor": "live_woody_pct",
+      "mu_star": 0.0,
+      "mu_star_conf": 0.0,
+      "sigma": 0.0
+    },
+    {
+      "fuel_model": "GR2",
+      "output": "flame_length_m",
+      "factor": "load_factor",
+      "mu_star": 0.44572677541802597,
+      "mu_star_conf": 0.07198856151991602,
+      "sigma": 0.45845784253391814
+    },
+    {
+      "fuel_model": "GR2",
+      "output": "flame_length_m",
+      "factor": "depth_factor",
+      "mu_star": 0.2717202532113517,
+      "mu_star_conf": 0.04085599028565488,
+      "sigma": 0.297931896523396
+    },
+    {
+      "fuel_model": "GS2",
+      "output": "spread_rate_m_min",
+      "factor": "wind_10m_kmh",
+      "mu_star": 5.803992162926404,
+      "mu_star_conf": 1.1319311634187335,
+      "sigma": 9.633832821636146
+    },
+    {
+      "fuel_model": "GS2",
+      "output": "spread_rate_m_min",
+      "factor": "m1h_pct",
+      "mu_star": 4.570527478159802,
+      "mu_star_conf": 1.125934279826297,
+      "sigma": 7.6243950838388335
+    },
+    {
+      "fuel_model": "GS2",
+      "output": "spread_rate_m_min",
+      "factor": "slope_deg",
+      "mu_star": 3.8674560824799142,
+      "mu_star_conf": 0.7994212513354776,
+      "sigma": 5.610537958552536
+    },
+    {
+      "fuel_model": "GS2",
+      "output": "spread_rate_m_min",
+      "factor": "wind_adjustment",
+      "mu_star": 3.972795585193543,
+      "mu_star_conf": 1.0615820036712416,
+      "sigma": 8.184683486059484
+    },
+    {
+      "fuel_model": "GS2",
+      "output": "spread_rate_m_min",
+      "factor": "live_herb_pct",
+      "mu_star": 4.5527803902321065,
+      "mu_star_conf": 1.056519687461087,
+      "sigma": 7.790136399811841
+    },
+    {
+      "fuel_model": "GS2",
+      "output": "spread_rate_m_min",
+      "factor": "live_woody_pct",
+      "mu_star": 3.2758945382972597,
+      "mu_star_conf": 0.645621785864095,
+      "sigma": 4.354000377092081
+    },
+    {
+      "fuel_model": "GS2",
+      "output": "spread_rate_m_min",
+      "factor": "load_factor",
+      "mu_star": 0.13754008925095376,
+      "mu_star_conf": 0.032972716821933305,
+      "sigma": 0.2687247563851785
+    },
+    {
+      "fuel_model": "GS2",
+      "output": "spread_rate_m_min",
+      "factor": "depth_factor",
+      "mu_star": 3.9444328426066555,
+      "mu_star_conf": 0.8364374388120107,
+      "sigma": 5.925498730223403
+    },
+    {
+      "fuel_model": "GS2",
+      "output": "flame_length_m",
+      "factor": "wind_10m_kmh",
+      "mu_star": 0.5841475753587233,
+      "mu_star_conf": 0.08419565260980866,
+      "sigma": 0.6484508903125927
+    },
+    {
+      "fuel_model": "GS2",
+      "output": "flame_length_m",
+      "factor": "m1h_pct",
+      "mu_star": 0.8723892962293437,
+      "mu_star_conf": 0.12697790513047263,
+      "sigma": 0.8756721658821865
+    },
+    {
+      "fuel_model": "GS2",
+      "output": "flame_length_m",
+      "factor": "slope_deg",
+      "mu_star": 0.4543905136027497,
+      "mu_star_conf": 0.07645861838815377,
+      "sigma": 0.5509290208310705
+    },
+    {
+      "fuel_model": "GS2",
+      "output": "flame_length_m",
+      "factor": "wind_adjustment",
+      "mu_star": 0.35421613157104576,
+      "mu_star_conf": 0.06295503231430853,
+      "sigma": 0.4710222039994987
+    },
+    {
+      "fuel_model": "GS2",
+      "output": "flame_length_m",
+      "factor": "live_herb_pct",
+      "mu_star": 0.7533569271636719,
+      "mu_star_conf": 0.10728457214803175,
+      "sigma": 0.7460843220510759
+    },
+    {
+      "fuel_model": "GS2",
+      "output": "flame_length_m",
+      "factor": "live_woody_pct",
+      "mu_star": 0.4194421709928452,
+      "mu_star_conf": 0.05735557318041921,
+      "sigma": 0.3993867859849146
+    },
+    {
+      "fuel_model": "GS2",
+      "output": "flame_length_m",
+      "factor": "load_factor",
+      "mu_star": 0.4663738932270733,
+      "mu_star_conf": 0.0659163482106339,
+      "sigma": 0.4280316297754605
+    },
+    {
+      "fuel_model": "GS2",
+      "output": "flame_length_m",
+      "factor": "depth_factor",
+      "mu_star": 0.3258241212886708,
+      "mu_star_conf": 0.04746206072968397,
+      "sigma": 0.3379227674953804
+    },
+    {
+      "fuel_model": "SH2",
+      "output": "spread_rate_m_min",
+      "factor": "wind_10m_kmh",
+      "mu_star": 1.9000442690219215,
+      "mu_star_conf": 0.4550852151307251,
+      "sigma": 3.6691735473543377
+    },
+    {
+      "fuel_model": "SH2",
+      "output": "spread_rate_m_min",
+      "factor": "m1h_pct",
+      "mu_star": 1.776420786616041,
+      "mu_star_conf": 0.3837506793541723,
+      "sigma": 3.058282360654107
+    },
+    {
+      "fuel_model": "SH2",
+      "output": "spread_rate_m_min",
+      "factor": "slope_deg",
+      "mu_star": 1.2837296846262525,
+      "mu_star_conf": 0.3046349571856649,
+      "sigma": 2.1513686729365777
+    },
+    {
+      "fuel_model": "SH2",
+      "output": "spread_rate_m_min",
+      "factor": "wind_adjustment",
+      "mu_star": 1.1299077825632213,
+      "mu_star_conf": 0.3276462596048589,
+      "sigma": 2.523347404404239
+    },
+    {
+      "fuel_model": "SH2",
+      "output": "spread_rate_m_min",
+      "factor": "live_herb_pct",
+      "mu_star": 0.0,
+      "mu_star_conf": 0.0,
+      "sigma": 0.0
+    },
+    {
+      "fuel_model": "SH2",
+      "output": "spread_rate_m_min",
+      "factor": "live_woody_pct",
+      "mu_star": 2.0696744553643485,
+      "mu_star_conf": 0.4073284558351396,
+      "sigma": 3.1172946434527273
+    },
+    {
+      "fuel_model": "SH2",
+      "output": "spread_rate_m_min",
+      "factor": "load_factor",
+      "mu_star": 0.216445330746484,
+      "mu_star_conf": 0.051949373912549314,
+      "sigma": 0.3709506535657278
+    },
+    {
+      "fuel_model": "SH2",
+      "output": "spread_rate_m_min",
+      "factor": "depth_factor",
+      "mu_star": 1.5420534264601722,
+      "mu_star_conf": 0.3563999271700767,
+      "sigma": 2.527927575559515
+    },
+    {
+      "fuel_model": "SH2",
+      "output": "flame_length_m",
+      "factor": "wind_10m_kmh",
+      "mu_star": 0.4656754325527903,
+      "mu_star_conf": 0.07877984549837572,
+      "sigma": 0.6171302785651247
+    },
+    {
+      "fuel_model": "SH2",
+      "output": "flame_length_m",
+      "factor": "m1h_pct",
+      "mu_star": 0.9097514668057148,
+      "mu_star_conf": 0.11673632728928346,
+      "sigma": 0.9159355354118843
+    },
+    {
+      "fuel_model": "SH2",
+      "output": "flame_length_m",
+      "factor": "slope_deg",
+      "mu_star": 0.3754105013871085,
+      "mu_star_conf": 0.07131505213284632,
+      "sigma": 0.5241105522077185
+    },
+    {
+      "fuel_model": "SH2",
+      "output": "flame_length_m",
+      "factor": "wind_adjustment",
+      "mu_star": 0.267717863081759,
+      "mu_star_conf": 0.05461312300364237,
+      "sigma": 0.40635978609379875
+    },
+    {
+      "fuel_model": "SH2",
+      "output": "flame_length_m",
+      "factor": "live_herb_pct",
+      "mu_star": 0.0,
+      "mu_star_conf": 0.0,
+      "sigma": 0.0
+    },
+    {
+      "fuel_model": "SH2",
+      "output": "flame_length_m",
+      "factor": "live_woody_pct",
+      "mu_star": 0.8439695429463896,
+      "mu_star_conf": 0.10754305651079964,
+      "sigma": 0.8293318178588638
+    },
+    {
+      "fuel_model": "SH2",
+      "output": "flame_length_m",
+      "factor": "load_factor",
+      "mu_star": 0.23597352489975665,
+      "mu_star_conf": 0.03626691864638045,
+      "sigma": 0.28502207511498956
+    },
+    {
+      "fuel_model": "SH2",
+      "output": "flame_length_m",
+      "factor": "depth_factor",
+      "mu_star": 0.5155062328068388,
+      "mu_star_conf": 0.08736331267375771,
+      "sigma": 0.6135359630447444
+    },
+    {
+      "fuel_model": "SH5",
+      "output": "spread_rate_m_min",
+      "factor": "wind_10m_kmh",
+      "mu_star": 18.280272152185614,
+      "mu_star_conf": 3.1613201740407404,
+      "sigma": 25.380247713383383
+    },
+    {
+      "fuel_model": "SH5",
+      "output": "spread_rate_m_min",
+      "factor": "m1h_pct",
+      "mu_star": 13.006344449315511,
+      "mu_star_conf": 2.58207396382859,
+      "sigma": 20.057724909639674
+    },
+    {
+      "fuel_model": "SH5",
+      "output": "spread_rate_m_min",
+      "factor": "slope_deg",
+      "mu_star": 10.644797190725301,
+      "mu_star_conf": 1.9021816127610072,
+      "sigma": 13.410815664915207
+    },
+    {
+      "fuel_model": "SH5",
+      "output": "spread_rate_m_min",
+      "factor": "wind_adjustment",
+      "mu_star": 11.704507079889108,
+      "mu_star_conf": 2.360612798162557,
+      "sigma": 18.1168270683314
+    },
+    {
+      "fuel_model": "SH5",
+      "output": "spread_rate_m_min",
+      "factor": "live_herb_pct",
+      "mu_star": 0.0,
+      "mu_star_conf": 0.0,
+      "sigma": 0.0
+    },
+    {
+      "fuel_model": "SH5",
+      "output": "spread_rate_m_min",
+      "factor": "live_woody_pct",
+      "mu_star": 10.407851457617639,
+      "mu_star_conf": 1.8836132303578828,
+      "sigma": 12.81485534396991
+    },
+    {
+      "fuel_model": "SH5",
+      "output": "spread_rate_m_min",
+      "factor": "load_factor",
+      "mu_star": 0.751495811162424,
+      "mu_star_conf": 0.1614403900390823,
+      "sigma": 1.2871484516837886
+    },
+    {
+      "fuel_model": "SH5",
+      "output": "spread_rate_m_min",
+      "factor": "depth_factor",
+      "mu_star": 11.972615331073746,
+      "mu_star_conf": 2.0940439704846017,
+      "sigma": 15.308256420255532
+    },
+    {
+      "fuel_model": "SH5",
+      "output": "flame_length_m",
+      "factor": "wind_10m_kmh",
+      "mu_star": 2.0336137048256355,
+      "mu_star_conf": 0.25525034986148637,
+      "sigma": 1.7475578266208005
+    },
+    {
+      "fuel_model": "SH5",
+      "output": "flame_length_m",
+      "factor": "m1h_pct",
+      "mu_star": 2.6812153126114806,
+      "mu_star_conf": 0.3354192268623767,
+      "sigma": 2.573478953766496
+    },
+    {
+      "fuel_model": "SH5",
+      "output": "flame_length_m",
+      "factor": "slope_deg",
+      "mu_star": 1.3630763613931511,
+      "mu_star_conf": 0.20771429629971144,
+      "sigma": 1.5493468574613658
+    },
+    {
+      "fuel_model": "SH5",
+      "output": "flame_length_m",
+      "factor": "wind_adjustment",
+      "mu_star": 1.1791030836464784,
+      "mu_star_conf": 0.16744102761467156,
+      "sigma": 1.224679007366227
+    },
+    {
+      "fuel_model": "SH5",
+      "output": "flame_length_m",
+      "factor": "live_herb_pct",
+      "mu_star": 0.0,
+      "mu_star_conf": 0.0,
+      "sigma": 0.0
+    },
+    {
+      "fuel_model": "SH5",
+      "output": "flame_length_m",
+      "factor": "live_woody_pct",
+      "mu_star": 1.2182779224176412,
+      "mu_star_conf": 0.14363694879746858,
+      "sigma": 0.9746191175672142
+    },
+    {
+      "fuel_model": "SH5",
+      "output": "flame_length_m",
+      "factor": "load_factor",
+      "mu_star": 1.8143287960190557,
+      "mu_star_conf": 0.1975897590366853,
+      "sigma": 1.2904085419539564
+    },
+    {
+      "fuel_model": "SH5",
+      "output": "flame_length_m",
+      "factor": "depth_factor",
+      "mu_star": 0.8446409192524658,
+      "mu_star_conf": 0.11100482033347449,
+      "sigma": 0.8008862979736568
+    },
+    {
+      "fuel_model": "SH7",
+      "output": "spread_rate_m_min",
+      "factor": "wind_10m_kmh",
+      "mu_star": 11.627346967400426,
+      "mu_star_conf": 2.0377482111054235,
+      "sigma": 16.38173355253175
+    },
+    {
+      "fuel_model": "SH7",
+      "output": "spread_rate_m_min",
+      "factor": "m1h_pct",
+      "mu_star": 8.737681167392694,
+      "mu_star_conf": 1.7609761584979298,
+      "sigma": 13.6379766522329
+    },
+    {
+      "fuel_model": "SH7",
+      "output": "spread_rate_m_min",
+      "factor": "slope_deg",
+      "mu_star": 7.350310273322929,
+      "mu_star_conf": 1.3278242465720036,
+      "sigma": 9.411019890115329
+    },
+    {
+      "fuel_model": "SH7",
+      "output": "spread_rate_m_min",
+      "factor": "wind_adjustment",
+      "mu_star": 7.45884994069241,
+      "mu_star_conf": 1.5239041419509143,
+      "sigma": 11.685567391973049
+    },
+    {
+      "fuel_model": "SH7",
+      "output": "spread_rate_m_min",
+      "factor": "live_herb_pct",
+      "mu_star": 0.0,
+      "mu_star_conf": 0.0,
+      "sigma": 0.0
+    },
+    {
+      "fuel_model": "SH7",
+      "output": "spread_rate_m_min",
+      "factor": "live_woody_pct",
+      "mu_star": 7.061175341096108,
+      "mu_star_conf": 1.270916249093786,
+      "sigma": 8.699062902947691
+    },
+    {
+      "fuel_model": "SH7",
+      "output": "spread_rate_m_min",
+      "factor": "load_factor",
+      "mu_star": 0.49207954662492753,
+      "mu_star_conf": 0.09822041107287639,
+      "sigma": 0.8609380191477148
+    },
+    {
+      "fuel_model": "SH7",
+      "output": "spread_rate_m_min",
+      "factor": "depth_factor",
+      "mu_star": 8.170848785524448,
+      "mu_star_conf": 1.4301659506645266,
+      "sigma": 10.411070120902615
+    },
+    {
+      "fuel_model": "SH7",
+      "output": "flame_length_m",
+      "factor": "wind_10m_kmh",
+      "mu_star": 1.8222982514336152,
+      "mu_star_conf": 0.23173721641145759,
+      "sigma": 1.6011071726896644
+    },
+    {
+      "fuel_model": "SH7",
+      "output": "flame_length_m",
+      "factor": "m1h_pct",
+      "mu_star": 2.5615271660110004,
+      "mu_star_conf": 0.3256382268392392,
+      "sigma": 2.5015002029108766
+    },
+    {
+      "fuel_model": "SH7",
+      "output": "flame_length_m",
+      "factor": "slope_deg",
+      "mu_star": 1.3032569148470379,
+      "mu_star_conf": 0.19920501881236843,
+      "sigma": 1.4874879490706143
+    },
+    {
+      "fuel_model": "SH7",
+      "output": "flame_length_m",
+      "factor": "wind_adjustment",
+      "mu_star": 1.0659796520562517,
+      "mu_star_conf": 0.15481654488514163,
+      "sigma": 1.1285214566841602
+    },
+    {
+      "fuel_model": "SH7",
+      "output": "flame_length_m",
+      "factor": "live_herb_pct",
+      "mu_star": 0.0,
+      "mu_star_conf": 0.0,
+      "sigma": 0.0
+    },
+    {
+      "fuel_model": "SH7",
+      "output": "flame_length_m",
+      "factor": "live_woody_pct",
+      "mu_star": 1.181602739704261,
+      "mu_star_conf": 0.13879182967416676,
+      "sigma": 0.947197584705234
+    },
+    {
+      "fuel_model": "SH7",
+      "output": "flame_length_m",
+      "factor": "load_factor",
+      "mu_star": 1.622311173527241,
+      "mu_star_conf": 0.18211545081901298,
+      "sigma": 1.1903842643196103
+    },
+    {
+      "fuel_model": "SH7",
+      "output": "flame_length_m",
+      "factor": "depth_factor",
+      "mu_star": 0.936231516678437,
+      "mu_star_conf": 0.12576702441983814,
+      "sigma": 0.9038353362092191
+    },
+    {
+      "fuel_model": "TU5",
+      "output": "spread_rate_m_min",
+      "factor": "wind_10m_kmh",
+      "mu_star": 3.2563581862217763,
+      "mu_star_conf": 0.4713695152629475,
+      "sigma": 3.9051593119878336
+    },
+    {
+      "fuel_model": "TU5",
+      "output": "spread_rate_m_min",
+      "factor": "m1h_pct",
+      "mu_star": 1.2417224220773364,
+      "mu_star_conf": 0.21417992370042482,
+      "sigma": 1.5593482142640482
+    },
+    {
+      "fuel_model": "TU5",
+      "output": "spread_rate_m_min",
+      "factor": "slope_deg",
+      "mu_star": 2.6480364828410767,
+      "mu_star_conf": 0.47933378577732294,
+      "sigma": 3.0607452576440073
+    },
+    {
+      "fuel_model": "TU5",
+      "output": "spread_rate_m_min",
+      "factor": "wind_adjustment",
+      "mu_star": 2.091203981233443,
+      "mu_star_conf": 0.3706140290492711,
+      "sigma": 2.893991303775934
+    },
+    {
+      "fuel_model": "TU5",
+      "output": "spread_rate_m_min",
+      "factor": "live_herb_pct",
+      "mu_star": 0.0,
+      "mu_star_conf": 0.0,
+      "sigma": 0.0
+    },
+    {
+      "fuel_model": "TU5",
+      "output": "spread_rate_m_min",
+      "factor": "live_woody_pct",
+      "mu_star": 1.667265328073627,
+      "mu_star_conf": 0.26658478491048343,
+      "sigma": 1.8939165315674193
+    },
+    {
+      "fuel_model": "TU5",
+      "output": "spread_rate_m_min",
+      "factor": "load_factor",
+      "mu_star": 0.7890120896515954,
+      "mu_star_conf": 0.10948724416387999,
+      "sigma": 0.8465611564404639
+    },
+    {
+      "fuel_model": "TU5",
+      "output": "spread_rate_m_min",
+      "factor": "depth_factor",
+      "mu_star": 3.450272876084909,
+      "mu_star_conf": 0.44545146633852684,
+      "sigma": 3.320756111693224
+    },
+    {
+      "fuel_model": "TU5",
+      "output": "flame_length_m",
+      "factor": "wind_10m_kmh",
+      "mu_star": 1.043861985819126,
+      "mu_star_conf": 0.10429827807149394,
+      "sigma": 0.8009381188863225
+    },
+    {
+      "fuel_model": "TU5",
+      "output": "flame_length_m",
+      "factor": "m1h_pct",
+      "mu_star": 0.6380409159947272,
+      "mu_star_conf": 0.05235581536765709,
+      "sigma": 0.4007355839741332
+    },
+    {
+      "fuel_model": "TU5",
+      "output": "flame_length_m",
+      "factor": "slope_deg",
+      "mu_star": 0.9193403377907408,
+      "mu_star_conf": 0.13952344817102566,
+      "sigma": 0.9119388646973581
+    },
+    {
+      "fuel_model": "TU5",
+      "output": "flame_length_m",
+      "factor": "wind_adjustment",
+      "mu_star": 0.6407722293308937,
+      "mu_star_conf": 0.07787644482872932,
+      "sigma": 0.6245520101315739
+    },
+    {
+      "fuel_model": "TU5",
+      "output": "flame_length_m",
+      "factor": "live_herb_pct",
+      "mu_star": 0.0,
+      "mu_star_conf": 0.0,
+      "sigma": 0.0
+    },
+    {
+      "fuel_model": "TU5",
+      "output": "flame_length_m",
+      "factor": "live_woody_pct",
+      "mu_star": 0.5878750387436658,
+      "mu_star_conf": 0.05163194408466117,
+      "sigma": 0.3660801742537544
+    },
+    {
+      "fuel_model": "TU5",
+      "output": "flame_length_m",
+      "factor": "load_factor",
+      "mu_star": 0.4909796980643638,
+      "mu_star_conf": 0.04705031604917204,
+      "sigma": 0.5666976343521113
+    },
+    {
+      "fuel_model": "TU5",
+      "output": "flame_length_m",
+      "factor": "depth_factor",
+      "mu_star": 1.6438063613626637,
+      "mu_star_conf": 0.1488276098901495,
+      "sigma": 1.0678620730169903
+    },
+    {
+      "fuel_model": "TL8",
+      "output": "spread_rate_m_min",
+      "factor": "wind_10m_kmh",
+      "mu_star": 2.6267647242605734,
+      "mu_star_conf": 0.5016608371777296,
+      "sigma": 4.036969359256322
+    },
+    {
+      "fuel_model": "TL8",
+      "output": "spread_rate_m_min",
+      "factor": "m1h_pct",
+      "mu_star": 1.4813634851420665,
+      "mu_star_conf": 0.31716350935449195,
+      "sigma": 2.085475874256455
+    },
+    {
+      "fuel_model": "TL8",
+      "output": "spread_rate_m_min",
+      "factor": "slope_deg",
+      "mu_star": 2.016950700823401,
+      "mu_star_conf": 0.4026388050101093,
+      "sigma": 2.5617851044218867
+    },
+    {
+      "fuel_model": "TL8",
+      "output": "spread_rate_m_min",
+      "factor": "wind_adjustment",
+      "mu_star": 1.810514470554811,
+      "mu_star_conf": 0.4206518546357746,
+      "sigma": 2.997095925501716
+    },
+    {
+      "fuel_model": "TL8",
+      "output": "spread_rate_m_min",
+      "factor": "live_herb_pct",
+      "mu_star": 0.0,
+      "mu_star_conf": 0.0,
+      "sigma": 0.0
+    },
+    {
+      "fuel_model": "TL8",
+      "output": "spread_rate_m_min",
+      "factor": "live_woody_pct",
+      "mu_star": 0.0,
+      "mu_star_conf": 0.0,
+      "sigma": 0.0
+    },
+    {
+      "fuel_model": "TL8",
+      "output": "spread_rate_m_min",
+      "factor": "load_factor",
+      "mu_star": 1.156282716151914,
+      "mu_star_conf": 0.18730053980723907,
+      "sigma": 1.3699799367047183
+    },
+    {
+      "fuel_model": "TL8",
+      "output": "spread_rate_m_min",
+      "factor": "depth_factor",
+      "mu_star": 3.119388583021329,
+      "mu_star_conf": 0.4659887054961551,
+      "sigma": 3.3429347005862797
+    },
+    {
+      "fuel_model": "TL8",
+      "output": "flame_length_m",
+      "factor": "wind_10m_kmh",
+      "mu_star": 0.5379372307533697,
+      "mu_star_conf": 0.07171830451361094,
+      "sigma": 0.5657007010063965
+    },
+    {
+      "fuel_model": "TL8",
+      "output": "flame_length_m",
+      "factor": "m1h_pct",
+      "mu_star": 0.4744648939937865,
+      "mu_star_conf": 0.05292752769169321,
+      "sigma": 0.37137320678088037
+    },
+    {
+      "fuel_model": "TL8",
+      "output": "flame_length_m",
+      "factor": "slope_deg",
+      "mu_star": 0.47572844149916255,
+      "mu_star_conf": 0.08060130947275403,
+      "sigma": 0.5284732231524304
+    },
+    {
+      "fuel_model": "TL8",
+      "output": "flame_length_m",
+      "factor": "wind_adjustment",
+      "mu_star": 0.3536375285474945,
+      "mu_star_conf": 0.058813136959225194,
+      "sigma": 0.43404550729840624
+    },
+    {
+      "fuel_model": "TL8",
+      "output": "flame_length_m",
+      "factor": "live_herb_pct",
+      "mu_star": 0.0,
+      "mu_star_conf": 0.0,
+      "sigma": 0.0
+    },
+    {
+      "fuel_model": "TL8",
+      "output": "flame_length_m",
+      "factor": "live_woody_pct",
+      "mu_star": 0.0,
+      "mu_star_conf": 0.0,
+      "sigma": 0.0
+    },
+    {
+      "fuel_model": "TL8",
+      "output": "flame_length_m",
+      "factor": "load_factor",
+      "mu_star": 0.34649454629269605,
+      "mu_star_conf": 0.03415336441273458,
+      "sigma": 0.2639393399452831
+    },
+    {
+      "fuel_model": "TL8",
+      "output": "flame_length_m",
+      "factor": "depth_factor",
+      "mu_star": 1.23705038715051,
+      "mu_star_conf": 0.09704334461678865,
+      "sigma": 0.6848899006231477
+    }
+  ]
+}

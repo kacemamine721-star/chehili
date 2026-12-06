@@ -118,7 +118,9 @@ def fig1_study_area(
                 marker=mk,
                 edgecolors="white",
                 linewidths=0.3,
-                label=f"Fires {min(years)}" + (f"-{max(years)}" if max(years) > min(years) else "") + f" ({name}, n={len(f)})",
+                label=f"Fires {min(years)}"
+                + (f"-{max(years)}" if max(years) > min(years) else "")
+                + f" ({name}, n={len(f)})",
             )
     ax.plot([], [], "s", color="#9ccc9c", ms=10, label="Forest cell (tree + shrub >= 50 %)")
     ax.plot([], [], "s", color="#e6e6e6", ms=10, label="Other land (not modelled)")
@@ -342,4 +344,115 @@ def fig_sensitivity(sens: dict, out: Path) -> Path:
             ax.grid(alpha=0.3)
     axes[0, 0].legend()
     fig.suptitle("Sensitivity to the non-fire sampling (baseline models, test 2024-2025)")
+    return _save(fig, out)
+
+
+MC_PANELS = [
+    ("case_control", "roc_auc", "Case-control test\nROC-AUC"),
+    ("population", "roc_auc", "Population test\nROC-AUC (weighted)"),
+    ("population", "within_month_auc", "Population test\nwithin-month AUC"),
+    ("population", "capture_top10", "Population test\nfires in top 10 %"),
+]
+
+
+def fig_sensitivity_mc(summary: pd.DataFrame, out: Path) -> Path:
+    """Forest plot: paired difference to the reference level (mean, 95 % interval) for every variant.
+
+    One row per (factor, level), one panel per test/metric, one marker per model; reference rows omitted.
+    """
+    rows = (
+        summary[~summary["is_reference"]][["factor", "level"]].drop_duplicates().reset_index(drop=True)
+    )
+    labels = [f"{f}: {lv}" for f, lv in zip(rows["factor"], rows["level"], strict=True)]
+    panels = [p for p in MC_PANELS if ((summary["test"] == p[0]) & (summary["metric"] == p[1])).any()]
+    fig, axes = plt.subplots(
+        1, len(panels), figsize=(4.2 * len(panels) + 2, 0.42 * len(rows) + 2.2), sharey=True, squeeze=False
+    )
+    models = [m for m in MODEL_LABEL if m in set(summary["model"])]
+    offs = np.linspace(-0.22, 0.22, len(models))
+    for ax, (test, metric, title) in zip(axes[0], panels, strict=True):
+        sub = summary[(summary["test"] == test) & (summary["metric"] == metric)]
+        for k, name in enumerate(models):
+            s = sub[sub["model"] == name].set_index(["factor", "level"])
+            y, d, lo, hi = [], [], [], []
+            for i, (f, lv) in enumerate(zip(rows["factor"], rows["level"], strict=True)):
+                if (f, lv) in s.index:
+                    r = s.loc[(f, lv)]
+                    y.append(i + offs[k])
+                    d.append(r["delta"])
+                    lo.append(r["delta_lo"])
+                    hi.append(r["delta_hi"])
+            # interval as a segment (the mean of the paired differences can sit outside a short interval)
+            ax.hlines(y, lo, hi, color=MODEL_COLOR[name], lw=1.4)
+            ax.plot(d, y, "o", ms=4, color=MODEL_COLOR[name], label=MODEL_LABEL[name])
+        ax.axvline(0, color="k", lw=1)
+        ax.set_title(title)
+        ax.set_xlabel("difference to reference")
+        ax.grid(axis="x", alpha=0.3)
+    axes[0, 0].set_yticks(range(len(rows)), labels)
+    axes[0, 0].invert_yaxis()
+    axes[0, -1].legend(loc="lower right", fontsize=10)
+    fig.suptitle("Sensitivity (paired differences, 95 % intervals over sample draws and test resamples)")
+    return _save(fig, out)
+
+
+def fig_spread_gsa(sobol: pd.DataFrame, out: Path) -> Path:
+    """Sobol total-order (bars) and first-order (dots) indices per factor and fuel model, one panel per output."""
+    outputs = list(dict.fromkeys(sobol["output"]))
+    fuels = list(dict.fromkeys(sobol["fuel_model"]))
+    factors = list(dict.fromkeys(sobol["factor"]))
+    fig, axes = plt.subplots(1, len(outputs), figsize=(7.5 * len(outputs), 0.55 * len(factors) * 1.6 + 2),
+                             sharey=True, squeeze=False)
+    h = 0.8 / len(fuels)
+    colors = (OKABE * 2)[: len(fuels)]
+    for ax, o in zip(axes[0], outputs, strict=True):
+        sub = sobol[sobol["output"] == o]
+        for k, fm in enumerate(fuels):
+            s = sub[sub["fuel_model"] == fm].set_index("factor").reindex(factors)
+            y = np.arange(len(factors)) + (k - (len(fuels) - 1) / 2) * h
+            ax.barh(y, s["ST"], height=h, color=colors[k], alpha=0.85, label=fm,
+                    xerr=s["ST_conf"], error_kw={"lw": 0.8})
+            ax.plot(s["S1"], y, "k.", ms=4)
+        ax.set_title(o.replace("_", " "))
+        ax.set_xlabel("Sobol index (bar: total ST, dot: first-order S1)")
+        ax.set_xlim(0, None)
+        ax.grid(axis="x", alpha=0.3)
+    axes[0, 0].set_yticks(range(len(factors)), [f.replace("_", " ") for f in factors])
+    axes[0, 0].invert_yaxis()
+    axes[0, -1].legend(title="fuel model", fontsize=10, loc="lower right")
+    fig.suptitle("Rothermel surface fire: global sensitivity under Tunisian fire-day weather")
+    return _save(fig, out)
+
+
+def fig_effis_check(ba, govs, grid: Grid, by_size: pd.DataFrame, out: Path) -> Path:
+    """Left: EFFIS polygons coloured by S-NPP match. Right: match and burned-product agreement by size class."""
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(15, 7), gridspec_kw={"width_ratios": [1.25, 1]})
+    _land(ax, govs, grid)
+    govs.to_crs(grid.crs).boundary.plot(ax=ax, color="#888888", lw=0.5, zorder=1)
+    groups = [(ba["matched"] == True, OKABE[2], "with S-NPP detection"),  # noqa: E712 (NaN-aware)
+              (ba["matched"] == False, OKABE[5], "no S-NPP detection"),  # noqa: E712
+              (ba["matched"].isna(), "#777777", "before S-NPP, not checked")]
+    for mask, col, lab in groups:
+        sub = ba[mask.to_numpy()]
+        if len(sub):
+            sub.plot(ax=ax, color=col, edgecolor=col, lw=0.6, zorder=2)
+            # small polygons are invisible at this scale: mark them with a dot
+            ax.plot(sub.centroid.x, sub.centroid.y, "o", ms=2.5, color=col, zorder=3,
+                    label=f"EFFIS polygon {lab} (n={len(sub)})")
+    _map_decor(ax, grid, govs)
+    ax.legend(loc="upper right", fontsize=9, framealpha=0.9)
+    ax.set_title(f"EFFIS burnt areas {int(ba['year'].min())}-{int(ba['year'].max())} in the study grid")
+    x = np.arange(len(by_size))
+    w = 0.27
+    for k, (col, lab, c) in enumerate([("match_rate", "S-NPP detection", OKABE[2]),
+                                       ("modis_any_rate", "MCD64A1 burned cell", OKABE[0]),
+                                       ("viirs_any_rate", "VNP64A1 burned cell", OKABE[1])]):
+        bx.bar(x + (k - 1) * w, by_size[col], w, color=c, label=lab)
+    bx.set_xticks(x, [f"{s} ha\n(n={int(n)})" for s, n in zip(by_size["size_class"], by_size["n"], strict=True)])
+    bx.set_ylim(0, 1)
+    bx.set_ylabel("Share of EFFIS polygons confirmed")
+    bx.grid(axis="y", alpha=0.3)
+    bx.legend(loc="upper left", fontsize=9)
+    bx.set_title("Independent confirmation by size class")
+    fig.tight_layout()
     return _save(fig, out)

@@ -25,9 +25,28 @@ def _data(*parts: str) -> Path:
     return get_settings().data_dir.joinpath(*parts)
 
 
+_STATE = {"model_config": "model"}
+
+
+def _mcfg() -> dict:
+    """The selected model configuration (configs/<--model-config>.yaml)."""
+    return load_config(_STATE["model_config"])
+
+
+def _interim(*parts: str) -> Path:
+    """data/interim/<interim_subdir>/...: events, samples and masks of the selected model version."""
+    return _data("interim", _mcfg().get("interim_subdir") or "", *parts)
+
+
 @app.callback()
-def main(verbose: bool = False) -> None:
+def main(
+    verbose: bool = False,
+    model_config: str = typer.Option(
+        "model", "--model-config", "-m", help="configs/<name>.yaml: model (p6-v1, course) or model_v2"
+    ),
+) -> None:
     setup_logging(logging.DEBUG if verbose else logging.INFO)
+    _STATE["model_config"] = model_config
 
 
 # --------------------------------------------------------------------------------------------------------
@@ -166,21 +185,157 @@ def firms(workers: int = 2, overwrite: bool = False) -> None:
             fm.download_source(src, s, e, bbox, out, workers)
 
 
+@app.command("firms-archive")
+def firms_archive() -> None:
+    """FIRMS yearly country archive (VIIRS S-NPP SP, no MAP_KEY) clipped to the grid -> data/raw/firms/archive/."""
+    from tn_wildfire.data import firms as fm
+
+    cfg = load_config("datasets")
+    a = cfg["firms_archive"]
+    bbox = _grid().lonlat_bbox(cfg["firms"]["bbox_margin_deg"])
+    fm.download_country_archive(
+        a["base"], a["sensor"], a["source"], a["years"], a["countries"], bbox, _data("raw", "firms", a["out"])
+    )
+
+
+@app.command("effis-burned")
+def effis_burned(download: bool = True) -> None:
+    """EFFIS burnt-area polygons (public WFS) -> data/raw/effis/, checked against S-NPP, MCD64A1 and VNP64A1.
+
+    Writes data/interim/[<version>/]effis_burnt_areas.parquet, outputs/metrics/<version>_effis_check.json,
+    outputs/tables/<version>_effis_check_{by_size,by_year,recall}.csv and outputs/figures/<version>_effis_check.png.
+    Needs `events` (hotspots of the active model config), `burned` rasters and `boundaries`.
+    """
+    import json
+
+    import pandas as pd
+    from shapely.geometry import box
+
+    from tn_wildfire.data import effis as ef
+    from tn_wildfire.geo.regions import load_governorates
+    from tn_wildfire.viz import figures as fg
+
+    cfg = load_config("datasets")["effis"]
+    ck = cfg["check"]
+    grid, version, rep = _grid(), _mcfg()["version"], get_settings().outputs_dir
+    raw = _data("raw", cfg["out"])
+    if download or not raw.exists():
+        ef.download_burnt_areas(cfg["wfs"], cfg["layer"], grid.lonlat_bbox(cfg["bbox_margin_deg"]), raw)
+    parts = [ef.load_burnt_areas(raw, grid.crs, source="wfs")]
+    for req in cfg.get("requests", []):
+        p = _data("raw", req["path"])
+        if not p.exists():
+            raise FileNotFoundError(f"EFFIS delivery listed in configs/datasets.yaml is missing: {p}")
+        parts.append(ef.load_burnt_areas(p, grid.crs, source=req["label"]))
+    ba = pd.concat(parts, ignore_index=True)
+    n_all = {str(k): int(v) for k, v in ba["source"].value_counts().items()}
+    ba = ba[ba.geometry.centroid.within(box(*grid.bounds))].reset_index(drop=True)
+    n_dup = int(ba.duplicated(["source", "effis_id"]).sum())
+    hot = pd.read_parquet(_interim("hotspots.parquet"))
+    ev = pd.read_parquet(_interim("events.parquet"))
+
+    ba = ba.join(ef.match_hotspots(ba, hot, ck["hotspot_buffer_m"], ck["date_tolerance_days"]))
+    # only polygons inside the S-NPP record can be checked against it (fire date - tolerance >= first detection)
+    first_hot = pd.to_datetime(hot["acq_datetime"]).dt.tz_localize(None).min().normalize()
+    ba["checkable"] = ba["fire_date"] - pd.Timedelta(days=ck["date_tolerance_days"]) >= first_hot
+    ba["matched"] = (ba["n_hotspots"] > 0).where(ba["checkable"])
+    for prod in ("modis", "viirs"):
+        o = ef.burned_overlap(ba, grid, lambda y, p=prod: _burned_path(y, p), ck["burned_months"])
+        ba[f"{prod}_burned_share"] = o["burned_share"]
+        ba["burned_cells"] = o["burned_cells"]
+    ba["size_class"] = ef.size_class(ba["area_ha"], ck["size_edges_ha"])
+
+    def summary(g):
+        c = g[g["checkable"]]
+        return pd.Series({
+            "n": len(g),
+            "n_checkable": len(c),
+            "area_ha": float(g["area_ha"].sum()),
+            "match_rate": float(c["matched"].astype(bool).mean()) if len(c) else float("nan"),
+            "median_offset_days": float(c["offset_days"].median()) if c["matched"].astype(bool).any()
+            else float("nan"),
+            "modis_any_rate": float((g["modis_burned_share"] > 0).sum() / g["modis_burned_share"].notna().sum())
+            if g["modis_burned_share"].notna().any() else float("nan"),
+            "viirs_any_rate": float((g["viirs_burned_share"] > 0).sum() / g["viirs_burned_share"].notna().sum())
+            if g["viirs_burned_share"].notna().any() else float("nan"),
+            "n_with_burned_product": int(g["modis_burned_share"].notna().sum()),
+        })
+
+    order = {s: i for i, s in enumerate(ef.size_class(pd.Series([*ck["size_edges_ha"]]), ck["size_edges_ha"]))}
+    by_size = ba.groupby("size_class").apply(summary, include_groups=False).reset_index()
+    by_size = by_size.sort_values("size_class", key=lambda s: s.map(order)).reset_index(drop=True)
+    by_year = ba.groupby(["country", "year"]).apply(summary, include_groups=False).reset_index()
+    by_source = ba.groupby(["source", "map_source"]).apply(summary, include_groups=False).reset_index()
+
+    # reverse direction: are VIIRS events of the same years inside an EFFIS polygon?
+    years = sorted(ba["year"].unique())
+    evy = ev[ev["year"].isin(years)].copy()
+    evy["in_effis"] = ef.event_recall(evy, ba, ck["event_match_m"], ck["date_tolerance_days"])
+    evy["hotspot_class"] = pd.cut(evy["n_hotspots"], [0, 1, 4, 19, 10**9], labels=["1", "2-4", "5-19", ">=20"])
+    recall = evy.groupby("hotspot_class", observed=True).agg(n_events=("in_effis", "size"),
+                                                              share_in_effis=("in_effis", "mean")).reset_index()
+
+    ge30 = ba[(ba["area_ha"] >= 30) & ba["checkable"]]
+    rate30 = float(ge30["matched"].astype(bool).mean())
+    off30 = float(ge30.loc[ge30["matched"].astype(bool), "offset_days"].median())
+    credible = rate30 >= ck["min_match_rate_ge30"] and abs(off30) <= ck["max_abs_median_offset_days"]
+    res = {
+        "source": {"wfs": cfg["wfs"], "layer": cfg["layer"], "downloaded_features": n_all,
+                   "in_grid": len(ba), "duplicate_ids": n_dup,
+                   "years": [int(years[0]), int(years[-1])],
+                   "by_country": ba["country"].value_counts().to_dict()},
+        "area_consistency_median_ratio": float((ba["geom_area_ha"] / ba["area_ha"].where(ba["area_ha"] > 0)).median()),
+        "rule": {k: ck[k] for k in ("min_match_rate_ge30", "max_abs_median_offset_days", "hotspot_buffer_m",
+                                    "date_tolerance_days")},
+        "ge30": {"n": len(ge30), "match_rate": rate30, "median_offset_days": off30},
+        "credible_as_validation_perimeters": bool(credible),
+        "by_size": by_size.to_dict(orient="records"),
+        "by_source": by_source.to_dict(orient="records"),
+        "viirs_event_recall": recall.astype({"hotspot_class": str}).to_dict(orient="records"),
+    }
+    (rep / "metrics").mkdir(parents=True, exist_ok=True)
+    (rep / "metrics" / f"{version}_effis_check.json").write_text(json.dumps(res, indent=2, default=str),
+                                                                  encoding="utf-8")
+    for name, df in (("by_size", by_size), ("by_year", by_year), ("by_source", by_source), ("recall", recall)):
+        df.to_csv(rep / "tables" / f"{version}_effis_check_{name}.csv", index=False)
+    _interim("effis_burnt_areas.parquet").parent.mkdir(parents=True, exist_ok=True)
+    ba.to_parquet(_interim("effis_burnt_areas.parquet"))
+    govs = load_governorates(_data("raw", "governorates.geojson"))
+    fg.fig_effis_check(ba, govs, grid, by_size, rep / "figures" / f"{version}_effis_check.png")
+    log.info("EFFIS by size class:\n%s", by_size.round(3).to_string(index=False))
+    log.info("VIIRS events inside an EFFIS polygon:\n%s", recall.round(3).to_string(index=False))
+    log.info("polygons >= 30 ha: n=%d, S-NPP match %.2f, median offset %.1f d -> credible: %s",
+             len(ge30), rate30, off30, credible)
+
+
 @app.command()
 def events() -> None:
-    """Filter hotspots and group them into fire events -> data/interim/{hotspots,events}.parquet."""
+    """Filter hotspots and group them into fire events -> data/interim/[<version>/]{hotspots,events}.parquet.
+
+    The FIRMS files (and date windows) come from the model config (`labels.firms_files`).
+    """
     import numpy as np
 
     from tn_wildfire.data import firms as fm
 
     grid = _grid()
     lab = load_config("datasets")["labels"]
-    hot = fm.load_hotspots(sorted(_data("raw", "firms").glob("VIIRS_*.csv")))
+    files = []
+    for spec in _mcfg()["labels"]["firms_files"]:
+        found = sorted(_data("raw", "firms").glob(spec["glob"]))
+        if not found:
+            raise FileNotFoundError(f"no FIRMS file matches {spec['glob']} (run `firms` / `firms-archive`)")
+        files += [(p, spec.get("from"), spec.get("to")) for p in found]
+    log.info("FIRMS files: %s", [(p.name, a, b) for p, a, b in files])
+    hot = fm.load_hotspots(files)
+    years = _mcfg()["labels"]["years"]
+    hot = hot[hot["acq_datetime"].dt.year.isin(years)]
     hot = fm.filter_hotspots(hot)
     hot["x"], hot["y"] = grid.to_xy(hot["longitude"].to_numpy(), hot["latitude"].to_numpy())
     r, c = grid.rowcol(hot["x"].to_numpy(), hot["y"].to_numpy())
     hot["cell_id"] = grid.cell_id(r, c)
     hot = hot[hot["cell_id"] >= 0].reset_index(drop=True)
+    hot["year"] = hot["acq_datetime"].dt.year
     labels = fm.group_events(
         hot["x"].to_numpy(),
         hot["y"].to_numpy(),
@@ -191,7 +346,7 @@ def events() -> None:
     ev = fm.summarise_events(hot, labels)
     r, c = grid.rowcol(ev["x"].to_numpy(), ev["y"].to_numpy())
     ev["cell_id"] = grid.cell_id(r, c)
-    out = _data("interim")
+    out = _interim()
     out.mkdir(parents=True, exist_ok=True)
     hot.assign(event=labels).to_parquet(out / "hotspots.parquet")
     ev.to_parquet(out / "events.parquet")
@@ -243,10 +398,11 @@ def distances() -> None:
 
 
 @app.command()
-def climatology(years: str = "2020,2021,2022,2023", months: str = "4,5,6,7,8,9") -> None:
-    """All-years average of the monthly predictors (training years only) -> data/cube/clim_2020_2023.tif.
+def climatology(years: str | None = None, months: str = "4,5,6,7,8,9") -> None:
+    """All-years average of the monthly predictors (training years only) -> data/cube/clim_<y0>_<y1>.tif.
 
-    Used for question 4 (static model on multi-year averages, as in Choi et al.).
+    Used for question 4 (static model on multi-year averages, as in Choi et al.). Default years: the
+    training years of the selected model config.
     """
     import numpy as np
 
@@ -254,14 +410,64 @@ def climatology(years: str = "2020,2021,2022,2023", months: str = "4,5,6,7,8,9")
     from tn_wildfire.geo.grid import read_raster, write_raster
 
     grid = _grid()
-    ys, ms = [int(v) for v in years.split(",")], [int(v) for v in months.split(",")]
-    stack, names = [], None
+    ys = [int(v) for v in years.split(",")] if years else _mcfg()["split"]["train_years"]
+    ms = [int(v) for v in months.split(",")]
+    total, count, names = None, None, None
     for y in ys:
         for m in ms:
             a, names = read_raster(cube_path(_data("cube"), y, m), grid)
-            stack.append(a)
-    mean = np.nanmean(np.stack(stack), axis=0).astype("float32")
-    write_raster(_data("cube", f"clim_{ys[0]}_{ys[-1]}.tif"), grid, mean, band_names=names)
+            ok = np.isfinite(a)
+            total = np.where(ok, a, 0.0) if total is None else total + np.where(ok, a, 0.0)
+            count = ok.astype("int32") if count is None else count + ok
+    mean = np.where(count > 0, total / np.maximum(count, 1), np.nan).astype("float32")
+    write_raster(_clim_path(ys), grid, mean, band_names=names)
+
+
+def _clim_path(years: list[int]) -> Path:
+    return _data("cube", f"clim_{min(years)}_{max(years)}.tif")
+
+
+def _split_years(mcfg: dict) -> list[list[int]]:
+    sp = mcfg["split"]
+    return [sp["train_years"], sp["test_years"], sp["external_years"]]
+
+
+def _fire_and_hotspots():
+    """Forest mask, fire samples and hotspots (x, y, year) of the selected model version."""
+    import pandas as pd
+
+    from tn_wildfire.features import sampling as fs
+
+    grid = _grid()
+    region, lab = load_config("region"), load_config("datasets")["labels"]
+    st, names = _static()
+    mask = fs.forest_cells(st, names, region["forest"]["min_fraction"])
+    ev = pd.read_parquet(_interim("events.parquet"))
+    hot = pd.read_parquet(_interim("hotspots.parquet"))
+    if "year" not in hot:
+        hot["year"] = pd.to_datetime(hot["acq_datetime"], utc=True).dt.year
+    fires = fs.fire_samples(ev, mask, grid, lab["season_months"])
+    return mask, fires, hot
+
+
+def _nonfire(fires, mask, hot, ratio, buffer_m, seed, scope=None, month_matching=None, splits=None):
+    from tn_wildfire.features import sampling as fs
+
+    mcfg, lab = _mcfg(), load_config("datasets")["labels"]
+    sc = mcfg["sampling"]
+    return fs.nonfire_by_split(
+        fires,
+        mask,
+        hot,
+        _grid(),
+        lab["season_months"],
+        ratio,
+        buffer_m,
+        seed,
+        splits or _split_years(mcfg),
+        scope=scope or sc.get("buffer_scope", "all"),
+        month_matching=sc.get("month_matching", False) if month_matching is None else month_matching,
+    )
 
 
 def _build_samples(ratio: int, buffer_m: float):
@@ -269,20 +475,12 @@ def _build_samples(ratio: int, buffer_m: float):
     import pandas as pd
 
     from tn_wildfire.features import extract as fx
-    from tn_wildfire.features import sampling as fs
 
-    grid = _grid()
-    region, lab, mcfg = load_config("region"), load_config("datasets")["labels"], load_config("model")
-    st, names = _static()
-    mask = fs.forest_cells(st, names, region["forest"]["min_fraction"])
-    ev = pd.read_parquet(_data("interim", "events.parquet"))
-    hot = pd.read_parquet(_data("interim", "hotspots.parquet"))
-    fires = fs.fire_samples(ev, mask, grid, lab["season_months"])
-    neg = fs.nonfire_samples(
-        fires, mask, hot[["x", "y"]].to_numpy(), grid, lab["season_months"], ratio, buffer_m, mcfg["seed"]
-    )
+    mask, fires, hot = _fire_and_hotspots()
+    neg = _nonfire(fires, mask, hot, ratio, buffer_m, _mcfg()["seed"])
     s = pd.concat([fires, neg], ignore_index=True)
-    df = fx.extract(s, grid, st, names, _data("cube"), _extra())
+    st, names = _static()
+    df = fx.extract(s, _grid(), st, names, _data("cube"), _extra())
     return fires, neg, s, df, mask
 
 
@@ -294,12 +492,13 @@ def samples() -> None:
     from tn_wildfire.geo.grid import read_raster
 
     grid = _grid()
-    mcfg = load_config("model")
+    mcfg = _mcfg()
     fires, neg, s, df, mask = _build_samples(mcfg["sampling"]["ratio"], mcfg["sampling"]["buffer_m"])
-    out = _data("interim")
+    out = _interim()
+    out.mkdir(parents=True, exist_ok=True)
     df.to_parquet(out / "samples.parquet")
     # all-years-average variant for question 4
-    clim, cn = read_raster(_data("cube", "clim_2020_2023.tif"), grid)
+    clim, cn = read_raster(_clim_path(mcfg["split"]["train_years"]), grid)
     r, c = grid.rowcol_from_id(s["cell_id"].to_numpy())
     sdf = df.drop(columns=cn).copy()
     for i, n in enumerate(cn):
@@ -315,9 +514,29 @@ def samples() -> None:
     np.save(out / "forest_mask.npy", mask)
 
 
+def _panel(mask):
+    from tn_wildfire.features.panel import ForestPanel
+
+    st, names = _static()
+    return ForestPanel(_grid(), mask, st, names, _data("cube"), _extra())
+
+
+def _populations(panel, fires) -> dict:
+    """Population test sets (all forest cell-months) of the test and external years."""
+    cfg = _mcfg()
+    season = load_config("datasets")["labels"]["season_months"]
+    frac = cfg["evaluation"]["population_nonfire_fraction"]
+    out = {}
+    for name, key in [("test", "test_years"), ("external", "external_years")]:
+        out[name] = panel.population(fires, cfg["split"][key], season, frac, cfg["seed"])
+        log.info("population %s: %d rows, %d fires", name, len(out[name]), int(out[name]["label"].sum()))
+    return out
+
+
 @app.command()
-def train(version: str = typer.Option("p6-v1", help="model version / output name")) -> None:
+def train(version: str | None = typer.Option(None, help="model version / output name (default: config)")) -> None:
     """Run the Project 6 protocol; write outputs/metrics/<version>.json, tables and data/registry/<version>/."""
+    version = version or _mcfg()["version"]
     import json
 
     import joblib
@@ -328,12 +547,16 @@ def train(version: str = typer.Option("p6-v1", help="model version / output name
     from tn_wildfire.features.extract import predictor_columns
     from tn_wildfire.models import experiment
 
-    cfg = load_config("model")
-    df = pd.read_parquet(_data("interim", "samples.parquet"))
-    sdf = pd.read_parquet(_data("interim", "samples_static.parquet"))
+    cfg = _mcfg()
+    df = pd.read_parquet(_interim("samples.parquet"))
+    sdf = pd.read_parquet(_interim("samples_static.parquet"))
     _, names = _static()
     cand = predictor_columns(names, MONTHLY_BANDS, list(_extra().keys()))
-    res = experiment.run(df, cand, cfg, static_df=sdf)
+    pops = None
+    if cfg["evaluation"].get("population_nonfire_fraction"):
+        mask, fires, _ = _fire_and_hotspots()
+        pops = _populations(_panel(mask), fires)
+    res = experiment.run(df, cand, cfg, static_df=sdf, populations=pops)
     models, preds = res.pop("_models"), res.pop("_preds_test")
     res["version"], res["package_version"] = version, __version__
     rep = get_settings().outputs_dir
@@ -357,8 +580,9 @@ def train(version: str = typer.Option("p6-v1", help="model version / output name
 
 
 @app.command()
-def benchmark(version: str = "p6-v1") -> None:
+def benchmark(version: str | None = None) -> None:
     """Extra model families on the same samples/features/split -> outputs/metrics/<version>_benchmark.json."""
+    version = version or _mcfg()["version"]
     import json
 
     import pandas as pd
@@ -367,8 +591,8 @@ def benchmark(version: str = "p6-v1") -> None:
 
     rep = get_settings().outputs_dir
     main = json.loads((rep / "metrics" / f"{version}.json").read_text(encoding="utf-8"))
-    df = pd.read_parquet(_data("interim", "samples.parquet"))
-    res = bm.run(df, main["features"], load_config("model"))
+    df = pd.read_parquet(_interim("samples.parquet"))
+    res = bm.run(df, main["features"], _mcfg())
     (rep / "metrics" / f"{version}_benchmark.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
     tab = bm.table(res, main)
     tab.to_csv(rep / "tables" / f"{version}_benchmark.csv", index=False)
@@ -376,15 +600,16 @@ def benchmark(version: str = "p6-v1") -> None:
 
 
 @app.command()
-def sensitivity(version: str = "p6-v1") -> None:
+def sensitivity(version: str | None = None) -> None:
     """Buffer distance, fire:non-fire ratio and LST in/out (baseline models) -> <version>_sensitivity.json."""
+    version = version or _mcfg()["version"]
     import json
 
     import pandas as pd
 
     from tn_wildfire.models import sensitivity as sv
 
-    cfg, rep = load_config("model"), get_settings().outputs_dir
+    cfg, rep = _mcfg(), get_settings().outputs_dir
     feats = json.loads((rep / "metrics" / f"{version}.json").read_text(encoding="utf-8"))["features"]
     sc = cfg["sampling"]
     res: dict = {"features": feats, "buffer_m": {}, "ratio": {}, "lst": {}}
@@ -398,7 +623,7 @@ def sensitivity(version: str = "p6-v1") -> None:
         df = _build_samples(r, sc["buffer_m"])[3]
         res["ratio"][f"1:{r}"] = sv.score(df, feats, cfg)
         log.info("ratio 1:%s: %s", r, {k: round(v["roc_auc"], 3) for k, v in res["ratio"][f"1:{r}"].items()})
-    df = pd.read_parquet(_data("interim", "samples.parquet"))
+    df = pd.read_parquet(_interim("samples.parquet"))
     res["lst"]["without LST (screened set)"] = sv.score(df, feats, cfg)
     res["lst"]["with LST (lst_day forced in)"] = sv.score(df, [*feats, "lst_day"], cfg)
     res["lst"]["LST instead of t2m"] = sv.score(df, [f if f != "t2m" else "lst_day" for f in feats], cfg)
@@ -407,9 +632,132 @@ def sensitivity(version: str = "p6-v1") -> None:
         sv.table(res, factor).to_csv(rep / "tables" / f"{version}_sensitivity_{factor}.csv", index=False)
 
 
+@app.command("sensitivity-mc")
+def sensitivity_mc(
+    version: str | None = None,
+    n_seeds: int | None = typer.Option(None, help="draws per variant (default: config sensitivity.n_seeds)"),
+    factors: str = typer.Option("buffer_m,ratio,month_matching,lst,groups", help="factors to study"),
+) -> None:
+    """Monte Carlo sensitivity (D-013): factor changes the training samples only; frozen test sets.
+
+    Writes outputs/metrics/<version>_sensitivity_mc.json, tables/<version>_sensitivity_mc{,_runs}.csv and
+    figures/<version>_sensitivity_mc.png.
+    """
+    version = version or _mcfg()["version"]
+    import json
+
+    import pandas as pd
+
+    from tn_wildfire.data.gee import MONTHLY_BANDS
+    from tn_wildfire.features.extract import predictor_columns
+    from tn_wildfire.features.screening import screen
+    from tn_wildfire.models import sensitivity_mc as smc
+    from tn_wildfire.viz import figures as fg
+
+    cfg, rep = _mcfg(), get_settings().outputs_dir
+    sc, scfg = cfg["sampling"], cfg.get("sensitivity", {})
+    season = load_config("datasets")["labels"]["season_months"]
+    tr_years = scfg.get("train_years", cfg["split"]["train_years"])
+    te_years = scfg.get("test_years", cfg["split"]["test_years"])
+    own_split = "train_years" in scfg
+    # hotspot groups for the same-split buffer: the sensitivity train / test years, then the rest
+    rest = sorted(set(cfg["labels"]["years"]) - set(tr_years) - set(te_years))
+    splits = [tr_years, te_years] + ([rest] if rest else [])
+    mask, fires, hot = _fire_and_hotspots()
+    panel = _panel(mask)
+    fires_tr = fires[fires["year"].isin(tr_years)]
+
+    # frozen test sets: the protocol's case-control test (reference settings, config seed) + population
+    neg_ref = _nonfire(fires, mask, hot, sc["ratio"], sc["buffer_m"], cfg["seed"], splits=splits)
+    is_test = lambda d: d["year"].isin(te_years)  # noqa: E731
+    test_cc = panel.frame(pd.concat([fires[is_test(fires)], neg_ref[is_test(neg_ref)]], ignore_index=True))
+    frac = scfg.get("population_nonfire_fraction", cfg["evaluation"]["population_nonfire_fraction"])
+    tests = {"case_control": test_cc, "population": panel.population(fires, te_years, season, frac, cfg["seed"])}
+    if own_split:  # screen on the sensitivity training samples (reference draw) only
+        st, names = _static()
+        cand = predictor_columns(names, MONTHLY_BANDS, list(_extra().keys()))
+        is_tr = lambda d: d["year"].isin(tr_years)  # noqa: E731
+        ref_tr = panel.frame(pd.concat([fires_tr, neg_ref[is_tr(neg_ref)]], ignore_index=True))
+        feats, drops = screen(ref_tr, cand, cfg["screening"]["max_abs_r"])
+        log.info("sensitivity split %s -> %s; screened out %s", tr_years, te_years, [d["dropped"] for d in drops])
+    else:
+        feats = json.loads((rep / "metrics" / f"{version}.json").read_text(encoding="utf-8"))["features"]
+
+    groups = scfg.get("feature_groups", {})
+    ref_mm = "matched" if sc.get("month_matching") else "uniform"
+    variants: dict[str, list] = {
+        "buffer_m": list(sc["sensitivity_buffers_m"]),
+        "ratio": list(sc["sensitivity_ratios"]),
+        "month_matching": ["uniform", "matched"],
+        "lst": ["screened", "+lst_day", "lst_day for t2m"] if "lst_day" not in feats else [],
+        "groups": ["none"] + [g for g, m in groups.items() if set(m) & set(feats)],
+    }
+    reference = {"buffer_m": sc["buffer_m"], "ratio": sc["ratio"], "month_matching": ref_mm,
+                 "lst": "screened", "groups": "none"}
+    variants = {f: v for f, v in variants.items() if f in factors.split(",") and v}
+    for f, v in variants.items():
+        if reference[f] not in v:
+            raise ValueError(f"reference level {reference[f]!r} missing from the {f} levels {v}")
+
+    train_cache: dict[tuple, pd.DataFrame] = {}
+
+    def build_train(factor, level, seed):
+        ratio, buf, mm, fl = sc["ratio"], sc["buffer_m"], ref_mm == "matched", list(feats)
+        if factor == "buffer_m":
+            buf = float(level)
+        elif factor == "ratio":
+            ratio = int(level)
+        elif factor == "month_matching":
+            mm = level == "matched"
+        elif factor == "lst":
+            fl = {"screened": fl, "+lst_day": [*fl, "lst_day"],
+                  "lst_day for t2m": ["lst_day" if f == "t2m" else f for f in fl]}[level]
+        elif factor == "groups" and level != "none":
+            fl = [f for f in fl if f not in groups[level]]
+        key = (ratio, buf, mm, seed)
+        if key not in train_cache:
+            train_cache.clear() if len(train_cache) > 64 else None
+            neg = _nonfire(fires_tr, mask, hot, ratio, buf, seed, month_matching=mm, splits=splits)
+            train_cache[key] = panel.frame(pd.concat([fires_tr, neg], ignore_index=True))
+        return train_cache[key], fl, key
+
+    runs = smc.run(
+        build_train,
+        variants,
+        reference,
+        tests,
+        scfg.get("models", ["rf", "xgb", "mlp"]),
+        cfg["baseline_models"],
+        n_seeds or scfg.get("n_seeds", 30),
+        cfg["seed"],
+    )
+    summ = smc.summarise(runs)
+    (rep / "tables").mkdir(parents=True, exist_ok=True)
+    runs.to_csv(rep / "tables" / f"{version}_sensitivity_mc_runs.csv", index=False)
+    summ.to_csv(rep / "tables" / f"{version}_sensitivity_mc.csv", index=False)
+    meta = {
+        "version": version,
+        "train_years": tr_years,
+        "test_years": te_years,
+        "features": feats,
+        "reference": {k: str(v) for k, v in reference.items()},
+        "variants": {k: [str(x) for x in v] for k, v in variants.items()},
+        "n_seeds": int(runs["seed"].nunique()),
+        "tests": {k: {"rows": int(len(t)), "fires": int(t["label"].sum())} for k, t in tests.items()},
+        "summary": summ.to_dict(orient="records"),
+    }
+    (rep / "metrics" / f"{version}_sensitivity_mc.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    fg.fig_sensitivity_mc(summ, rep / "figures" / f"{version}_sensitivity_mc.png")
+    sig = summ[summ["significant"]][
+        ["factor", "level", "model", "test", "metric", "delta", "delta_lo", "delta_hi"]
+    ]
+    log.info("significant differences:\n%s", sig.to_string(index=False))
+
+
 @app.command()
-def export(version: str = "p6-v1") -> None:
+def export(version: str | None = None) -> None:
     """Hand-in bundle: sample tables as CSV, season GeoTIFFs, package versions -> outputs/deliverables/."""
+    version = version or _mcfg()["version"]
     import shutil
     import subprocess
     import sys
@@ -420,11 +768,11 @@ def export(version: str = "p6-v1") -> None:
     (out / "samples").mkdir(parents=True, exist_ok=True)
     (out / "maps_geotiff").mkdir(parents=True, exist_ok=True)
     for name in ["samples", "samples_static"]:
-        pd.read_parquet(_data("interim", f"{name}.parquet")).to_csv(
+        pd.read_parquet(_interim(f"{name}.parquet")).to_csv(
             out / "samples" / f"{name}.csv", index=False
         )
     for f in ["events", "hotspots"]:
-        pd.read_parquet(_data("interim", f"{f}.parquet")).to_csv(
+        pd.read_parquet(_interim(f"{f}.parquet")).to_csv(
             out / "samples" / f"firms_{f}.csv", index=False
         )
     for f in sorted(_data("maps", version).glob("*_20[0-9][0-9].tif")):  # season and class rasters
@@ -439,8 +787,9 @@ def export(version: str = "p6-v1") -> None:
 
 
 @app.command()
-def maps(version: str = "p6-v1", years: str = "2020,2021,2022,2023,2024,2025,2026") -> None:
+def maps(version: str | None = None, years: str = "2020,2021,2022,2023,2024,2025,2026") -> None:
     """Monthly susceptibility for May-Oct of each year, season means, classes, disagreement, burned-area check."""
+    version = version or _mcfg()["version"]
     import json
 
     import joblib
@@ -455,7 +804,7 @@ def maps(version: str = "p6-v1", years: str = "2020,2021,2022,2023,2024,2025,202
     feats = meta["features"]
     models = {n: joblib.load(reg / f"{n}.joblib") for n in ["rf", "xgb", "mlp"]}
     st, names = _static()
-    mask = np.load(_data("interim", "forest_mask.npy"))
+    mask = np.load(_interim("forest_mask.npy"))
     extra = _extra()
     ys = [int(v) for v in years.split(",")]
     season = load_config("datasets")["labels"]["season_months"]
@@ -475,8 +824,8 @@ def maps(version: str = "p6-v1", years: str = "2020,2021,2022,2023,2024,2025,202
                 write_raster(out / f"risk_{n}_{y}_{m:02d}.tif", grid, g, band_names=[f"susceptibility_{n}"])
         if all(acc.values()):
             seasons[y] = {n: np.nanmean(np.stack(v), axis=0) for n, v in acc.items()}
-    ncls = load_config("model")["evaluation"]["risk_classes"]
-    train_years = load_config("model")["split"]["train_years"]
+    ncls = _mcfg()["evaluation"]["risk_classes"]
+    train_years = _mcfg()["split"]["train_years"]
     report = {"note": "relative susceptibility (1:2 sampling), not probability", "seasons": {}, "breaks": {}}
     for n in models:
         ref = np.nanmean(np.stack([seasons[y][n] for y in train_years if y in seasons]), axis=0)
@@ -539,8 +888,13 @@ def boundaries() -> None:
 
 
 @app.command()
-def figures(version: str = "p6-v1", map_year: int = 2025) -> None:
-    """Figs 1-6 of the report from the generated metrics, predictions and maps -> outputs/figures/."""
+def figures(version: str | None = None, map_year: int = 2025) -> None:
+    """Figs 1-6 of the report from the generated metrics, predictions and maps.
+
+    p6-v1 (the course report) writes to outputs/figures/; any other version to outputs/figures/<version>/, so
+    a new version never overwrites the figures of the submitted report.
+    """
+    version = version or _mcfg()["version"]
     import json
 
     import numpy as np
@@ -551,15 +905,16 @@ def figures(version: str = "p6-v1", map_year: int = 2025) -> None:
     from tn_wildfire.viz import figures as fg
 
     grid, rep = _grid(), get_settings().outputs_dir
-    figs = rep / "figures"
+    figs = rep / "figures" if version == "p6-v1" else rep / "figures" / version
+    figs.mkdir(parents=True, exist_ok=True)
     govs = load_governorates(_data("raw", "governorates.geojson"))
     metrics = json.loads((rep / "metrics" / f"{version}.json").read_text(encoding="utf-8"))
     preds = pd.read_csv(rep / "tables" / f"{version}_test_predictions.csv")
-    mask = np.load(_data("interim", "forest_mask.npy"))
-    s = pd.read_parquet(_data("interim", "samples.parquet"))
+    mask = np.load(_interim("forest_mask.npy"))
+    s = pd.read_parquet(_interim("samples.parquet"))
     fires = s[s["label"] == 1].copy()
     fires["x"], fires["y"] = grid.center_xy(*grid.rowcol_from_id(fires["cell_id"].to_numpy()))
-    fg.fig1_study_area(grid, govs, mask, fires, figs / "fig1_study_area.png", load_config("model")["split"])
+    fg.fig1_study_area(grid, govs, mask, fires, figs / "fig1_study_area.png", _mcfg()["split"])
     corr = pd.DataFrame(metrics["corr_train"])
     dropped = [d["dropped"] for d in metrics["screening_drops"]]
     fg.fig2_correlation(corr, dropped, figs / "fig2_correlation.png")
@@ -593,6 +948,144 @@ def figures(version: str = "p6-v1", map_year: int = 2025) -> None:
         figs / f"fig_classes_rf_{map_year}.png",
     )
     log.info("figures written to %s", figs)
+
+
+# --------------------------------------------------------------------------------------------------------
+# fire behaviour (Phase B/C): weather of the fire days, Rothermel global sensitivity analysis
+# --------------------------------------------------------------------------------------------------------
+@app.command("fire-weather")
+def fire_weather() -> None:
+    """ERA5-Land hourly weather at forest fire starts (training years) and at random forest cell-days.
+
+    -> data/interim/[<version>/]fire_weather.parquet with kind = fire | background, t2m_c, rh_pct,
+    wind_10m_kmh, m1h_pct (Simard EMC). Uses the fire samples of the selected model config.
+    """
+    import numpy as np
+    import pandas as pd
+
+    from tn_wildfire.data import gee
+    from tn_wildfire.spread import moisture as mo
+
+    cfg = load_config("spread")["fire_weather"]
+    season = load_config("datasets")["labels"]["season_months"]
+    grid = _grid()
+    mask, fires, _ = _fire_and_hotspots()
+    ev = pd.read_parquet(_interim("events.parquet")).set_index("event")
+    f = fires[fires["year"].isin(cfg["years"])].copy()
+    pts = pd.DataFrame(
+        {
+            "id": f["event"].to_numpy(),
+            "lon": ev.loc[f["event"], "longitude"].to_numpy(),
+            "lat": ev.loc[f["event"], "latitude"].to_numpy(),
+            "time": pd.to_datetime(f["start"], utc=True).dt.normalize() + pd.Timedelta(hours=cfg["hour_utc"]),
+            "kind": "fire",
+        }
+    )
+    rng = np.random.default_rng(load_config("spread")["gsa"]["seed"])
+    rows, cols = np.nonzero(mask)
+    k = rng.integers(0, len(rows), cfg["background_samples"])
+    lon, lat = grid.to_lonlat(*grid.center_xy(rows[k], cols[k]))
+    days = pd.date_range(f"{min(cfg['years'])}-01-01", f"{max(cfg['years'])}-12-31", freq="D", tz="UTC")
+    days = days[days.month.isin(season)]
+    bg = pd.DataFrame(
+        {
+            "id": np.arange(len(k)) + 10_000_000,
+            "lon": lon,
+            "lat": lat,
+            "time": days[rng.integers(0, len(days), len(k))] + pd.Timedelta(hours=cfg["hour_utc"]),
+            "kind": "background",
+        }
+    )
+    pts = pd.concat([pts, bg], ignore_index=True)
+    gee.init()
+    w = gee.point_weather(pts[["id", "lon", "lat", "time"]], cfg["dataset"], cfg["scale_m"])
+    out = pts.merge(w, on="id", how="left")
+    out["rh_pct"] = mo.relative_humidity(out["t2m_c"].to_numpy(), out["td2m_c"].to_numpy())
+    out["m1h_pct"] = mo.dead_fuel_moisture(out["t2m_c"].to_numpy(), out["rh_pct"].to_numpy())["m1h"]
+    missing = out["wind_10m_kmh"].isna().groupby(out["kind"]).sum().to_dict()
+    log.info("no ERA5-Land value (kept as NaN): %s", missing)
+    out.to_parquet(_interim("fire_weather.parquet"))
+    log.info(
+        "fire weather medians: %s",
+        out.groupby("kind")[["t2m_c", "rh_pct", "wind_10m_kmh", "m1h_pct"]].median().round(1).to_dict(),
+    )
+
+
+def _gsa_one(code: str, spec: dict, empirical: dict, wx_fire, slope) -> dict:
+    """One fuel model: Morris, Sobol, observed-condition percentiles (runs in a worker process)."""
+    from tn_wildfire.spread import gsa
+
+    factors = gsa.build_factors(spec["factors"], empirical)
+    m = gsa.SurfaceFire(code)
+    return {
+        "morris": gsa.morris(m, factors, spec["morris_trajectories"], spec["morris_levels"], spec["outputs"],
+                             spec["seed"]),
+        "sobol": gsa.sobol(m, factors, spec["sobol_n"], spec["outputs"], spec["seed"]),
+        "observed": gsa.observed_conditions(m, wx_fire, slope, factors, spec["seed"]),
+    }
+
+
+@app.command("spread-gsa")
+def spread_gsa(workers: int = 4, sobol_n: int | None = None) -> None:
+    """Morris + Sobol sensitivity of Rothermel spread rate and flame length (D-015).
+
+    -> outputs/metrics/spread_gsa.json, outputs/tables/spread_gsa_{sobol,morris}.csv,
+    outputs/figures/spread_gsa_sobol.png. Needs `fire-weather` first.
+    """
+    import json
+    from concurrent.futures import ProcessPoolExecutor
+
+    import numpy as np
+    import pandas as pd
+
+    from tn_wildfire.viz import figures as fg
+
+    spec = dict(load_config("spread")["gsa"])
+    if sobol_n:
+        spec["sobol_n"] = sobol_n
+    wx = pd.read_parquet(_interim("fire_weather.parquet"))
+    wx_fire = wx[(wx["kind"] == "fire")].dropna(subset=["wind_10m_kmh", "m1h_pct"])
+    mask = np.load(_interim("forest_mask.npy")) if _interim("forest_mask.npy").exists() else None
+    if mask is None:
+        mask, _, _ = _fire_and_hotspots()
+    st, names = _static()
+    slope = st[names.index("slope")][mask]
+    slope = slope[np.isfinite(slope)]
+    empirical = {
+        "wind_10m_kmh": wx_fire["wind_10m_kmh"].to_numpy(),
+        "m1h_pct": wx_fire["m1h_pct"].to_numpy(),
+        "slope_deg": slope,
+    }
+    log.info("fire-day sample: %d fire starts; forest cells: %d", len(wx_fire), len(slope))
+    res: dict = {}
+    with ProcessPoolExecutor(workers) as ex:
+        futs = {c: ex.submit(_gsa_one, c, spec, empirical, wx_fire, slope) for c in spec["fuel_models"]}
+        for c, fut in futs.items():
+            res[c] = fut.result()
+            log.info("GSA %s done", c)
+    sob = pd.concat([r["sobol"] for r in res.values()], ignore_index=True)
+    mor = pd.concat([r["morris"] for r in res.values()], ignore_index=True)
+    rep = get_settings().outputs_dir
+    sob.to_csv(rep / "tables" / "spread_gsa_sobol.csv", index=False)
+    mor.to_csv(rep / "tables" / "spread_gsa_morris.csv", index=False)
+    q = [5, 25, 50, 75, 95]
+    meta = {
+        "spec": spec,
+        "fire_weather": {
+            kind: {c: dict(zip([f"p{v}" for v in q], np.nanpercentile(g[c], q).round(2).tolist(), strict=True))
+                   for c in ["t2m_c", "rh_pct", "wind_10m_kmh", "m1h_pct"]}
+            for kind, g in wx.groupby("kind")
+        },
+        "n_fire_starts": int(len(wx_fire)),
+        "observed_conditions": {c: r["observed"] for c, r in res.items()},
+        "sobol": sob.to_dict(orient="records"),
+        "morris": mor.to_dict(orient="records"),
+    }
+    (rep / "metrics" / "spread_gsa.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    fg.fig_spread_gsa(sob, rep / "figures" / "spread_gsa_sobol.png")
+    top = sob[sob["output"] == "spread_rate_m_min"].sort_values("ST", ascending=False)
+    top = top.groupby("fuel_model").head(3)[["fuel_model", "factor", "S1", "ST"]]
+    log.info("top total-order factors (spread rate):\n%s", top.to_string(index=False))
 
 
 if __name__ == "__main__":

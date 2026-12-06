@@ -1,0 +1,66 @@
+# Model v2 (after the course): longer record, corrected sampling, population evaluation, Monte Carlo sensitivity.
+# Select it with `tn-wildfire --model-config model_v2 <command>`. The course version stays in model.yaml (p6-v1).
+# Decisions: docs/DECISIONS.md D-012 to D-016.
+version: v2
+interim_subdir: v2            # data/interim/v2/ (events, samples, panel caches); p6-v1 keeps data/interim/
+seed: 42
+
+labels:
+  # One sensor for every year (rule 3): VIIRS S-NPP only, 2012-2026. NOAA-20 starts in 2018 and NOAA-21 in
+  # 2023; adding them would raise detection rates in later years only.
+  # Each entry: glob under data/raw/firms, optional [from, to] dates (UTC, inclusive) applied to acq_date.
+  firms_files:
+    - {glob: "archive/VIIRS_SNPP_SP_2012_2025.csv"}                   # FIRMS yearly country archive (SP)
+    - {glob: "VIIRS_SNPP_SP.csv", from: "2026-01-01"}                 # area API, SP, 2026 until the SP end
+    - {glob: "VIIRS_SNPP_NRT.csv"}                                    # NRT after the SP end (to 2026-11-02)
+  years: [2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026]
+
+split:
+  train_years: [2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023]
+  test_years: [2024, 2025]
+  external_years: [2026]
+
+sampling:
+  ratio: 2
+  buffer_m: 1000
+  # "split": non-fire cells keep `buffer_m` from the hotspots of the years of their own split only, so the
+  #          training set never sees where test-year or 2026 fires burned (D-012).
+  # "all":   from the hotspots of every year (p6-v1 behaviour, leaks test-year locations into training).
+  buffer_scope: split
+  month_matching: false       # true: non-fire months drawn with the fire-month distribution of the split
+  sensitivity_buffers_m: [0, 500, 1000, 2000, 5000]
+  sensitivity_ratios: [1, 2, 3, 4, 5]
+
+screening:
+  max_abs_r: 0.8
+
+baseline_models:
+  rf: {n_estimators: 50}
+  xgb: {n_estimators: 100, learning_rate: 0.1, subsample: 0.7}
+  mlp: {hidden_layer_sizes: [64, 32], activation: relu, max_iter: 2000}
+
+evaluation:
+  threshold: 0.5
+  bootstrap: 1000
+  permutation_repeats: 10
+  risk_classes: 5
+  # Population test set: every forest cell-month of the test years (the maps' real use), not a 1:2
+  # case-control sample. Non-fire cell-months are subsampled (uniform, seeded) and weighted 1/fraction.
+  population_nonfire_fraction: 0.1
+  top_shares: [0.05, 0.1, 0.2]  # share of forest cell-months flagged; report the share of fires captured
+
+sensitivity:
+  # Own split (D-014): the S-NPP-only 2024-2025 test holds too few fires to separate variants. Training
+  # 2012-2019, testing 2020-2025; the predictors are re-screened on these training samples only.
+  train_years: [2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019]
+  test_years: [2020, 2021, 2022, 2023, 2024, 2025]
+  n_seeds: 30                 # independent draws of the training non-fire samples per variant
+  population_nonfire_fraction: 0.05   # lighter population test (6 years x 6 months of forest cells)
+  models: [rf, xgb, mlp]
+  # Feature-group ablation: each group is removed in turn (only the members present in the screened list).
+  feature_groups:
+    terrain: [elevation, slope, northness, eastness, tpi]
+    land_cover: [frac_tree, frac_shrub, frac_grass, frac_crop, frac_built]
+    human: [pop_log, dist_road_m, dist_crop_m, dist_built_m]
+    weather: [t2m, t2m_max, rh, vpd, hotdry_days, wind, swvl1, ssrd, precip, spi3, rain_wet, lst_day]
+    vegetation: [ndvi, ndvi_anom, nbr]

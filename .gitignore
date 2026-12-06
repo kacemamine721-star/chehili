@@ -2,6 +2,7 @@
 report/
 docs/
 CLAUDE.md
+.claude/
 
 # secrets
 .env

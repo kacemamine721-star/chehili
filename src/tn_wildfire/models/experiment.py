@@ -15,7 +15,13 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 
 from tn_wildfire.features.screening import screen
-from tn_wildfire.models.evaluate import evaluate, f1_optimal_threshold, perm_importance
+from tn_wildfire.models.evaluate import (
+    evaluate,
+    f1_optimal_threshold,
+    perm_importance,
+    population_bootstrap,
+    population_metrics,
+)
 from tn_wildfire.models.train import MODEL_NAMES, PARAM_GRIDS, loyo_oof, make_model, tune
 
 log = logging.getLogger(__name__)
@@ -76,9 +82,17 @@ def _fit_eval(name, model, tr, te, feats, cfg, seed, threshold_oof=True):
 
 
 def run(
-    df: pd.DataFrame, candidate_features: list[str], cfg: dict, static_df: pd.DataFrame | None = None
+    df: pd.DataFrame,
+    candidate_features: list[str],
+    cfg: dict,
+    static_df: pd.DataFrame | None = None,
+    populations: dict[str, pd.DataFrame] | None = None,
 ) -> dict:
-    """Run the protocol. `static_df` = same samples with all-years-average predictors (question 4)."""
+    """Run the protocol. `static_df` = same samples with all-years-average predictors (question 4).
+
+    `populations`: optional {name: population frame} (see `ForestPanel.population`), scored with the tuned
+    models and the reference models fitted on the training samples.
+    """
     seed = cfg["seed"]
     parts = _split(df, cfg)
     tr, te, ext = parts["train"], parts["test"], parts["external"]
@@ -188,6 +202,32 @@ def run(
             p = models[name].predict_proba(ext[feats])[:, 1]
             out["external_2026"][name] = evaluate(
                 ext["label"].to_numpy(), p, ev["threshold"], ev["bootstrap"], seed
+            )
+
+    # 7. population test sets (v2): every forest cell-month of the test / external years
+    if populations:
+        tops = ev.get("top_shares", [0.05, 0.1, 0.2])
+        nb = max(ev["bootstrap"] // 5, 50)
+        scorers = {f"{n}_tuned": (models[n], feats) for n in MODEL_NAMES}
+        scorers["weather_only_rf"] = (wmodel, wfeats)
+        scorers["month_only"] = (month_model, ["month"])
+        out["population"] = {}
+        for pname, pop in populations.items():
+            y, w = pop["label"].to_numpy(), pop["weight"].to_numpy()
+            period = (pop["year"] * 100 + pop["month"]).to_numpy()
+            res_p = {}
+            for sname, (model, fl) in scorers.items():
+                p = model.predict_proba(pop[fl])[:, 1]
+                res_p[sname] = population_metrics(y, p, w, period, tops)
+                res_p[sname]["ci95"] = population_bootstrap(y, p, w, period, tops, nb, seed)
+            res_p["random"] = population_metrics(
+                y, np.random.default_rng(seed).random(len(y)), w, period, tops
+            )
+            out["population"][pname] = res_p
+            log.info(
+                "population %s: %s",
+                pname,
+                {k: round(v["roc_auc"], 3) for k, v in res_p.items()},
             )
 
     out["_models"] = models  # removed before JSON serialisation

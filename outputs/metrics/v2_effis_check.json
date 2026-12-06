@@ -1,0 +1,139 @@
+{
+  "source": {
+    "wfs": "https://maps.effis.emergency.copernicus.eu/effis",
+    "layer": "ms:modis.ba.poly",
+    "downloaded_features": {
+      "request_2000_2015": 1898,
+      "wfs": 1281
+    },
+    "in_grid": 1303,
+    "duplicate_ids": 0,
+    "years": [
+      2004,
+      2026
+    ],
+    "by_country": {
+      "TN": 1042,
+      "DZ": 261
+    }
+  },
+  "area_consistency_median_ratio": 0.9993985069129563,
+  "rule": {
+    "min_match_rate_ge30": 0.8,
+    "max_abs_median_offset_days": 2,
+    "hotspot_buffer_m": 375,
+    "date_tolerance_days": 3
+  },
+  "ge30": {
+    "n": 586,
+    "match_rate": 0.8276450511945392,
+    "median_offset_days": 0.0
+  },
+  "credible_as_validation_perimeters": true,
+  "by_size": [
+    {
+      "size_class": "0-5",
+      "n": 248.0,
+      "n_checkable": 248.0,
+      "area_ha": 524.0,
+      "match_rate": 0.38306451612903225,
+      "median_offset_days": 0.0,
+      "modis_any_rate": 0.026200873362445413,
+      "viirs_any_rate": 0.026200873362445413,
+      "n_with_burned_product": 229.0
+    },
+    {
+      "size_class": "5-30",
+      "n": 425.0,
+      "n_checkable": 425.0,
+      "area_ha": 5550.0,
+      "match_rate": 0.5152941176470588,
+      "median_offset_days": 0.0,
+      "modis_any_rate": 0.030534351145038167,
+      "viirs_any_rate": 0.027989821882951654,
+      "n_with_burned_product": 393.0
+    },
+    {
+      "size_class": "30-100",
+      "n": 312.0,
+      "n_checkable": 290.0,
+      "area_ha": 17242.0,
+      "match_rate": 0.7448275862068966,
+      "median_offset_days": 0.0,
+      "modis_any_rate": 0.1702127659574468,
+      "viirs_any_rate": 0.1950354609929078,
+      "n_with_burned_product": 282.0
+    },
+    {
+      "size_class": ">=100",
+      "n": 318.0,
+      "n_checkable": 296.0,
+      "area_ha": 168480.0,
+      "match_rate": 0.9087837837837838,
+      "median_offset_days": 0.0,
+      "modis_any_rate": 0.8356164383561644,
+      "viirs_any_rate": 0.7945205479452054,
+      "n_with_burned_product": 292.0
+    }
+  ],
+  "by_source": [
+    {
+      "source": "request_2000_2015",
+      "map_source": "mcd64",
+      "n": 8.0,
+      "n_checkable": 0.0,
+      "area_ha": 992.0,
+      "match_rate": NaN,
+      "median_offset_days": NaN,
+      "modis_any_rate": NaN,
+      "viirs_any_rate": NaN,
+      "n_with_burned_product": 0.0
+    },
+    {
+      "source": "request_2000_2015",
+      "map_source": "modis",
+      "n": 121.0,
+      "n_checkable": 85.0,
+      "area_ha": 33414.0,
+      "match_rate": 0.8941176470588236,
+      "median_offset_days": 0.0,
+      "modis_any_rate": 0.7294117647058823,
+      "viirs_any_rate": 0.7058823529411765,
+      "n_with_burned_product": 85.0
+    },
+    {
+      "source": "wfs",
+      "map_source": "wfs",
+      "n": 1174.0,
+      "n_checkable": 1174.0,
+      "area_ha": 157390.0,
+      "match_rate": 0.6158432708688245,
+      "median_offset_days": 0.0,
+      "modis_any_rate": 0.2232223222322232,
+      "viirs_any_rate": 0.21962196219621963,
+      "n_with_burned_product": 1111.0
+    }
+  ],
+  "viirs_event_recall": [
+    {
+      "hotspot_class": "1",
+      "n_events": 4396,
+      "share_in_effis": 0.05300272975432211
+    },
+    {
+      "hotspot_class": "2-4",
+      "n_events": 1994,
+      "share_in_effis": 0.1514543630892678
+    },
+    {
+      "hotspot_class": "5-19",
+      "n_events": 477,
+      "share_in_effis": 0.4863731656184486
+    },
+    {
+      "hotspot_class": ">=20",
+      "n_events": 102,
+      "share_in_effis": 0.8725490196078431
+    }
+  ]
+}

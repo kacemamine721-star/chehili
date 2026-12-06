@@ -105,6 +105,45 @@ def download_source(
     return df
 
 
+def clip_bbox(df: pd.DataFrame, bbox: tuple[float, float, float, float]) -> pd.DataFrame:
+    """Rows with (longitude, latitude) inside bbox = (west, south, east, north), degrees EPSG:4326."""
+    w, s, e, n = bbox
+    ok = df["longitude"].between(w, e) & df["latitude"].between(s, n)
+    return df[ok].reset_index(drop=True)
+
+
+def download_country_archive(
+    base: str,
+    sensor: str,
+    source: str,
+    years: list[int],
+    countries: list[str],
+    bbox: tuple[float, float, float, float],
+    out_csv: Path,
+) -> pd.DataFrame:
+    """FIRMS yearly per-country archive (standard processing; no MAP_KEY) clipped to bbox, one CSV.
+
+    URL pattern `{base}/{sensor}/{year}/{sensor}_{year}_{country}.csv` (checked 2026-12-06). A missing
+    year/country fails loudly: a gap would read as 'no fire'.
+    """
+    frames = []
+    for y in years:
+        for c in countries:
+            url = f"{base}/{sensor}/{y}/{sensor}_{y}_{c}.csv"
+            r = requests.get(url, timeout=300)
+            if r.status_code != 200 or not r.text.startswith("latitude"):
+                raise RuntimeError(f"FIRMS archive {url}: HTTP {r.status_code} {r.text[:120]!r}")
+            df = clip_bbox(pd.read_csv(io.StringIO(r.text)), bbox)
+            log.info("%s %s %s: %d rows in bbox", sensor, y, c, len(df))
+            frames.append(df)
+    df = pd.concat(frames, ignore_index=True)
+    df["source"] = source
+    out_csv.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(out_csv, index=False)
+    log.info("%s: %d rows -> %s", source, len(df), out_csv)
+    return df
+
+
 def data_availability() -> pd.DataFrame:
     """FIRMS table of first/last available dates per source."""
     key = get_settings().require("firms_map_key")
@@ -115,12 +154,23 @@ def data_availability() -> pd.DataFrame:
 # --------------------------------------------------------------------------------------------------------
 # cleaning and grouping
 # --------------------------------------------------------------------------------------------------------
-def load_hotspots(csv_paths: list[Path]) -> pd.DataFrame:
+def load_hotspots(csv_paths: list[Path | tuple[Path, str | None, str | None]]) -> pd.DataFrame:
     """Read FIRMS CSVs, add UTC acquisition datetime, drop exact duplicates (SP and NRT overlap).
 
+    Each item is a path or (path, from, to): ISO dates, inclusive, applied to `acq_date` (None = open).
     When the same detection exists in standard processing (SP) and NRT, the SP row is kept.
     """
-    frames = [pd.read_csv(p) for p in csv_paths if p.stat().st_size > 0]
+    frames = []
+    for item in csv_paths:
+        p, d0, d1 = (item, None, None) if isinstance(item, Path) else item
+        if p.stat().st_size == 0:
+            continue
+        f = pd.read_csv(p)
+        if len(f) and d0:
+            f = f[f["acq_date"] >= d0]
+        if len(f) and d1:
+            f = f[f["acq_date"] <= d1]
+        frames.append(f)
     frames = [f for f in frames if len(f)]
     df = pd.concat(frames, ignore_index=True)
     hhmm = df["acq_time"].astype(int).astype(str).str.zfill(4)

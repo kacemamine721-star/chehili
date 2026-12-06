@@ -1,5 +1,12 @@
 # Modelling protocol (Projects.pdf, Project 6 "Replication protocol", plus documented extensions).
+# Course version p6-v1, kept reproducible. The post-course model is configs/model_v2.yaml.
+version: p6-v1
+interim_subdir: ""
 seed: 42
+
+labels:
+  firms_files: [{glob: "VIIRS_*.csv"}]   # S-NPP + NOAA-20 SP, NRT (incl. NOAA-21) after the SP end
+  years: [2020, 2021, 2022, 2023, 2024, 2025, 2026]
 
 split:
   train_years: [2020, 2021, 2022, 2023]
@@ -9,6 +16,8 @@ split:
 sampling:
   ratio: 2                    # non-fire : fire, per year
   buffer_m: 1000              # non-fire cells at least this far from every 2020-2026 vegetation hotspot
+  buffer_scope: all           # p6-v1 as submitted (see model_v2.yaml and D-012)
+  month_matching: false
   sensitivity_buffers_m: [0, 500, 1000, 2000, 5000]
   sensitivity_ratios: [1, 2, 3, 4, 5]
 

@@ -55,6 +55,60 @@ def evaluate(y: np.ndarray, p: np.ndarray, threshold: float, n_boot: int, seed: 
     return m
 
 
+def capture_at_top(y: np.ndarray, p: np.ndarray, w: np.ndarray, share: float) -> float:
+    """Share of fires among the `share` highest-scored cell-months (weighted population share)."""
+    order = np.argsort(-p, kind="stable")
+    cum = np.cumsum(w[order]) / w.sum()
+    top = order[cum <= share]
+    return float(y[top].sum() / max(y.sum(), 1))
+
+
+def within_month_auc(y: np.ndarray, p: np.ndarray, w: np.ndarray, period: np.ndarray) -> float | None:
+    """AUC computed inside each period (e.g. year-month) and averaged with fire counts as weights.
+
+    Every cell is compared only with cells of the same month, so the score measures WHERE the model puts
+    the fires, not WHEN in the season (the month-only reference scores well on the pooled AUC).
+    """
+    vals, wts = [], []
+    for k in np.unique(period):
+        s = period == k
+        if 0 < y[s].sum() < s.sum():
+            vals.append(roc_auc_score(y[s], p[s], sample_weight=w[s]))
+            wts.append(y[s].sum())
+    return float(np.average(vals, weights=wts)) if vals else None
+
+
+def population_metrics(
+    y: np.ndarray, p: np.ndarray, w: np.ndarray, period: np.ndarray, tops: list[float]
+) -> dict:
+    """Metrics on the population test set (all forest cell-months, non-fires subsampled and weighted)."""
+    return {
+        "roc_auc": float(roc_auc_score(y, p, sample_weight=w)),
+        "pr_auc": float(average_precision_score(y, p, sample_weight=w)),
+        "prevalence": float(np.sum(w * y) / np.sum(w)),
+        "within_month_auc": within_month_auc(y, p, w, period),
+        **{f"capture_top{int(round(s * 100))}": capture_at_top(y, p, w, s) for s in tops},
+        "n_fire": int(y.sum()),
+        "n_rows": int(len(y)),
+    }
+
+
+def population_bootstrap(
+    y: np.ndarray, p: np.ndarray, w: np.ndarray, period: np.ndarray, tops: list[float], n_boot: int, seed: int
+) -> dict:
+    """95 % percentile CIs of `population_metrics`, resampling fires and non-fires separately."""
+    rng = np.random.default_rng(seed)
+    pos, neg = np.flatnonzero(y == 1), np.flatnonzero(y == 0)
+    draws: dict[str, list] = {}
+    for _ in range(n_boot):
+        idx = np.r_[rng.choice(pos, len(pos)), rng.choice(neg, len(neg))]
+        m = population_metrics(y[idx], p[idx], w[idx], period[idx], tops)
+        for k, v in m.items():
+            if isinstance(v, float):
+                draws.setdefault(k, []).append(v)
+    return {k: [float(np.percentile(v, 2.5)), float(np.percentile(v, 97.5))] for k, v in draws.items()}
+
+
 def f1_optimal_threshold(y: np.ndarray, p: np.ndarray) -> float:
     """Threshold maximising F1 (to be computed on out-of-fold TRAINING predictions only)."""
     prec, rec, thr = precision_recall_curve(y, p)

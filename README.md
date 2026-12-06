@@ -16,7 +16,7 @@ quotes no numbers, so it can never disagree with them.
 |---|---|
 | Report (10-15 pages) | submitted separately (not in this repository) |
 | Earth Engine script | `gee/project6_predictors.js` (Code Editor); the Python pipeline does the same through `earthengine-api` (`src/tn_wildfire/data/gee.py`) |
-| Python notebook | `notebooks/project6.ipynb` (executed; rebuilt by `notebooks/_build_project6.py`) |
+| Python notebook | `notebooks/project6.ipynb` (executed) |
 | Risk maps, PNG | `outputs/figures/` (Fig. 1-6, class maps, PR curves, sensitivity) |
 | Risk maps, GeoTIFF | `tn-wildfire export` writes `outputs/deliverables/maps_geotiff/` (season susceptibility and risk classes, EPSG:32632, 250 m) |
 | Sample tables (CSV) and package versions | `outputs/deliverables/samples/`, `outputs/deliverables/requirements-frozen.txt` (also `uv.lock`) |
@@ -53,6 +53,25 @@ docker compose run --rm tnw sensitivity         # buffer, ratio, LST
 docker compose run --rm tnw maps
 docker compose run --rm tnw figures --map-year 2025
 docker compose run --rm tnw export
+```
+
+Model v2 (2012-2026, one sensor, corrected sampling; `configs/model_v2.yaml`). The `-m model_v2` option
+selects the model config; intermediate files go to `data/interim/v2/`, outputs carry the `v2` prefix:
+
+```bash
+docker compose run --rm tnw cube --start 2012-04 --end 2019-09   # predictors for the earlier years
+docker compose run --rm tnw burned --years 2012,2013,2014,2015,2016,2017,2018,2019 --product modis
+docker compose run --rm tnw burned --years 2012,2013,2014,2015,2016,2017,2018,2019 --product viirs
+docker compose run --rm tnw firms-archive        # VIIRS S-NPP yearly country archive 2012-2025, no key
+docker compose run --rm tnw -m model_v2 events
+docker compose run --rm tnw -m model_v2 climatology
+docker compose run --rm tnw -m model_v2 samples
+docker compose run --rm tnw -m model_v2 train            # + population test (all forest cell-months)
+docker compose run --rm tnw -m model_v2 sensitivity-mc   # Monte Carlo sensitivity, frozen tests, 30 draws
+docker compose run --rm tnw -m model_v2 maps
+docker compose run --rm tnw -m model_v2 effis-burned     # EFFIS burnt areas, checked against VIIRS/MODIS
+docker compose run --rm tnw -m model_v2 fire-weather     # ERA5-Land at fire starts (Earth Engine)
+docker compose run --rm tnw -m model_v2 spread-gsa       # Rothermel Morris + Sobol sensitivity
 ```
 
 Tests and notebook:
