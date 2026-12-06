@@ -2,11 +2,6 @@
 
 <img src="assets/brand/banner-github.png" alt="tn-wildfire — North African Wildfire Intelligence Banner" width="100%" />
 
-<br />
-<br />
-
-<img src="assets/brand/logo-mark.svg" alt="tn-wildfire pixel-art emblem" width="64" height="64" />
-
 <h3>tn-wildfire</h3>
 
 <p>
