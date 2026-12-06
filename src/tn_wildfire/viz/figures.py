@@ -424,9 +424,15 @@ def fig_spread_gsa(sobol: pd.DataFrame, out: Path) -> Path:
     return _save(fig, out)
 
 
-def fig_effis_check(ba, govs, grid: Grid, by_size: pd.DataFrame, out: Path) -> Path:
-    """Left: EFFIS polygons coloured by S-NPP match. Right: match and burned-product agreement by size class."""
-    fig, (ax, bx) = plt.subplots(1, 2, figsize=(15, 7), gridspec_kw={"width_ratios": [1.25, 1]})
+def fig_effis_check(ba, govs, grid: Grid, by_size: pd.DataFrame, out: Path,
+                    vertical: bool = False) -> Path:
+    """EFFIS polygons coloured by S-NPP match + match and burned-product agreement by size class."""
+    if vertical:
+        fig, (ax, bx) = plt.subplots(2, 1, figsize=(10.5, 13.5),
+                                     gridspec_kw={"height_ratios": [1.45, 1.0]})
+    else:
+        fig, (ax, bx) = plt.subplots(1, 2, figsize=(15, 7),
+                                     gridspec_kw={"width_ratios": [1.25, 1]})
     _land(ax, govs, grid)
     govs.to_crs(grid.crs).boundary.plot(ax=ax, color="#888888", lw=0.5, zorder=1)
     groups = [(ba["matched"] == True, OKABE[2], "with S-NPP detection"),  # noqa: E712 (NaN-aware)
