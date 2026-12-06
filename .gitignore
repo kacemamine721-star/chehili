@@ -1,6 +1,7 @@
 # private (kept locally, not published)
 report/
 docs/
+assets/
 CLAUDE.md
 .claude/
 
