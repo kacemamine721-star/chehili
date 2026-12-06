@@ -48,7 +48,7 @@ def nonfire_samples(
     """Random non-fire (cell, year, month) samples, `ratio` x fires per year, >= buffer_m from the hotspots
     given in `hotspot_xy` (metres, grid CRS).
 
-    `month_p`: probabilities over `season` for the sample month (None = uniform, as in p6-v1).
+    `month_p`: probabilities over `season` for the sample month (None = uniform, as in the baseline).
     A (cell, year, month) that is a fire sample is never drawn as non-fire (possible when buffer_m = 0).
     Deterministic for a given seed. Raises if there are not enough candidate cells.
     """
@@ -109,12 +109,12 @@ def nonfire_by_split(
     """Non-fire samples for every split (e.g. train / test / external years).
 
     scope "split": the buffer uses the hotspots of the split's own years only, so training samples carry no
-    information about where test-year fires burned. scope "all": hotspots of every year (p6-v1).
+    information about where test-year fires burned. scope "all": hotspots of every year (baseline).
     `hotspots` needs columns x, y (m, grid CRS) and year. Each split gets its own seed stream.
     """
     if scope not in ("split", "all"):
         raise ValueError(f"buffer scope {scope!r}")
-    if scope == "all" and not month_matching:  # exactly the p6-v1 draw
+    if scope == "all" and not month_matching:  # baseline single draw
         return nonfire_samples(
             fires, forest_mask, hotspots[["x", "y"]].to_numpy(), grid, season, ratio, buffer_m, seed
         )

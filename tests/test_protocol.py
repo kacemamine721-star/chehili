@@ -1,5 +1,6 @@
-"""v2 rules: same-split buffer, month matching, panel == extract, population metrics, Monte Carlo
-sensitivity, FIRMS archive clipping, fuel moisture formulas, Rothermel GSA (synthetic data only)."""
+"""Susceptibility and spread protocol rules: same-split buffer, month matching, panel == extract,
+population metrics, Monte Carlo sensitivity, FIRMS archive clipping, fuel moisture formulas,
+Rothermel GSA (synthetic data only)."""
 
 from __future__ import annotations
 
@@ -25,7 +26,7 @@ SPLITS = [[2020, 2021, 2022, 2023], [2024, 2025]]
 
 @pytest.fixture(scope="module")
 def world(tmp_path_factory):
-    d = tmp_path_factory.mktemp("v2")
+    d = tmp_path_factory.mktemp("protocol")
     grid = syn.small_grid()
     syn.write_cube(grid, d, YEARS, [4, 5, 6, 7, 8, 9])
     events, _ = syn.planted_events(grid, d, YEARS, SEASON, per_month=4)

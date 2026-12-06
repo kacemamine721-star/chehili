@@ -2784,6 +2784,6 @@
       "no_skill_brier": 0.22222222222222224
     }
   },
-  "version": "p6-v1",
+  "version": "baseline",
   "package_version": "0.1.0"
 }

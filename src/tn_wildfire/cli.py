@@ -42,7 +42,7 @@ def _interim(*parts: str) -> Path:
 def main(
     verbose: bool = False,
     model_config: str = typer.Option(
-        "model", "--model-config", "-m", help="configs/<name>.yaml: model (p6-v1, course) or model_v2"
+        "model", "--model-config", "-m", help="configs/<name>.yaml: model (single-sensor 2012-2026) or model_baseline"
     ),
 ) -> None:
     setup_logging(logging.DEBUG if verbose else logging.INFO)
@@ -891,8 +891,8 @@ def boundaries() -> None:
 def figures(version: str | None = None, map_year: int = 2025) -> None:
     """Figs 1-6 of the report from the generated metrics, predictions and maps.
 
-    p6-v1 (the course report) writes to outputs/figures/; any other version to outputs/figures/<version>/, so
-    a new version never overwrites the figures of the submitted report.
+    The main susceptibility protocol writes to outputs/figures/; other versions (e.g. baseline) write to
+    outputs/figures/<version>/ so they never overwrite the main figures.
     """
     version = version or _mcfg()["version"]
     import json
@@ -905,7 +905,7 @@ def figures(version: str | None = None, map_year: int = 2025) -> None:
     from tn_wildfire.viz import figures as fg
 
     grid, rep = _grid(), get_settings().outputs_dir
-    figs = rep / "figures" if version == "p6-v1" else rep / "figures" / version
+    figs = rep / "figures" if version == "susceptibility" else rep / "figures" / version
     figs.mkdir(parents=True, exist_ok=True)
     govs = load_governorates(_data("raw", "governorates.geojson"))
     metrics = json.loads((rep / "metrics" / f"{version}.json").read_text(encoding="utf-8"))

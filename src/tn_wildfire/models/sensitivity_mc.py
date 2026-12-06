@@ -1,6 +1,6 @@
-"""Monte Carlo sensitivity analysis with frozen test sets and paired differences (v2).
+"""Monte Carlo sensitivity analysis with frozen test sets and paired differences.
 
-Why (D-013): the p6-v1 analysis drew one sample per variant and rebuilt the TEST non-fire samples with each
+Why (D-013): the initial baseline analysis drew one sample per variant and rebuilt the TEST non-fire samples with each
 variant, so a wide buffer made the test easier (AUC 0.97 at 5 km) rather than the model better, and the
 differences carried no uncertainty.
 

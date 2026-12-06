@@ -204,7 +204,7 @@ def run(
                 ext["label"].to_numpy(), p, ev["threshold"], ev["bootstrap"], seed
             )
 
-    # 7. population test sets (v2): every forest cell-month of the test / external years
+    # 7. population test sets: every forest cell-month of the test / external years
     if populations:
         tops = ev.get("top_shares", [0.05, 0.1, 0.2])
         nb = max(ev["bootstrap"] // 5, 50)

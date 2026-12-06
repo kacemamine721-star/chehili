@@ -1,0 +1,36 @@
+# Initial 2020-2026 multi-sensor baseline protocol (retained for diagnostic comparison).
+# The main single-sensor 2012-2026 protocol is configs/model.yaml.
+version: baseline
+interim_subdir: ""
+seed: 42
+
+labels:
+  firms_files: [{glob: "VIIRS_*.csv"}]   # S-NPP + NOAA-20 SP, NRT (incl. NOAA-21) after the SP end
+  years: [2020, 2021, 2022, 2023, 2024, 2025, 2026]
+
+split:
+  train_years: [2020, 2021, 2022, 2023]
+  test_years: [2024, 2025]
+  external_years: [2026]
+
+sampling:
+  ratio: 2                    # non-fire : fire, per year
+  buffer_m: 1000              # non-fire cells at least this far from every 2020-2026 vegetation hotspot
+  buffer_scope: all           # cross-year buffer of the initial baseline
+  month_matching: false
+  sensitivity_buffers_m: [0, 500, 1000, 2000, 5000]
+  sensitivity_ratios: [1, 2, 3, 4, 5]
+
+screening:
+  max_abs_r: 0.8
+
+baseline_models:
+  rf: {n_estimators: 50}
+  xgb: {n_estimators: 100, learning_rate: 0.1, subsample: 0.7}
+  mlp: {hidden_layer_sizes: [64, 32], activation: relu, max_iter: 2000}
+
+evaluation:
+  threshold: 0.5
+  bootstrap: 1000
+  permutation_repeats: 10
+  risk_classes: 5             # quintiles of forest cells on the reference period
