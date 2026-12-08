@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 
 from tests.fixtures import synthetic as syn
-from chehili.data.firms import filter_hotspots, group_events
+from chehili.data.firms import drop_heat_sources, filter_hotspots, group_events
 from chehili.features import extract as fx
 from chehili.features import sampling as fs
 from chehili.features.screening import screen
@@ -54,6 +54,13 @@ def test_filter_hotspots_type_and_confidence():
     df = pd.DataFrame({"confidence": ["n", "h", "l", "nominal"], "type": [0, 2, 0, np.nan]})
     out = filter_hotspots(df)
     assert len(out) == 2 and out["type_missing"].tolist() == [False, True]
+
+
+def test_drop_heat_sources_by_distance():
+    hot = pd.DataFrame({"x": [0.0, 499.0, 501.0], "y": [0.0, 0.0, 0.0]})
+    src = [{"name": "plant", "lon": 0.0, "lat": 0.0, "radius_m": 500}]
+    assert drop_heat_sources(hot, src, lambda lon, lat: (lon, lat))["x"].tolist() == [501.0]
+    assert len(drop_heat_sources(hot, [], None)) == 3
 
 
 def test_predictor_month_is_previous_month():

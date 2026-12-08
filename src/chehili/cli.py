@@ -350,6 +350,7 @@ def events() -> None:
     hot = hot[hot["acq_datetime"].dt.year.isin(years)]
     hot = fm.filter_hotspots(hot)
     hot["x"], hot["y"] = grid.to_xy(hot["longitude"].to_numpy(), hot["latitude"].to_numpy())
+    hot = fm.drop_heat_sources(hot, _region().get("heat_sources", []), grid.to_xy)
     r, c = grid.rowcol(hot["x"].to_numpy(), hot["y"].to_numpy())
     hot["cell_id"] = grid.cell_id(r, c)
     hot = hot[hot["cell_id"] >= 0].reset_index(drop=True)

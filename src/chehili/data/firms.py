@@ -206,6 +206,20 @@ def filter_hotspots(df: pd.DataFrame) -> pd.DataFrame:
     return out.reset_index(drop=True)
 
 
+def drop_heat_sources(hot: pd.DataFrame, sources: list[dict], to_xy) -> pd.DataFrame:
+    """Remove the detections within `radius_m` of known industrial heat sources (D-033).
+
+    `hot` has x, y in metres; `to_xy(lon, lat)` projects EPSG:4326 degrees to the same CRS.
+    """
+    keep = np.ones(len(hot), bool)
+    for s in sources:
+        x, y = to_xy(np.array([s["lon"]]), np.array([s["lat"]]))
+        near = np.hypot(hot["x"].to_numpy() - x[0], hot["y"].to_numpy() - y[0]) <= s["radius_m"]
+        log.info("heat source '%s': %d detections removed", s["name"], int(near.sum()))
+        keep &= ~near
+    return hot[keep].reset_index(drop=True)
+
+
 def group_events(
     x_m: np.ndarray, y_m: np.ndarray, t: pd.Series, max_dist_m: float = 1000.0, max_days: float = 2.0
 ) -> np.ndarray:
