@@ -120,7 +120,7 @@ def lockup(ink: str, latin=True, arabic=False) -> str:
         body += text("Chehili", x, base, size, ink, "handjet", 650)
         x += text.width + 28
     if arabic:
-        body += text("الشهيلي", x, base, size, ink, "handjet", 650)
+        body += text("شهيلي", x, base, size, ink, "handjet", 650)
         x += text.width + 28
     return svg(round(x - 20), 96, body)
 
@@ -165,7 +165,7 @@ def poster(w, h, size, map_x, map_y, u, left, base) -> str:
     body = f'<rect width="{w}" height="{h}" fill="{YELLOW}"/>' + forest_map(map_x, map_y, u)
     body += mark(left - size * .12, base - size * 1.72, size * .95, ground=None)
     body += text("Chehili", left, base, size, INK, "handjet", 650)
-    body += text("الشهيلي", left + text.width + size * .28, base, size, INK, "handjet", 650)
+    body += text("شهيلي", left + text.width + size * .28, base, size, INK, "handjet", 650)
     return body + text(LINE, left, base + size * .68, size * .21, INK, "rubik", 500)
 
 

@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="assets/brand/banner-github.png" alt="Chehili الشهيلي: open fire data and models for Tunisian forests, with a map of the forests of ten governorates" width="100%" />
+<img src="assets/brand/banner-github.png" alt="Chehili شهيلي: open fire data and models for Tunisian forests, with a map of the forests of ten governorates" width="100%" />
 
-<p><strong>Chehili (الشهيلي) is the hot Saharan wind that dries the forests of Tunisia and fans their fires.<br />This project records those fires, rates the danger of each day, and is building a model of how fire spreads.</strong></p>
+<p><strong>Chehili (شهيلي) is the hot Saharan wind that dries the forests of Tunisia and fans their fires.<br />This project records those fires, rates the danger of each day, and is building a model of how fire spreads.</strong></p>
 
 <p>
   <img src="https://img.shields.io/badge/Python-3.11-14211C?style=flat-square&logo=python&logoColor=EDBE45" alt="Python 3.11" />
