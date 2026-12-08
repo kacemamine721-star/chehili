@@ -40,6 +40,9 @@ forest:
 # with the 9 years before (2003-2011 for 2012), never with later years.
 vegetation_past_only: {baseline_years: 9}
 
+# D-034: a fire is placed at the strongest pixel of its first overpass, not at an arbitrary one.
+strongest_first: true
+
 # D-033: industrial heat that FIRMS labels as vegetation fire. Detections this close are removed before fires are grouped.
 # Found by its signature: weak, always at night, winter included, nearly every year. lon, lat EPSG:4326.
 heat_sources:

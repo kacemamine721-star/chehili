@@ -362,7 +362,7 @@ def events() -> None:
         lab["group_distance_m"],
         lab["group_days"],
     )
-    ev = fm.summarise_events(hot, labels)
+    ev = fm.summarise_events(hot, labels, _region().get("strongest_first", False))
     r, c = grid.rowcol(ev["x"].to_numpy(), ev["y"].to_numpy())
     ev["cell_id"] = grid.cell_id(r, c)
     out = _interim()

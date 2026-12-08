@@ -250,9 +250,17 @@ def group_events(
     return labels
 
 
-def summarise_events(hot: pd.DataFrame, labels: np.ndarray) -> pd.DataFrame:
-    """One row per event: first detection (time, lon/lat, x/y), hotspot count, duration, satellites."""
-    h = hot.assign(event=labels).sort_values("acq_datetime")
+def summarise_events(hot: pd.DataFrame, labels: np.ndarray, strongest_first: bool = False) -> pd.DataFrame:
+    """One row per event: first detection (time, lon/lat, x/y), hotspot count, duration, satellites.
+
+    Several pixels often share the first overpass. `strongest_first` places the event at the one with the highest
+    FRP (D-034), whatever the row order. Without it (course version) the choice depends on the row order.
+    """
+    h = hot.assign(event=labels)
+    if strongest_first:
+        h = h.sort_values(["acq_datetime", "frp", "latitude", "longitude"], ascending=[True, False, True, True])
+    else:
+        h = h.sort_values("acq_datetime")
     first = h.groupby("event").first()
     agg = h.groupby("event").agg(
         n_hotspots=("acq_datetime", "size"),

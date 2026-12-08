@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 
 from tests.fixtures import synthetic as syn
-from chehili.data.firms import drop_heat_sources, filter_hotspots, group_events
+from chehili.data.firms import drop_heat_sources, filter_hotspots, group_events, summarise_events
 from chehili.features import extract as fx
 from chehili.features import sampling as fs
 from chehili.features.screening import screen
@@ -61,6 +61,15 @@ def test_drop_heat_sources_by_distance():
     src = [{"name": "plant", "lon": 0.0, "lat": 0.0, "radius_m": 500}]
     assert drop_heat_sources(hot, src, lambda lon, lat: (lon, lat))["x"].tolist() == [501.0]
     assert len(drop_heat_sources(hot, [], None)) == 3
+
+
+def test_event_location_does_not_depend_on_row_order():
+    t = pd.to_datetime(["2021-07-01 12:00"] * 3 + ["2021-07-02 01:00"], utc=True)
+    hot = pd.DataFrame({"acq_datetime": t, "latitude": [1.0, 2.0, 3.0, 4.0], "longitude": 9.0, "x": 0.0, "y": 0.0,
+                        "satellite": "N", "frp": [5.0, 8.0, 8.0, 99.0], "type_missing": False})
+    for seed in range(10):  # strongest pixel of the first overpass; equal power: the southern one
+        ev = summarise_events(hot.sample(frac=1, random_state=seed), np.zeros(4, int), strongest_first=True)
+        assert ev["latitude"].tolist() == [2.0] and ev["n_hotspots"].tolist() == [4]
 
 
 def test_predictor_month_is_previous_month():
