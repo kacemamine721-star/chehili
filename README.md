@@ -7,7 +7,7 @@
 <p>
   <img src="https://img.shields.io/badge/Python-3.11-14211C?style=flat-square&logo=python&logoColor=EDBE45" alt="Python 3.11" />
   <img src="https://img.shields.io/badge/Runtime-Docker-14211C?style=flat-square&logo=docker&logoColor=EDBE45" alt="Docker" />
-  <img src="https://img.shields.io/badge/Code-MIT-14211C?style=flat-square" alt="Code licence: MIT" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/Licence-CC_BY_4.0-14211C?style=flat-square" alt="Licence: CC BY 4.0" /></a>
   <img src="https://img.shields.io/badge/Status-Research-EDBE45?style=flat-square" alt="Status: research" />
 </p>
 
@@ -249,6 +249,16 @@ docker compose run --rm chehili -m model_baseline sensitivity
 | `tests/` | Tests on synthetic data |
 | `gee/`, `notebooks/` | Earth Engine script and notebook of the course version |
 
-## Sources and licences
+## Licence and sources
 
-Code: MIT. Each provider's licence applies to its data: NASA FIRMS (VIIRS), EFFIS, ERA5-Land, CHIRPS v3, MODIS (MOD11A1, MOD13Q1, MCD64A1), VIIRS VNP64A1, Copernicus Sentinel-2, Cloud Score+, Landsat 8/9, GLC_FCS30D, ESA WorldCover, SRTM, WorldPop, geoBoundaries, OpenStreetMap (ODbL). Dataset IDs are in `configs/`. Fonts: Handjet and Rubik, SIL Open Font License 1.1.
+© 2026 Amine Kacem. Everything made in this project (code, data, maps, figures, texts, logo and icons) is under [Creative Commons Attribution 4.0](LICENSE) (CC BY 4.0). You may use, share and change it, also commercially, if you credit **“Chehili, Amine Kacem”**, link to the licence and say what you changed.
+
+Not covered, because they belong to others:
+
+- **Fonts:** Handjet and Rubik, SIL Open Font License 1.1.
+- **Layers made from OpenStreetMap** (distance to roads): ODbL, © OpenStreetMap contributors.
+- **Source data:** each provider's terms apply.
+
+The course version (tag `v0.1-project6`) was released under MIT and stays so.
+
+Sources: NASA FIRMS (VIIRS), EFFIS, ERA5-Land, CHIRPS v3, MODIS (MOD11A1, MOD13Q1, MCD64A1), VIIRS VNP64A1, Copernicus Sentinel-2, Cloud Score+, Landsat 8/9, GLC_FCS30D, ESA WorldCover, SRTM, WorldPop, geoBoundaries, OpenStreetMap. Dataset IDs are in `configs/`.
