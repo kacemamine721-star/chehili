@@ -1,0 +1,67 @@
+/* Chehili interface components. Colours, type and spacing come from tokens.css.
+   Rule: orange and red are fire data. Buttons, errors and selection never use them. */
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--canvas); color: var(--text); font: 400 var(--size-md)/1.5 var(--font-ui); accent-color: var(--select); }
+h1, h2, h3, p, dl, dd, ul { margin: 0; padding: 0; }
+::selection { background: var(--brand); color: var(--on-brand); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.icon { width: 24px; height: 24px; flex: none; fill: currentColor; shape-rendering: crispEdges; }
+.icon.small { width: 12px; height: 12px; }
+[dir="rtl"] .icon.flips { transform: scaleX(-1); }
+
+.title { font: 650 var(--size-2xl)/0.95 var(--font-display); }
+dd, td, output, .num { font-variant-numeric: tabular-nums; }
+.soft { color: var(--text-soft); }
+.small { font-size: var(--size-sm); }
+
+/* buttons: one shape, three weights */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 44px;
+  padding: 0 var(--space-4); border: 1px solid transparent; border-radius: var(--radius-control); font: 500 var(--size-md)/1 var(--font-ui);
+  cursor: pointer; transition: background-color var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast); }
+.btn.primary { background: var(--action); color: var(--on-action); }
+.btn.primary:hover { background: var(--action-hover); }
+.btn.secondary { background: var(--surface); color: var(--text); border-color: var(--text-soft); }
+.btn.secondary:hover { border-color: var(--text); background: var(--sunken); }
+.btn.quiet { background: transparent; color: var(--text); }
+.btn.quiet:hover { background: var(--sunken); }
+.btn.square { width: 44px; padding: 0; }
+.btn:active { translate: 0 1px; }
+.btn[aria-pressed="true"] { background: var(--select); color: var(--on-select); border-color: var(--select); }
+.btn:disabled { background: var(--sunken); color: var(--text-soft); border-color: var(--line); cursor: not-allowed; translate: none; }
+
+/* text field */
+.field { display: grid; gap: var(--space-1); font-size: var(--size-sm); font-weight: 500; }
+.field input, .field select { min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--text-soft);
+  border-radius: var(--radius-control); background: var(--surface); color: var(--text); font: 400 var(--size-md) var(--font-ui); }
+.field input::placeholder { color: var(--text-soft); opacity: 1; }
+.field input[aria-invalid="true"] { border: 2px solid var(--text); }
+.field .error { display: flex; gap: var(--space-2); align-items: center; font-weight: 400; }
+
+/* message: says what happened and what to do; the icon carries the severity, not a colour */
+.note { display: flex; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-control);
+  background: var(--sunken); }
+.note.strong { background: var(--text); color: var(--surface); }
+
+/* loading: three streaks of wind, as in the mark */
+.gust { display: inline-grid; gap: 3px; width: 36px; overflow: hidden; }
+.gust i { height: 3px; width: 18px; background: currentColor; animation: gust 1.1s var(--motion-ease) infinite; }
+.gust i:nth-child(2) { width: 24px; animation-delay: 120ms; }
+.gust i:nth-child(3) { width: 12px; animation-delay: 240ms; }
+@keyframes gust { from { translate: -24px 0; } to { translate: 40px 0; } }
+
+/* risk legend: five equal groups, labelled at both ends */
+.ramp { display: grid; grid-template-columns: repeat(5, 1fr); }
+.ramp i { height: 12px; }
+.ramp i:nth-child(1) { background: var(--risk-1); } .ramp i:nth-child(2) { background: var(--risk-2); }
+.ramp i:nth-child(3) { background: var(--risk-3); } .ramp i:nth-child(4) { background: var(--risk-4); }
+.ramp i:nth-child(5) { background: var(--risk-5); }
+.ends { display: flex; justify-content: space-between; font-size: var(--size-xs); color: var(--text-soft); }
+
+/* map line styles: observed is solid, simulated is dashed */
+.line-observed { stroke: var(--observed); stroke-width: 2; fill: none; }
+.line-simulated { stroke: var(--simulated); stroke-width: 2; stroke-dasharray: 6 4; fill: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; }
+  .gust i { animation: none; }
+}

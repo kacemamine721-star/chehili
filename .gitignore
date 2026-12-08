@@ -23,7 +23,7 @@ mlruns/
 
 # generated outputs: small json/csv/png are tracked, GeoTIFFs are not
 outputs/maps/
-# hand-in bundle, rebuilt by `tn-wildfire export`
+# hand-in bundle, rebuilt by `chehili export`
 outputs/deliverables/
 
 
@@ -38,6 +38,7 @@ __pycache__/
 htmlcov/
 *.egg-info/
 build/
+!assets/build/
 dist/
 
 # notebooks

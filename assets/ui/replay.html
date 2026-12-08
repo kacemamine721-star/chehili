@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fire replay - Chehili</title>
+<link rel="icon" href="../brand/favicon.svg">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="chehili.css">
+<style>
+  html, body { height: 100%; }
+  body { display: grid; grid-template: auto 1fr auto / 1fr 360px; min-height: 100%; }
+  header { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-2); background: var(--brand);
+    color: var(--on-brand); padding-inline: 0 var(--space-3); height: 56px; }
+  header svg.mark { width: 56px; height: 56px; padding: 4px; }
+  header strong { font: 650 2rem/1 var(--font-display); margin-inline-end: auto; }
+  header .btn.quiet { color: var(--on-brand); }
+  header .btn.quiet:hover { background: color-mix(in srgb, var(--on-brand) 12%, transparent); }
+  header :focus-visible { outline-color: var(--on-brand); }
+  header select { min-height: 44px; border: 0; background: transparent; color: inherit; font: 500 var(--size-md) var(--font-ui); cursor: pointer; }
+  header option { background: var(--surface); color: var(--text); }
+  main { position: relative; overflow: hidden; background: var(--map-sea); min-height: 0; }
+  #map { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #map .land { fill: var(--map-land); } #map .border { fill: none; stroke: var(--map-border); stroke-width: .12; stroke-dasharray: .5 .35; }
+  #map .px { fill: var(--detection-old); opacity: .55; } #map .px.now { fill: var(--detection); opacity: 1; stroke: var(--surface); stroke-width: .08; }
+  #map .halo { fill: none; stroke: var(--surface); stroke-width: .55; } #map .per { fill: none; stroke: var(--observed); stroke-width: .25; }
+  .scale { position: absolute; inset-block-end: var(--space-4); inset-inline-start: var(--space-4); padding: 2px var(--space-2); background: var(--surface);
+    font-size: var(--size-xs); } .scale i { display: block; height: 4px; background: var(--text); }
+  aside { overflow: auto; background: var(--surface); padding: var(--space-6); display: grid; align-content: start; gap: var(--space-6); }
+  aside dl { display: grid; grid-template-columns: 1fr auto; gap: var(--space-2) var(--space-4); margin-block-start: var(--space-4); }
+  aside dt { color: var(--text-soft); } aside dd { font-weight: 500; text-align: end; }
+  aside h2 { font-size: var(--size-md); font-weight: 600; }
+  .bars { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; align-items: end; height: 96px; margin-block: var(--space-3) 0; }
+  .bars div { display: grid; align-content: end; height: 100%; text-align: center; font-size: var(--size-sm); font-weight: 500; }
+  .bars i { display: block; border: 1px solid var(--text-soft); border-block-end: 0; }
+  label.check { display: flex; align-items: center; gap: var(--space-3); min-height: 36px; cursor: pointer; }
+  label.check input { width: 20px; height: 20px; margin: 0; }
+  label.check svg { width: 28px; height: 14px; }
+  footer { grid-column: 1 / -1; display: grid; grid-template-columns: auto 190px 1fr; gap: var(--space-4); align-items: center;
+    background: var(--surface); border-block-start: 1px solid var(--line); padding: var(--space-3) var(--space-6); }
+  #when b { display: block; font-weight: 600; } #when span { font-size: var(--size-sm); color: var(--text-soft); }
+  .track { position: relative; height: 52px; direction: ltr; }
+  .track .night { position: absolute; top: 0; height: 28px; background: var(--sunken); }
+  .track .axis { position: absolute; inset: 28px 0 auto; height: 1px; background: var(--text-soft); }
+  .track .day { position: absolute; top: 33px; font-size: var(--size-xs); color: var(--text-soft); padding-inline-start: 4px; border-inline-start: 1px solid var(--line); white-space: nowrap; }
+  .track button { position: absolute; top: 0; width: 16px; height: 28px; margin-inline-start: -8px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: end center; }
+  .track button i { width: 8px; background: var(--text-soft); } .track button:hover i { background: var(--text); }
+  .track button[aria-current="true"] i { background: var(--select); width: 12px; } .track button:focus-visible { outline-offset: 0; }
+  @media (max-width: 820px) {
+    body { grid-template: 56px 55vh auto auto / 1fr; } html, body { height: auto; }
+    footer { grid-row: 3; grid-template-columns: auto 1fr; padding-inline: var(--space-4); } .track { grid-column: 1 / -1; margin-inline: 12px; }
+    aside { padding: var(--space-4); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <svg class="mark" viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges"><path id="mark" fill="currentColor"/></svg>
+  <strong data-t="name"></strong>
+  <select id="lang"><option value="en">English</option><option value="fr">Français</option><option value="ar">العربية</option></select>
+  <button class="btn quiet square" id="theme"><svg class="icon" viewBox="0 0 12 12" aria-hidden="true"><path/></svg></button>
+</header>
+<main><svg id="map" preserveAspectRatio="xMidYMid slice" role="img"></svg><div class="scale"><span dir="ltr">5 km</span><i></i></div></main>
+<aside>
+  <section><h1 class="title" data-t="place"></h1><p class="soft" id="dates"></p>
+    <dl><dt data-t="burned"></dt><dd id="area"></dd><dt data-t="seen"></dt><dd id="seen"></dd><dt data-t="pixels"></dt><dd id="pixels"></dd><dt data-t="power"></dt><dd id="power"></dd></dl></section>
+  <section><h2 data-t="layers"></h2>
+    <label class="check"><input type="checkbox" data-layer="risk" checked><span data-t="lRisk"></span></label>
+    <label class="check"><input type="checkbox" data-layer="perimeter" checked><svg aria-hidden="true"><path class="line-observed" d="M0 7h28"/></svg><span data-t="lPer"></span></label>
+    <label class="check"><input type="checkbox" data-layer="pixels" checked><svg aria-hidden="true"><path fill="var(--detection)" d="M7 0h14v14H7z"/></svg><span data-t="lPix"></span></label></section>
+  <section><h2 data-t="mapSaid"></h2><p class="small soft" data-t="mapSaidText"></p>
+    <div class="bars" id="bars"></div><div class="ramp" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="ends"><span data-t="lowest"></span><span data-t="highest"></span></div></section>
+  <p class="small soft" data-t="limits"></p>
+  <p class="small soft" data-t="source"></p>
+</aside>
+<footer>
+  <button class="btn primary square" id="play"><svg class="icon" viewBox="0 0 12 12" aria-hidden="true"><path/></svg></button>
+  <div id="when" class="num" aria-live="polite"><b></b><span></span></div>
+  <div class="track" id="track"></div>
+</footer>
+<script src="replay-data.js"></script>
+<script src="icons.js"></script>
+<script>
+const R = window.REPLAY, I = window.ICONS, $ = (s) => document.querySelector(s);
+const SAT = { N: "Suomi NPP", N20: "NOAA-20", N21: "NOAA-21" };
+const T = {
+  en: { name: "Chehili", place: "Béja coast", burned: "Burned area (EFFIS)", seen: "Seen burning so far", pixels: "Detections, this pass", power: "Fire power, this pass",
+    layers: "Map layers", lRisk: "Forest susceptibility, July 2026", lPer: "Final burned area", lPix: "Satellite fire detections",
+    mapSaid: "What the July map said", mapSaidText: "Burned forest cells by susceptibility group. All forest in the study area is split into five equal groups.",
+    lowest: "Lowest group", highest: "Highest group", limits: "Detections show ground burning when a satellite passes, in pixels of 375 m or more. The fire also moved between passes.",
+    source: "Sources: EFFIS (European Union), NASA FIRMS VIIRS, SRTM. Times are Tunisian time.", play: "Play", pause: "Pause", dark: "Dark theme", light: "Light theme", lang: "Language", pass: "pass" },
+  fr: { name: "Chehili", place: "Côte de Béja", burned: "Surface brûlée (EFFIS)", seen: "Vu en feu jusqu’ici", pixels: "Détections, ce passage", power: "Puissance du feu, ce passage",
+    layers: "Couches de la carte", lRisk: "Susceptibilité des forêts, juillet 2026", lPer: "Surface brûlée finale", lPix: "Détections de feu par satellite",
+    mapSaid: "Ce que disait la carte de juillet", mapSaidText: "Cellules de forêt brûlées par groupe de susceptibilité. Toute la forêt de la zone d’étude est répartie en cinq groupes égaux.",
+    lowest: "Groupe le plus bas", highest: "Groupe le plus haut", limits: "Les détections montrent le sol en feu au passage d’un satellite, en pixels de 375 m ou plus. Le feu a aussi avancé entre les passages.",
+    source: "Sources : EFFIS (Union européenne), NASA FIRMS VIIRS, SRTM. Heures tunisiennes.", play: "Lire", pause: "Pause", dark: "Thème sombre", light: "Thème clair", lang: "Langue", pass: "passage" },
+  ar: { name: "الشهيلي", place: "ساحل باجة", burned: "المساحة المحترقة (EFFIS)", seen: "ما رُصد مشتعلا حتى الآن", pixels: "نقاط الرصد في هذا المرور", power: "قوة الحريق في هذا المرور",
+    layers: "طبقات الخريطة", lRisk: "قابلية الغابات للحريق، جويلية 2026", lPer: "المساحة المحترقة النهائية", lPix: "رصد الحرائق بالأقمار الصناعية",
+    mapSaid: "ماذا قالت خريطة جويلية", mapSaidText: "خلايا الغابة المحترقة حسب فئة القابلية. قُسمت كل غابات منطقة الدراسة إلى خمس فئات متساوية.",
+    lowest: "أدنى فئة", highest: "أعلى فئة", limits: "تبيّن نقاط الرصد الأرض المشتعلة لحظة مرور القمر الصناعي، بدقة 375 مترا أو أكثر. تقدّم الحريق أيضا بين المرور والآخر.",
+    source: "المصادر: EFFIS (الاتحاد الأوروبي)، NASA FIRMS VIIRS، SRTM. التوقيت تونسي.", play: "تشغيل", pause: "إيقاف", dark: "الوضع الداكن", light: "الوضع الفاتح", lang: "اللغة", pass: "مرور" },
+};
+let lang = "en", at = 0, timer = null;
+const loc = () => ({ en: "en-GB", fr: "fr-TN", ar: "ar-TN-u-nu-latn" })[lang];
+const fmt = (o) => new Intl.DateTimeFormat(loc(), { timeZone: "Africa/Tunis", ...o });
+const num = (v, unit) => new Intl.NumberFormat(loc(), { style: "unit", unit, unitDisplay: "short" }).format(v);
+const mw = (v) => `${new Intl.NumberFormat(loc()).format(v)} MW`;
+const poly = (rs) => rs.map((r) => "M" + r.map((p) => p.join(" ")).join("L")).join("");
+const dark = () => document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+
+// map
+const [W, H] = R.cells, cells = ["", "", "", "", "", ""];
+R.risk.forEach((row, j) => [...row].forEach((c, i) => { if (+c) cells[+c] += `M${i} ${j}h1v1h-1z`; }));
+$("#map").setAttribute("viewBox", `0 0 ${W} ${H}`);
+$("#map").innerHTML = `<defs><clipPath id="c"><path d="${poly(R.land)}"/></clipPath></defs><path class="land" d="${poly(R.land)}"/>
+  <g data-g="risk" shape-rendering="crispEdges">${cells.map((d, k) => d && `<path d="${d}" fill="var(--risk-${k})"/>`).join("")}</g>
+  <image clip-path="url(#c)" width="${W}" height="${H}" preserveAspectRatio="none" href="data:image/png;base64,${R.shade}" opacity=".5"/>
+  <path class="border" d="${poly(R.borders)}"/><g data-g="pixels"></g>
+  <g data-g="perimeter"><path class="halo" d="${poly(R.perimeter)}"/><path class="per" d="${poly(R.perimeter)}"/></g>`;
+document.querySelectorAll("[data-layer]").forEach((c) => c.onchange = () => $(`[data-g=${c.dataset.layer}]`).style.display = c.checked ? "" : "none");
+const scale = () => { const b = $("#map").getBoundingClientRect(); $(".scale i").style.width = Math.max(b.width / W, b.height / H) * 5000 / R.cell_m + "px"; };
+addEventListener("resize", scale);
+
+// timeline: real time axis, night shaded (20:00 to 05:00), bar height = number of detections
+const ms = R.passes.map((p) => +new Date(p.t)), HOUR = 36e5, TZ = HOUR;
+const t0 = Math.floor((ms[0] + TZ) / (24 * HOUR)) * 24 * HOUR - TZ, t1 = Math.ceil((ms.at(-1) + TZ) / (24 * HOUR)) * 24 * HOUR - TZ;
+const pct = (t) => (Math.min(Math.max(t, t0), t1) - t0) / (t1 - t0) * 100, top_ = Math.max(...R.passes.map((p) => p.n));
+function track() {
+  let h = "";
+  for (let d = t0; d <= t1; d += 24 * HOUR) {
+    h += `<div class="night" style="left:${pct(d - 4 * HOUR)}%;width:${pct(d + 5 * HOUR) - pct(d - 4 * HOUR)}%"></div>`;
+    if (d < t1) h += `<span class="day" style="left:${pct(d)}%">${fmt({ day: "numeric", month: "short" }).format(d)}</span>`;
+  }
+  h += '<div class="axis"></div>' + R.passes.map((p, k) => `<button data-k="${k}" style="left:${pct(ms[k])}%" aria-label="${fmt({ weekday: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(ms[k])}"><i style="height:${4 + 22 * p.n / top_}px"></i></button>`).join("");
+  $("#track").innerHTML = h;
+  document.querySelectorAll("#track button").forEach((b) => b.onclick = () => { stop(); show(+b.dataset.k); });
+}
+function show(k) {
+  at = k; const p = R.passes[k];
+  $("[data-g=pixels]").innerHTML = R.passes.slice(0, k + 1).map((q, j) => q.pixels.map(([x, y, w, h]) => `<rect class="px ${j === k ? "now" : ""}" x="${x}" y="${y}" width="${w}" height="${h}"/>`).join("")).join("");
+  $("#when b").textContent = fmt({ weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(ms[k]);
+  $("#when span").textContent = `${SAT[p.sat] || p.sat}, ${T[lang].pass} ${k + 1}/${R.passes.length}`;
+  $("#seen").textContent = num(p.seen, "hectare"); $("#pixels").textContent = p.n; $("#power").textContent = mw(p.frp);
+  document.querySelectorAll("#track button").forEach((b, j) => b.setAttribute("aria-current", j === k));
+}
+const playing = () => { $("#play path").setAttribute("d", I[timer ? "pause" : "play"]); $("#play").setAttribute("aria-label", T[lang][timer ? "pause" : "play"]); };
+function stop() { clearInterval(timer); timer = null; playing(); }
+$("#play").onclick = () => { if (timer) return stop(); if (at === R.passes.length - 1) show(0); timer = setInterval(() => at < R.passes.length - 1 ? show(at + 1) : stop(), 900); playing(); };
+function themeBtn() { $("#theme path").setAttribute("d", I[dark() ? "sun" : "moon"]); $("#theme").setAttribute("aria-label", T[lang][dark() ? "light" : "dark"]); }
+$("#theme").onclick = () => { document.documentElement.dataset.theme = dark() ? "light" : "dark"; themeBtn(); };
+function setLang(l) {
+  lang = l; document.documentElement.lang = l; document.documentElement.dir = l === "ar" ? "rtl" : "ltr";
+  document.querySelectorAll("[data-t]").forEach((e) => e.textContent = T[l][e.dataset.t]);
+  $("#lang").value = l; $("#lang").setAttribute("aria-label", T[l].lang); $("#map").setAttribute("aria-label", `${T[l].place}, ${T[l].lPix}`);
+  $("#dates").textContent = fmt({ day: "numeric", month: "long", year: "numeric" }).formatRange(new Date(R.fire_date), new Date(R.final_date));
+  $("#area").textContent = num(R.area_ha, "hectare");
+  const m = Math.max(...R.risk_in_perimeter);
+  $("#bars").innerHTML = R.risk_in_perimeter.map((v, k) => `<div>${v}<i style="height:${v / m * 70}px;background:var(--risk-${k + 1})"></i></div>`).join("");
+  track(); show(at); playing(); themeBtn();
+}
+$("#lang").onchange = (e) => setLang(e.target.value);
+$("#mark").setAttribute("d", window.MARK);
+const q = new URLSearchParams(location.search);
+if (q.get("theme")) document.documentElement.dataset.theme = q.get("theme");
+setLang(T[q.get("lang")] ? q.get("lang") : "en"); show(Math.min(+(q.get("pass") || R.passes.length) - 1, R.passes.length - 1)); scale();
+</script>
+</body>
+</html>

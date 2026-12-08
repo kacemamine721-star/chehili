@@ -1,120 +1,40 @@
 {
-  "$schema": "https://design-tokens.org/schema.json",
-  "name": "tn-wildfire / North African Wildfire Intelligence Visual System",
-  "version": "1.0.0",
-  "primitives": {
-    "color": {
-      "canopy": {
-        "950": "#0D1413",
-        "900": "#15201E",
-        "800": "#1F2D2B",
-        "700": "#2F4A45",
-        "500": "#4F6B65",
-        "300": "#8FA39E"
-      },
-      "forest": {
-        "900": "#14532D",
-        "700": "#2E6B4F",
-        "500": "#3E8C67",
-        "300": "#84C3A3"
-      },
-      "ember": {
-        "900": "#7C2D12",
-        "700": "#C2410C",
-        "500": "#EA580C",
-        "400": "#F97316",
-        "300": "#FB923C"
-      },
-      "amber": {
-        "600": "#D9A21B",
-        "400": "#FACC15",
-        "200": "#FEF08A"
-      },
-      "limestone": {
-        "50": "#FAF8F3",
-        "100": "#F3EBDD",
-        "200": "#E7DFCE",
-        "300": "#D6CAB2"
-      },
-      "hydro": {
-        "600": "#1D4ED8",
-        "400": "#38BDF8"
-      }
-    },
-    "font": {
-      "display": "'Space Grotesk', 'Bahnschrift', 'Segoe UI', sans-serif",
-      "pixel": "'Silkscreen', 'Press Start 2P', monospace",
-      "sans": "'Inter', 'Segoe UI', system-ui, sans-serif",
-      "mono": "'JetBrains Mono', 'Consolas', monospace"
-    },
-    "radius": {
-      "none": "0px",
-      "pixel": "2px",
-      "sm": "6px",
-      "md": "10px",
-      "lg": "14px"
-    },
-    "spacing": {
-      "1": "4px",
-      "2": "8px",
-      "3": "12px",
-      "4": "16px",
-      "6": "24px",
-      "8": "32px",
-      "12": "48px"
-    }
+  "name": "Chehili design tokens",
+  "version": "2.0.0",
+  "rule": "Orange and red mean fire. They are used for fire data only, never for buttons, errors or decoration.",
+  "color": {
+    "oak": {"950": "#0E1713", "900": "#14211C", "800": "#1E2E28", "700": "#30443C", "500": "#566B62", "300": "#A3B3AB", "200": "#CBD6CF", "100": "#E3EAE5", "50": "#F2F5F2", "0": "#FFFFFF"},
+    "chemtou": {"600": "#B98A12", "500": "#EDBE45", "200": "#F8E3A6"},
+    "tabarka": {"700": "#0B5468", "600": "#0F6B84", "300": "#7CC4D8"}
   },
-  "semantic": {
+  "theme": {
     "light": {
-      "bgCanvas": "#FAF8F3",
-      "bgSurface": "#FFFFFF",
-      "bgPanel": "#F3EBDD",
-      "textPrimary": "#1F2D2B",
-      "textSecondary": "#2F4A45",
-      "textMuted": "#4F6B65",
-      "border": "#E7DFCE",
-      "accentFire": "#C2410C",
-      "accentForest": "#2E6B4F",
-      "accentGold": "#D9A21B"
+      "canvas": "#E3EAE5", "surface": "#FFFFFF", "sunken": "#F2F5F2", "line": "#CBD6CF",
+      "text": "#14211C", "text-soft": "#566B62",
+      "action": "#14211C", "on-action": "#FFFFFF", "action-hover": "#30443C",
+      "select": "#0F6B84", "on-select": "#FFFFFF", "focus": "#0F6B84",
+      "brand": "#EDBE45", "on-brand": "#14211C",
+      "map-land": "#DDE5DF", "map-sea": "#BCD3DA", "map-shade": "#8FA197", "map-border": "#566B62",
+      "observed": "#14211C", "simulated": "#7B3FA0", "detection": "#D9280B", "detection-old": "#8A1F0C",
+      "risk-1": "#FFF5EB", "risk-2": "#FDD0A2", "risk-3": "#FD8D3C", "risk-4": "#D9480F", "risk-5": "#7F2704"
     },
     "dark": {
-      "bgCanvas": "#0D1413",
-      "bgSurface": "#15201E",
-      "bgPanel": "#1F2D2B",
-      "textPrimary": "#FAF8F3",
-      "textSecondary": "#E7DFCE",
-      "textMuted": "#8FA39E",
-      "border": "#2F4A45",
-      "accentFire": "#EA580C",
-      "accentForest": "#3E8C67",
-      "accentGold": "#FACC15"
-    },
-    "hazardScale": {
-      "veryLow": "#FFF5EB",
-      "low": "#FDD0A2",
-      "moderate": "#FD8D3C",
-      "high": "#D9480F",
-      "veryHigh": "#7F2704"
+      "canvas": "#0E1713", "surface": "#14211C", "sunken": "#1E2E28", "line": "#30443C",
+      "text": "#F2F5F2", "text-soft": "#A3B3AB",
+      "action": "#EDBE45", "on-action": "#14211C", "action-hover": "#F8E3A6",
+      "select": "#7CC4D8", "on-select": "#0E1713", "focus": "#7CC4D8",
+      "brand": "#EDBE45", "on-brand": "#14211C",
+      "map-land": "#1B2A24", "map-sea": "#081B22", "map-shade": "#080D0B", "map-border": "#A3B3AB",
+      "observed": "#FFFFFF", "simulated": "#C79BE6", "detection": "#FF5A36", "detection-old": "#B23A20",
+      "risk-1": "#33291F", "risk-2": "#5E3A1E", "risk-3": "#9A4D18", "risk-4": "#E0702A", "risk-5": "#FFC08A"
     }
   },
-  "components": {
-    "stageBadge": {
-      "done": {
-        "bg": "#2E6B4F",
-        "fg": "#FAF8F3"
-      },
-      "next": {
-        "bg": "#D9A21B",
-        "fg": "#15201E"
-      },
-      "research": {
-        "bg": "#C2410C",
-        "fg": "#FAF8F3"
-      },
-      "platform": {
-        "bg": "#2F4A45",
-        "fg": "#F3EBDD"
-      }
-    }
-  }
+  "font": {
+    "display": "'Handjet', 'Rubik', sans-serif",
+    "ui": "'Rubik', 'Segoe UI', system-ui, sans-serif"
+  },
+  "size": {"xs": "0.75rem", "sm": "0.875rem", "md": "1rem", "lg": "1.25rem", "xl": "1.75rem", "2xl": "2.75rem"},
+  "space": {"1": "4px", "2": "8px", "3": "12px", "4": "16px", "6": "24px", "8": "32px", "12": "48px"},
+  "radius": {"control": "4px", "panel": "8px"},
+  "motion": {"fast": "140ms", "base": "220ms", "ease": "cubic-bezier(0.16, 1, 0.3, 1)"}
 }

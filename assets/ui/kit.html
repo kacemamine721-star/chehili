@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interface kit - Chehili</title>
+<link rel="icon" href="../brand/favicon.svg">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="chehili.css">
+<style>
+  .hero { background: var(--brand); color: var(--on-brand); padding: var(--space-12) max(24px, 50vw - 560px); display: grid; gap: var(--space-6); }
+  .hero img { height: clamp(52px, 9vw, 112px); justify-self: start; max-width: 100%; } .hero p { max-width: 62ch; font-size: var(--size-lg); line-height: 1.4; }
+  .hero a { color: inherit; } .hero .btn { justify-self: start; background: var(--on-brand); color: #fff; text-decoration: none; }
+  main { max-width: 1168px; margin: auto; padding: var(--space-8) 24px 96px; display: grid; gap: 72px; }
+  h2 { font: 650 2.25rem/1 var(--font-display); margin-block-end: var(--space-2); } h2 + p { max-width: 65ch; color: var(--text-soft); margin-block-end: var(--space-6); }
+  .swatches { display: flex; flex-wrap: wrap; } .swatches div { flex: 1 1 110px; min-height: 104px; padding: var(--space-3); font-size: var(--size-xs); display: grid; align-content: end; }
+  .icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--space-6) var(--space-2); text-align: center; font-size: var(--size-sm); }
+  .icons svg { width: 48px; height: 48px; display: block; margin: 0 auto var(--space-2); }
+  .row { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: center; margin-block-end: var(--space-6); } .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: var(--space-8); }
+  .stack { display: grid; gap: var(--space-4); align-content: start; } .type p { margin-block-end: var(--space-4); }
+  .key { display: grid; grid-template-columns: 72px 1fr; gap: var(--space-3) var(--space-4); align-items: center; } .key svg { width: 72px; height: 24px; }
+</style>
+</head>
+<body>
+<div class="hero">
+  <img src="../brand/logo-lockup-bilingual-light.svg" alt="Chehili الشهيلي">
+  <p>The chehili is the hot wind from the Sahara that dries the forest and fans summer fires in northern Tunisia. The mark is a flame with its tip pulled away by that wind.</p>
+  <a class="btn" href="replay.html">Open the fire replay</a>
+</div>
+<main>
+  <section><h2>Colour</h2><p>Orange and red mean fire. They appear only in fire data, so a glance at the screen is enough to see where the fire is. Everything else is yellow, green-black or blue.</p>
+    <div class="swatches" id="ui"></div><div style="height:var(--space-6)"></div><div class="swatches" id="data"></div></section>
+  <section class="type"><h2>Type</h2><p>Handjet for the name and place names. Rubik for everything people read or press. Both cover French and Arabic.</p>
+    <div class="cols"><div><p class="title">Aïn Draham, Le Kef</p><p>Susceptibility for July, from data up to 30 June.</p><p class="small soft">Données jusqu’au 30 juin</p></div>
+    <div dir="rtl" lang="ar"><p class="title">عين دراهم، الكاف</p><p>قابلية الغابات للحريق لشهر جويلية، ببيانات حتى 30 جوان.</p><p class="small soft">بيانات حتى 30 جوان</p></div></div></section>
+  <section><h2>Icons</h2><p>Drawn on a 12 by 12 grid. Use them at 12, 24, 36 or 48 px so the squares stay sharp.</p><div class="icons" id="icons"></div></section>
+  <section><h2>Map language</h2><p>What was observed is solid. What was simulated is dashed. Land without a value is dotted, never shown as low risk.</p>
+    <div class="cols"><div class="key">
+      <svg><path class="line-observed" d="M0 12h72"/></svg><span>Observed burned area</span>
+      <svg><path class="line-simulated" d="M0 12h72"/></svg><span>Simulated fire front</span>
+      <svg><path fill="var(--detection)" d="M28 4h16v16H28z"/></svg><span>Detection, last 24 hours</span>
+      <svg><path fill="none" stroke="var(--detection-old)" stroke-width="3" d="M30 6h12v12H30z"/></svg><span>Detection, older</span></div>
+      <div class="stack"><div><div class="ramp"><i></i><i></i><i></i><i></i><i></i></div><div class="ends"><span>Lowest susceptibility</span><span>Highest</span></div></div></div></div></section>
+  <section><h2>Controls</h2><p>One button shape in three weights. Every control is at least 44 px tall, for gloves and phones.</p>
+    <div class="row"><button class="btn primary">Run simulation</button><button class="btn secondary">Compare</button><button class="btn quiet">Cancel</button><button class="btn secondary" aria-pressed="true">Layer on</button><button class="btn primary" disabled>Run simulation</button><button class="btn primary"><span class="gust" aria-hidden="true"><i></i><i></i><i></i></span>Running</button></div>
+    <div class="cols"><div class="stack"><label class="field">Place<input placeholder="Village, forest or coordinates"></label>
+      <label class="field">Wind speed, km/h<input value="250" aria-invalid="true" aria-describedby="e"><span class="error" id="e"><svg class="icon small" viewBox="0 0 12 12" aria-hidden="true" data-i="alert"></svg>Enter a speed from 0 to 120 km/h.</span></label></div>
+    <div class="stack"><div class="note"><svg class="icon" viewBox="0 0 12 12" aria-hidden="true" data-i="clock"></svg><p>The August map is not ready. It needs the July satellite data, which is still incomplete.</p></div>
+      <div class="note strong"><svg class="icon" viewBox="0 0 12 12" aria-hidden="true" data-i="alert"></svg><p>No fire detections received since 06:10. Check the FIRMS connection before relying on this map.</p></div></div></div></section>
+</main>
+<script src="icons.js"></script>
+<script>
+const css = getComputedStyle(document.documentElement);
+const t = new URLSearchParams(location.search).get("theme"); if (t) document.documentElement.dataset.theme = t;
+const sw = (id, list) => document.getElementById(id).innerHTML = list.map(([v, fg, n]) => `<div style="background:var(--${v});color:var(--${fg})">${n}<span>${css.getPropertyValue("--" + v)}</span></div>`).join("");
+sw("ui", [["brand", "on-brand", "Chemtou yellow"], ["on-brand", "brand", "Zeen oak"], ["select", "on-select", "Tabarka blue"], ["surface", "text", "Surface"], ["sunken", "text", "Sunken"], ["map-sea", "text", "Sea"]]);
+const d = css.colorScheme === "dark", a = "text", b = d ? "canvas" : "surface";
+sw("data", [["risk-1", a, "Susceptibility 1"], ["risk-2", a, "2"], ["risk-3", a, "3"], ["risk-4", d ? "canvas" : "surface", "4"], ["risk-5", b, "5"], ["detection", d ? "canvas" : "surface", "Detection"], ["simulated", b, "Simulated"]]);
+document.getElementById("icons").innerHTML = Object.entries(window.ICONS).map(([n, p]) => `<div><svg class="icon" viewBox="0 0 12 12"><path d="${p}"/></svg>${n}</div>`).join("");
+document.querySelectorAll("[data-i]").forEach((e) => e.innerHTML = `<path d="${window.ICONS[e.dataset.i]}"/>`);
+</script>
+</body>
+</html>

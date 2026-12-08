@@ -1,0 +1,72 @@
+{
+ "place": {
+  "x": 0,
+  "y": 0,
+  "width": 40,
+  "height": 40,
+  "pixelRatio": 2
+ },
+ "watchtower": {
+  "x": 40,
+  "y": 0,
+  "width": 40,
+  "height": 40,
+  "pixelRatio": 2
+ },
+ "water": {
+  "x": 80,
+  "y": 0,
+  "width": 40,
+  "height": 40,
+  "pixelRatio": 2
+ },
+ "firebreak": {
+  "x": 120,
+  "y": 0,
+  "width": 40,
+  "height": 40,
+  "pixelRatio": 2
+ },
+ "satellite": {
+  "x": 160,
+  "y": 0,
+  "width": 40,
+  "height": 40,
+  "pixelRatio": 2
+ },
+ "alert": {
+  "x": 200,
+  "y": 0,
+  "width": 40,
+  "height": 40,
+  "pixelRatio": 2
+ },
+ "detection": {
+  "x": 240,
+  "y": 0,
+  "width": 40,
+  "height": 40,
+  "pixelRatio": 2
+ },
+ "detection-old": {
+  "x": 280,
+  "y": 0,
+  "width": 40,
+  "height": 40,
+  "pixelRatio": 2
+ },
+ "pattern-simulated": {
+  "x": 320,
+  "y": 0,
+  "width": 40,
+  "height": 40,
+  "pixelRatio": 2
+ },
+ "pattern-no-data": {
+  "x": 360,
+  "y": 0,
+  "width": 40,
+  "height": 40,
+  "pixelRatio": 2
+ }
+}
