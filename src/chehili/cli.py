@@ -1026,6 +1026,85 @@ def export(version: str | None = None) -> None:
 
 
 @app.command()
+def release() -> None:
+    """Public data set -> data/<region>/release/chehili-data-<version>/ (D-038). Nothing is uploaded."""
+    import shutil
+    import tempfile
+
+    import geopandas as gpd
+    import numpy as np
+    import pandas as pd
+
+    from chehili.danger import weather as wx
+    from chehili.data import release as rl
+    from chehili.data.gee import MONTHLY_BANDS
+    from chehili.geo.grid import read_raster, write_raster
+
+    cfg, grid, tables = load_config("release"), _grid(), get_settings().outputs_dir / "tables"
+    out = _data("release", f"chehili-data-{cfg['version']}")
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+    stem, private, season = _region()["data_subdir"], cfg["private"], load_config("datasets")["labels"]["season_months"]
+    st, names = _static()
+    mask, _, hot = _fire_and_hotspots()
+    gov = dict(enumerate(_region()["boundaries"]["points"], 1))
+
+    ev = rl.fire_events(pd.read_parquet(_interim("events.parquet")), st[names.index("gov_id")], gov, mask, grid, season)
+    ev.to_parquet(out / "fire_events.parquet")
+    ev.drop(columns="geometry").to_csv(out / "fire_events.csv", index=False)
+    rl.detections(hot, ev["event"]).to_parquet(out / "detections.parquet", index=False)
+
+    fires = gpd.read_parquet(_interim("progression_fires.parquet"))
+    fires.to_file(out / "progression_fires.gpkg", driver="GPKG")
+    pd.read_parquet(_interim("progression_steps.parquet")).to_csv(out / "progression_steps.csv", index=False)
+    scars = {}
+    for k in load_config("scars")["sensors"]:
+        scars[k] = gpd.read_file(_data("scars", f"scars_{k}.gpkg"))
+        scars[k].to_file(out / f"burn_scars_{k}.gpkg", driver="GPKG")
+        rl.pack(out / f"burn_severity_{k}.zip",
+                {f"{i}.tif": _data("scars", k, f"{i}.tif") for i in scars[k]["effis_id"]}, private)
+
+    data = wx.load(_data("weather"))
+    with tempfile.TemporaryDirectory() as t:
+        tmp, files = Path(t), {}
+        for y in sorted(set(data["days"].year)):
+            files[f"fire_weather_{y}.parquet"] = tmp / f"{y}.parquet"
+            rl.weather_year(data, y).to_parquet(tmp / f"{y}.parquet", index=False)
+        rl.pack(out / "fire_weather_daily.zip", files, private)
+        dist, dn = read_raster(_data("cube", "distances_250m.tif"), grid)
+        keep = [n for n in names if n in rl.STATIC]  # lc_major comes from 2021: left out
+        layers = [mask.astype("float32"), *(st[names.index(n)] for n in keep)]
+        layers += [dist[dn.index(n)] for n in ("dist_crop_m", "dist_built_m")]
+        write_raster(out / "static_250m.tif", grid, np.stack(layers).astype("float32"),
+                     ["forest_mask", *keep, "dist_crop_m", "dist_built_m"])
+        write_raster(tmp / "road.tif", grid, dist[dn.index("dist_road_m")], ["dist_road_m"])
+        (tmp / "licence.txt").write_text(rl.ODBL, encoding="utf-8")
+        rl.pack(out / "openstreetmap_odbl.zip",
+                {"dist_road_250m.tif": tmp / "road.tif", "LICENCE.txt": tmp / "licence.txt"}, private)
+    cubes = {p.name: p for p in _data("cube").glob("cube_[0-9]*.tif")}
+    rl.pack(out / "monthly_predictors_250m.zip", cubes, private)
+    pd.read_parquet(_interim("samples.parquet")).drop(columns=["dist_road_m", "lc_major"]).to_parquet(
+        out / "monthly_samples.parquet", index=False)
+    rl.pack(out / "reference_scores.zip", {f"{n}.csv": tables / f"{stem}_{n}.csv" for n in
+            ("daily", "daily_years", "forward", "forward_years")}, private, compress=True)
+
+    rl.dictionary({"fire_events": rl.EVENTS, "detections": rl.DETECTIONS, "progression_fires": rl.PROGRESSION_FIRES,
+                   "progression_steps": rl.PROGRESSION_STEPS, "burn_scars": rl.SCARS, "fire_weather_daily": rl.WEATHER,
+                   "static_250m": rl.STATIC, "monthly_predictors_250m": rl.MONTHLY, "monthly_samples": rl.SAMPLES}
+                  ).to_csv(out / "DICTIONARY.csv", index=False)
+    missing = [set(fires.columns) - set(rl.PROGRESSION_FIRES) - {"geometry"},
+               set(scars["s2"].columns) - set(rl.SCARS) - {"geometry"}, set(MONTHLY_BANDS) - set(rl.MONTHLY)]
+    if any(missing):
+        raise ValueError(f"columns without a description: {missing}")
+    (out / "README.md").write_text(rl.card(cfg, ev, fires, scars, data["days"], sorted(cubes)), encoding="utf-8")
+    (out / "LICENSE.txt").write_text(rl.LICENCE, encoding="utf-8")
+    (out / "SHA256SUMS.txt").write_text(rl.checksums(out), encoding="utf-8")
+    size = sum(p.stat().st_size for p in out.iterdir()) / 1e6
+    log.info("%d files, %.0f MB in %s", len(list(out.iterdir())), size, out)
+
+
+@app.command()
 def maps(version: str | None = None, years: str = "2020,2021,2022,2023,2024,2025,2026") -> None:
     """Monthly susceptibility for May-Oct of each year, season means, classes, disagreement, burned-area check."""
     version = version or _mcfg()["version"]

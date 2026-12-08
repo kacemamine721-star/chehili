@@ -1,0 +1,4 @@
+# Public data set (D-038). Only what is listed in src/chehili/data/release.py is packed; nothing is taken from data/raw.
+version: "0.1"
+title: "Chehili: open wildfire data for Tunisian forests"
+private: [carte_agricole]      # a source path that contains one of these words stops the build
