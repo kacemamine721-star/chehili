@@ -7,6 +7,9 @@ import numpy as np
 import pandas as pd
 from shapely.geometry import box
 
+from chehili.fuel import check as ck
+from chehili.fuel import cover as cv
+from chehili.fuel import embeddings as em
 from chehili.fuel import labels as lb
 from chehili.fuel import model as fm
 
@@ -40,3 +43,45 @@ def test_linear_weights_give_the_same_answer_as_the_model():
     clf = fm.models(0)["embedding_linear"][1].fit(x, y)
     w, b = fm.linear_weights(clf)
     assert np.allclose(x @ w.T + b, clf.decision_function(x))
+
+
+def test_crop_codes():
+    got = lb.classify_tag(pd.Series(["110", "200.0", "404", "403", "410", "500", "700", None]))
+    assert got.fillna("-").tolist() == ["field", "orchard", "orchard", "field", "orchard", "orchard", "-", "-"]
+
+
+def test_even_needs_the_same_class_all_around():
+    layer = gpd.GeoDataFrame({"veg": ["field", "orchard"]}, crs=32632,
+                             geometry=[box(0, 0, 500, 500), box(500, 0, 1000, 500)])
+    pts = gpd.GeoSeries(gpd.points_from_xy([250, 480, 750, 990], [250] * 4), index=[3, 5, 8, 9], crs=32632)
+    assert lb.even(pts, layer, 50).fillna("-").to_dict() == {3: "field", 5: "-", 8: "orchard", 9: "-"}
+
+
+def test_inventory_comes_before_crops():
+    stands = gpd.GeoDataFrame({"veg": ["scrub"]}, geometry=[box(0, 0, 10, 10)], crs=32632)
+    crops = gpd.GeoDataFrame({"veg": ["field"]}, geometry=[box(0, 0, 20, 10)], crs=32632)
+    pts = gpd.GeoSeries(gpd.points_from_xy([5, 15, 25], [5, 5, 5]), crs=32632)
+    assert lb.label_at(pts, stands, crops).fillna("-").tolist() == ["scrub", "field", "-"]
+
+
+def test_embedding_values_and_blocks():
+    v = em.decode(np.array([-128, -127, 0, 64], "int8"))
+    assert np.isnan(v[0]) and np.allclose(v[1:], [-((127 / 127.5) ** 2), 0, (64 / 127.5) ** 2])
+    assert em.block_of(500000, 4096000) == ((500000 - em.ORIGIN) // em.SIDE, 200)
+    assert em.block_of(499999, 4095999) == ((500000 - em.ORIGIN) // em.SIDE - 1, 199)
+
+
+def test_quadkey():
+    assert cv.quadkey(0.1, -0.1, 1) == "3" and cv.quadkey(-1, 1, 2) == "03"
+
+
+def test_map_score_corrects_the_areas():
+    veg = np.repeat([1, 9, 12], [100, 300, 600]).reshape(10, 100)
+    d = ck.draw(veg, 5, 1)
+    assert len(d) == 15 and set(d["veg"][:3]) == {1, 9, 12} and (veg[d["row"], d["col"]] == d["veg"]).all()
+    stratum = pd.Series(np.repeat([1, 9, 12], 10))
+    truth = pd.Series(["wooded"] * 10 + ["scrub"] * 5 + ["wooded"] * 5 + ["field"] * 10)
+    total, g = ck.score(stratum, truth, pd.Series({1: 100.0, 9: 300.0, 12: 600.0}))
+    g = g.set_index("group")
+    assert np.isclose(total["accuracy"], 0.85) and np.isclose(g.loc["wooded", "area_ha"], 250)
+    assert np.isclose(g.loc["scrub", "users_accuracy"], 0.5) and np.isclose(g.loc["wooded", "producers_accuracy"], 0.4)

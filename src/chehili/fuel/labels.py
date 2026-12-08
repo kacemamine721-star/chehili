@@ -1,6 +1,6 @@
 """Vegetation labels from the regional agricultural maps (forest inventory SIFOP). Private data: never published.
 
-Two formats: `for_*` + `par_*` (north) and one `sifop_*` file for all land (Kasserine, Kairouan).
+Two formats: `for_*` + `par_*` (north) and one `sifop_*` file for all land (Kasserine, Kairouan). Crops: `tag_*`.
 The inventory is old (about 1993), so a stand only gives labels where it has not burned and still looks the same.
 """
 
@@ -13,12 +13,14 @@ import numpy as np
 import pandas as pd
 
 CLASSES = ["aleppo_pine", "thuya", "other_conifer", "cork_oak", "zeen_oak", "mixed_broadleaf", "eucalyptus_acacia",
-           "scrub_with_trees", "scrub", "steppe"]
+           "scrub_with_trees", "scrub", "steppe", "orchard", "field"]
 FOREST = CLASSES[:7]
-GROUP = {**dict.fromkeys(FOREST, "forest"), "scrub_with_trees": "open_scrub", "scrub": "open_scrub", "steppe": "steppe"}
+FARM = ["orchard", "field"]
+GROUP = {**dict.fromkeys(FOREST, "forest"), "scrub_with_trees": "open_scrub", "scrub": "open_scrub", "steppe": "steppe",
+         "orchard": "orchard", "field": "field"}
 # broad groups, added after the first result (D-039): the errors between neighbouring classes matter less for fire
 BROAD = {**dict.fromkeys(CLASSES[:3], "conifer"), **dict.fromkeys(CLASSES[3:7], "broadleaf"),
-         "scrub_with_trees": "scrub", "scrub": "scrub", "steppe": "steppe"}
+         "scrub_with_trees": "scrub", "scrub": "scrub", "steppe": "steppe", **dict.fromkeys(FARM, "farm")}
 # other oaks (7) are left out: too few and not one kind of fuel
 FOR_COM = {1: "aleppo_pine", 2: "other_conifer", 3: "thuya", 4: "other_conifer", 5: "cork_oak", 6: "zeen_oak",
            8: "eucalyptus_acacia", 9: "eucalyptus_acacia", 10: "mixed_broadleaf", 11: "other_conifer",
@@ -39,6 +41,50 @@ def classify_sifop(d: pd.DataFrame) -> pd.Series:
     c = d["CLASSE"].astype(str).str.strip()
     out = d["COMPO_U_PH"].astype(str).str.strip().map(SIFOP).where(c.isin(["11", "12", "13"]))
     return out.mask(c == "14", "scrub_with_trees").mask(c == "15", "scrub").mask(c.isin(["21", "22"]), "steppe")
+
+
+def classify_tag(code: pd.Series) -> pd.Series:
+    """Class of the crop codes: olive (also with crops under it), fruit, citrus, vine = orchard; the rest = field."""
+    c = pd.to_numeric(code, errors="coerce")
+    orchard = c.between(200, 399) | c.isin([121, 402, 404, 410, 500])
+    out = pd.Series(None, index=c.index, dtype=object)
+    return out.mask(c.between(100, 199) | c.between(400, 499), "field").mask(orchard, "orchard")
+
+
+def read_crops(root: Path, governorates: list[str], source_crs: str, crs: str) -> gpd.GeoDataFrame:
+    """Orchards and fields (veg, governorate, geometry) from the crop layer, made from Landsat 1999-2000."""
+    out = []
+    for g in governorates:
+        paths = sorted((root / g).glob("tag_*32.shp"))
+        if not paths:
+            raise FileNotFoundError(f"no crop layer in {root / g}")
+        for p in paths:
+            d = gpd.read_file(p, encoding="latin1", on_invalid="fix", columns=["TAG_OCS"]).set_crs(source_crs)
+            d = gpd.GeoDataFrame({"veg": classify_tag(d["TAG_OCS"]), "governorate": g}, geometry=d.geometry, crs=d.crs)
+            out.append(d[d["veg"].notna() & d.geometry.notna()].to_crs(crs))
+    s = pd.concat(out, ignore_index=True)
+    s["geometry"] = s.geometry.make_valid()
+    return s
+
+
+def even(points: gpd.GeoSeries, layer: gpd.GeoDataFrame, inside_m: float) -> pd.Series:
+    """Class of `layer` at each point when the land `inside_m` away on eight sides has the same class, else missing."""
+    q = [(0, 0), *((a, b) for a in (-1, 0, 1) for b in (-1, 0, 1) if a or b)]
+    d = gpd.GeoDataFrame({"n": np.tile(points.index, len(q))}, crs=points.crs, geometry=np.concatenate(
+        [points.translate(a * inside_m, b * inside_m).to_numpy() for a, b in q]))
+    hit = gpd.sjoin(d, layer[["veg", "geometry"]], predicate="within")
+    hit = hit[~hit.index.duplicated()].groupby("n")["veg"]
+    return hit.first().where((hit.nunique() == 1) & (hit.size() == len(q))).reindex(points.index)
+
+
+def label_at(points: gpd.GeoSeries, stands: gpd.GeoDataFrame, crops: gpd.GeoDataFrame) -> pd.Series:
+    """Class of the old map at each point: forest inventory first, then crops; missing where neither says anything."""
+    q, out = gpd.GeoDataFrame(geometry=points), pd.Series(None, index=points.index, dtype=object)
+    for layer in (crops, stands):
+        hit = gpd.sjoin(q, layer[["veg", "geometry"]], predicate="within")["veg"]
+        hit = hit[~hit.index.duplicated()]
+        out.loc[hit.index] = hit
+    return out
 
 
 def read_stands(root: Path, governorates: list[str], source_crs: str, crs: str) -> gpd.GeoDataFrame:

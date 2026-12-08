@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map check - Chehili</title>
+<link rel="icon" href="ui/favicon.svg">
+<link rel="stylesheet" href="ui/leaflet.css">
+<link rel="stylesheet" href="ui/tokens.css">
+<link rel="stylesheet" href="ui/chehili.css">
+<style>
+  html, body { height: 100%; }
+  body { display: grid; grid-template: 56px minmax(0, 1fr) / 400px minmax(0, 1fr); }
+  header { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-2); background: var(--brand); color: var(--on-brand); padding-inline-end: var(--space-4); }
+  header svg { width: 56px; height: 56px; padding: 4px; }
+  header strong { font: 650 2rem/1 var(--font-display); margin-inline-end: auto; }
+  main { overflow: auto; background: var(--surface); padding: var(--space-4) var(--space-6) var(--space-8); display: grid; align-content: start; gap: var(--space-3); }
+  h1 { font: 650 var(--size-xl)/1.1 var(--font-display); }
+  #map { min-height: 0; background: var(--map-sea); z-index: 0; }
+  #answers { display: grid; gap: var(--space-2); }
+  #answers .btn { justify-content: flex-start; text-align: start; padding: 6px 12px; gap: var(--space-3); }
+  #answers b { font-weight: 600; display: block; }
+  #answers small { font-size: var(--size-sm); font-weight: 400; display: block; }
+  kbd { font: 500 var(--size-sm) var(--font-ui); min-width: 1.2em; text-align: center; }
+  .row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  progress { width: 100%; accent-color: var(--select); }
+  @media (max-width: 860px) { body { grid-template: 56px 45vh auto / minmax(0, 1fr); height: auto; } #map { grid-row: 2; } main { grid-row: 3; } }
+</style>
+</head>
+<body>
+<header><svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges"><path id="mark" fill="currentColor"/></svg><strong>Chehili</strong><span id="count"></span></header>
+<main>
+  <h1>What is inside the white square?</h1>
+  <p class="soft">Look at the picture only. There is no need to know the plants. If you hesitate, choose "I can't tell".</p>
+  <div id="answers"></div>
+  <progress id="bar" max="1" value="0" aria-label="Points done"></progress>
+  <div class="row"><button class="btn secondary" id="back">Back</button><a class="btn secondary" id="google" target="_blank" rel="noopener">Open in Google Maps</a><button class="btn secondary" id="save">Save answers</button></div>
+  <p class="small soft">The points come in random order, so you can stop at any time. Answers stay in this browser. "Save answers" makes a file: put it in the folder data/fuel/check.</p>
+</main>
+<div id="map"></div>
+<script src="ui/leaflet.js"></script>
+<script src="ui/icons.js"></script>
+<script src="points.js"></script>
+<script src="map-check.js"></script>
+</body>
+</html>
