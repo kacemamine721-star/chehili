@@ -2,7 +2,6 @@
 #   docker compose build
 #   docker compose run --rm chehili <command>          e.g. static, cube, firms, events, samples, train, maps, figures
 #   docker compose run --rm --entrypoint pytest chehili -q
-#   docker compose --profile notebook up jupyter   -> http://localhost:8888 (token printed in the log)
 # Secrets come from .env (never baked into the image); Earth Engine uses the credentials created by
 # `earthengine authenticate` on the host, mounted read-only.
 
@@ -18,7 +17,6 @@ x-common: &common
     - ./configs:/app/configs:ro
     - ./src:/app/src:ro            # live code (editable install), no rebuild needed after edits
     - ./tests:/app/tests:ro
-    - ./notebooks:/app/notebooks
     - ./assets:/app/assets
     - ./report:/app/report
     - ${EE_CREDENTIALS:-~/.config/earthengine/credentials}:/home/app/.config/earthengine/credentials:ro
@@ -26,11 +24,3 @@ x-common: &common
 services:
   chehili:
     <<: *common
-
-  jupyter:
-    <<: *common
-    profiles: [notebook]
-    entrypoint: ["jupyter", "lab", "--ip=0.0.0.0", "--port=8888", "--no-browser", "--notebook-dir=/app"]
-    command: []
-    ports:
-      - "127.0.0.1:8888:8888"

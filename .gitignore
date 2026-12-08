@@ -41,9 +41,6 @@ build/
 !assets/build/
 dist/
 
-# notebooks
-.ipynb_checkpoints/
-
 # node
 node_modules/
 frontend/dist/

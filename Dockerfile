@@ -1,4 +1,4 @@
-# chehili: reproducible environment for the science pipeline (CLI, tests, notebooks).
+# chehili: reproducible environment for the science pipeline (CLI, tests).
 # Data, outputs, configs and credentials are mounted at run time (see compose.yaml); the image holds code only.
 FROM ghcr.io/astral-sh/uv:0.13.9 AS uv
 
