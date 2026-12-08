@@ -49,3 +49,11 @@ def test_private_sources_are_refused(tmp_path):
     assert not (tmp_path / "z.zip").exists()
     rl.pack(tmp_path / "z.zip", {"a": ok}, private)
     assert zipfile.ZipFile(tmp_path / "z.zip").namelist() == ["a"]
+
+
+def test_steady_heat_needs_many_nights_at_one_place():
+    t = pd.date_range("2020-01-01", periods=12, freq="30D", tz="UTC")
+    factory = pd.DataFrame({"x": 0.0, "y": 0.0, "acq_datetime": t, "daynight": "N", "event": range(12)})
+    farm = factory.assign(x=5000.0, daynight="D", event=range(12, 24))
+    one_fire = factory.assign(x=9000.0, acq_datetime=t[0], event=24)
+    assert rl.steady_heat(pd.concat([factory, farm, one_fire], ignore_index=True), 500, 10, 0.9) == set(range(12))

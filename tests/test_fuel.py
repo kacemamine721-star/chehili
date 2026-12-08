@@ -31,3 +31,12 @@ def test_points_are_inside_unburned_and_spread():
 def test_blocks_group_by_square():
     b = fm.blocks(np.array([0.0, 9999, 10001, 5]), np.array([0.0, 5, 5, 10001]), 10000)
     assert b[0] == b[1] and len(set(b)) == 3
+
+
+def test_linear_weights_give_the_same_answer_as_the_model():
+    rng = np.random.default_rng(0)
+    x = rng.normal(size=(300, 64)) * 0.1 + 0.05
+    y = np.array(["a", "b", "c"])[np.argmax(x[:, :3], axis=1)]
+    clf = fm.models(0)["embedding_linear"][1].fit(x, y)
+    w, b = fm.linear_weights(clf)
+    assert np.allclose(x @ w.T + b, clf.decision_function(x))

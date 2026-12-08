@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data review - Chehili</title>
+<link rel="icon" href="ui/favicon.svg">
+<link rel="stylesheet" href="ui/leaflet.css">
+<link rel="stylesheet" href="ui/tokens.css">
+<link rel="stylesheet" href="ui/chehili.css">
+<style>
+  html, body { height: 100%; }
+  body { display: grid; grid-template: auto auto minmax(0, 1fr) / 400px minmax(0, 1fr); }
+  header { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-2); height: 56px; background: var(--brand); color: var(--on-brand); padding-inline-end: var(--space-4); }
+  header svg { width: 56px; height: 56px; padding: 4px; }
+  header strong { font: 650 2rem/1 var(--font-display); margin-inline-end: auto; }
+  nav { grid-column: 1 / -1; display: flex; overflow-x: auto; background: var(--surface); border-block-end: 1px solid var(--line); padding-inline: var(--space-2); }
+  nav button { min-height: 44px; padding: 0 var(--space-4); border: 0; border-block-end: 3px solid transparent; background: none; color: var(--text); font: 500 var(--size-md) var(--font-ui); cursor: pointer; white-space: nowrap; }
+  nav button:hover { background: var(--sunken); }
+  nav button[aria-current] { border-color: var(--select); }
+  nav button:focus-visible { outline-offset: -3px; }
+  #side { overflow: auto; min-height: 0; background: var(--surface); padding: var(--space-4) var(--space-6) var(--space-8); display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; align-content: start; gap: var(--space-4); }
+  #map { min-height: 0; background: var(--map-sea); font-family: var(--font-ui); z-index: 0; }
+  #map .px { image-rendering: pixelated; }
+  body.wide #side { grid-column: 1 / -1; padding-inline: max(var(--space-6), calc(50vw - 560px)); }
+  body.wide #map { display: none; }
+  h1 { font: 650 var(--size-xl)/1 var(--font-display); }
+  h2 { font-size: var(--size-md); font-weight: 600; }
+  .row { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: end; }
+  .row > .field { flex: 1 1 130px; min-width: 0; }
+  .row > .soft { align-self: center; }
+  .field select, .field input { width: 100%; }
+  .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+  .stack:empty { display: none; }
+  .big { font: 650 var(--size-2xl)/1 var(--font-display); }
+  dl { display: grid; grid-template-columns: 1fr auto; gap: var(--space-1) var(--space-4); }
+  dt { color: var(--text-soft); }
+  dd { text-align: end; font-weight: 500; }
+  .result { display: grid; grid-template-columns: 72px 1fr; gap: var(--space-3); padding: var(--space-2); border-block-end: 1px solid var(--line); }
+  .result b { font-weight: 600; }
+  .result.look { background: var(--sunken); }
+  .scroll { overflow: auto; max-height: 60vh; border: 1px solid var(--line); }
+  table { border-collapse: collapse; font-size: var(--size-sm); width: 100%; }
+  th, td { padding: 6px 10px; text-align: start; border-block-end: 1px solid var(--line); white-space: nowrap; }
+  th { position: sticky; top: 0; background: var(--sunken); font-weight: 600; }
+  td.wrap { white-space: normal; min-width: 260px; }
+  .list button, .file { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); width: 100%; min-height: 40px; padding: 4px 8px; border: 0; border-block-end: 1px solid var(--line); background: none; color: inherit; font: 400 var(--size-sm) var(--font-ui); text-align: start; }
+  .list button { cursor: pointer; }
+  .list button:hover, summary.file:hover { background: var(--sunken); }
+  summary.file { cursor: pointer; font-weight: 600; }
+  .key { display: flex; flex-wrap: wrap; gap: 4px var(--space-4); font-size: var(--size-sm); }
+  .key span { display: inline-flex; gap: 6px; align-items: center; }
+  .key i { width: 14px; height: 14px; flex: none; }
+  .key i.dot { border-radius: 50%; }
+  .key i.line { height: 3px; width: 20px; }
+  .bar { height: 12px; }
+  svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
+  svg.chart text { font: 400 11px var(--font-ui); fill: var(--text-soft); }
+  svg.chart .grid { stroke: var(--line); }
+  svg.chart rect.hit { fill: transparent; }
+  #tip { position: fixed; z-index: 2000; pointer-events: none; background: var(--text); color: var(--surface); padding: 4px 8px; border-radius: 4px; font-size: var(--size-sm); display: none; }
+  .readme { font-size: var(--size-sm); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+  textarea { width: 100%; background: var(--surface); color: var(--text); border: 1px solid var(--text-soft); font: inherit; }
+  input[type=range] { width: 100%; }
+  @media (max-width: 860px) {
+    html, body { height: auto; }
+    body { grid-template: auto auto 50vh auto / minmax(0, 1fr); }
+    #map { grid-row: 3; } #side { grid-row: 4; }
+    body.wide #side { grid-row: 3 / 5; }
+  }
+</style>
+</head>
+<body>
+<header><svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges"><path id="mark" fill="currentColor"/></svg><strong>Chehili</strong><span id="version"></span></header>
+<nav id="nav" aria-label="Views"></nav>
+<aside id="side"><p>This page has no data here. Run <b>chehili review</b>, then open <b>data/north10/release/review-0.1/index.html</b>.</p></aside>
+<div id="map"></div>
+<div id="tip" role="status"></div>
+<script src="ui/leaflet.js"></script>
+<script src="ui/icons.js"></script>
+<script src="d/meta.js"></script>
+<script src="d/fires.js"></script>
+<script src="d/detections.js"></script>
+<script src="d/places.js"></script>
+<script src="d/scars.js"></script>
+<script src="d/growth.js"></script>
+<script src="d/samples.js"></script>
+<script src="review.js"></script>
+</body>
+</html>

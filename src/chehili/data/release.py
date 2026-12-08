@@ -28,6 +28,7 @@ EVENTS = {
     "frp_sum_mw": "Sum of the fire radiative power of the detections (MW).",
     "observed_hours": "Hours between the first and the last detection.",
     "unchecked_type": "At least one near-real-time detection, for which NASA gives no fire type yet.",
+    "steady_heat": "True = the place is hot on many nights: probably industry or burning waste, not a vegetation fire. Leave it out.",
 }
 DETECTIONS = {
     "event": "Fire number in `fire_events`.",
@@ -174,7 +175,7 @@ Version {version}. Ten governorates: {governorates}. Grid: EPSG:32632, 250 m.
 
 | File | Content |
 |---|---|
-| `fire_events.parquet`, `.csv` | {n_events} fires seen by VIIRS Suomi-NPP, {first} to {last}; {n_forest} of them in forest from May to October |
+| `fire_events.parquet`, `.csv` | {n_events} events seen by VIIRS Suomi-NPP, {first} to {last}; {n_forest} are forest fires from May to October. {n_heat} are probably industry or burning waste: leave out `steady_heat` |
 | `detections.parquet` | The satellite detections behind each fire |
 | `burn_scars_s2.gpkg`, `burn_severity_s2.zip` | {n_s2} burn scars at 20 m since 2016 ({ok_s2} without a warning) |
 | `burn_scars_landsat.gpkg`, `burn_severity_landsat.zip` | {n_ls} burn scars at 30 m since 2013 ({ok_ls} without a warning) |
@@ -202,7 +203,8 @@ Every column is explained in `DICTIONARY.csv`. `SHA256SUMS.txt` checks the downl
 
 ## Known limits
 - Near-real-time detections (`unchecked_type`) are not yet sorted by NASA into vegetation and other heat sources.
-- One industrial site beside Menzel Bourguiba is removed. Others may remain.
+- `steady_heat` marks places that are hot on many nights. Factories seen less often, or also by day, are not marked.
+  One site beside Menzel Bourguiba, the only one found in the forest mask, is removed.
 - Scars follow the EFFIS outlines, so their agreement with EFFIS is not an independent check.
 - Scars of fires after early October 2026 are provisional: the images after the fire are incomplete.
 - The drought codes (DMC, DC) never restart: after several dry years in the south they reach values far above the usual scale.
@@ -234,13 +236,24 @@ def card(cfg: dict, ev, fires, scars: dict, days: pd.DatetimeIndex, cubes: list[
     return CARD.format(
         title=cfg["title"], version=cfg["version"], governorates=", ".join(sorted(ev["governorate"].unique())),
         n_events=len(ev), first=f"{ev['start_utc'].min():%Y-%m-%d}", last=f"{ev['start_utc'].max():%Y-%m-%d}",
-        n_forest=len(f), n_single=int((f["n_detections"] == 1).sum()), n_prog=len(fires),
+        n_forest=len(f), n_heat=int(ev["steady_heat"].sum()), n_single=int((f["n_detections"] == 1).sum()), n_prog=len(fires),
         n_a=int((fires["tier"] == "A").sum()), n_s2=len(scars["s2"]), ok_s2=int((scars["s2"]["flags"].fillna("") == "").sum()),
         n_ls=len(scars["landsat"]), ok_ls=int((scars["landsat"]["flags"].fillna("") == "").sum()),
         wx0=f"{days[0]:%Y-%m-%d}", wx1=f"{days[-1]:%Y-%m-%d}", n_cubes=len(cubes))
 
 
-def fire_events(events: pd.DataFrame, gov: np.ndarray, names: dict[int, str], forest: np.ndarray, grid, season):
+def steady_heat(hot: pd.DataFrame, radius_m: float, min_days: int, min_night_share: float) -> set[int]:
+    """Events with a detection (x, y in metres) at a place that is hot on many different days, nearly always at night."""
+    from scipy.spatial import cKDTree
+
+    xy = hot[["x", "y"]].to_numpy()
+    day, night = hot["acq_datetime"].dt.strftime("%Y%m%d").to_numpy(), (hot["daynight"] == "N").to_numpy()
+    near = cKDTree(xy).query_ball_point(xy, radius_m)
+    hit = [len(i) >= min_days and night[i].mean() >= min_night_share and len(set(day[i])) >= min_days for i in near]
+    return set(hot["event"][hit])
+
+
+def fire_events(events: pd.DataFrame, gov: np.ndarray, names: dict[int, str], forest: np.ndarray, grid, season, heat=()):
     """Public table of the fires of the named governorates. `gov`, `forest`: rasters on `grid`."""
     ev = events[events["cell_id"] >= 0]
     r, c = grid.rowcol_from_id(ev["cell_id"].to_numpy())
@@ -248,7 +261,7 @@ def fire_events(events: pd.DataFrame, gov: np.ndarray, names: dict[int, str], fo
     ev = ev[ev["governorate"].notna()].rename(columns={
         "start": "start_utc", "last_datetime": "last_utc", "n_hotspots": "n_detections", "frp_sum": "frp_sum_mw",
         "duration_h": "observed_hours", "any_type_missing": "unchecked_type"})
-    ev = ev.assign(in_season=ev["month"].isin(season))[list(EVENTS)].sort_values("event")
+    ev = ev.assign(in_season=ev["month"].isin(season), steady_heat=ev["event"].isin(heat))[list(EVENTS)].sort_values("event")
     return gpd.GeoDataFrame(ev, geometry=gpd.points_from_xy(ev["longitude"], ev["latitude"]), crs=4326)
 
 

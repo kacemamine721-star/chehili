@@ -1025,6 +1025,82 @@ def export(version: str | None = None) -> None:
     log.info("deliverables in %s", out)
 
 
+def _fuel_points():
+    """Label points with satellite data whose cover is still the same, at most `per_class` of each (private)."""
+    import geopandas as gpd
+    import pandas as pd
+
+    from chehili.fuel import labels as lb
+    from chehili.fuel import model as fm
+
+    lab = load_config("fuel")["labels"]
+    p = pd.DataFrame(gpd.read_parquet(_data("fuel", "points.parquet")).drop(columns="geometry"))
+    n0 = p.groupby("veg").size()
+    full = p[[*fm.EMBEDDING, *fm.SITE]].notna().all(axis=1)
+    same = pd.Series([w in lab["still"][lb.GROUP[v]] for v, w in zip(p["veg"], p["worldcover"], strict=True)], p.index)
+    log.info("points, with data, still the same cover:\n%s", pd.DataFrame(
+        {"n": n0, "data": full.groupby(p["veg"]).sum(), "same": (full & same).groupby(p["veg"]).sum()}).to_string())
+    return p[full & same].groupby("veg").head(lab["per_class"]).reset_index(drop=True)
+
+
+@app.command("fuel-map")
+def fuel_map(year: int | None = None, workers: int = 12) -> None:
+    """Vegetation map at 20 m -> data/<region>/fuel/vegetation_YYYY_20m.tif (D-040). Needs `fuel-train`. Private.
+
+    Bands: class (1-10 as in fuel/labels.py; 140 crops, 150 built-up, 180 water, 190/195 wetland) and certainty (%).
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    import numpy as np
+    import rasterio
+    from rasterio.enums import Resampling
+
+    from chehili.data import gee
+    from chehili.fuel import labels as lb
+    from chehili.fuel import model as fm
+    from chehili.geo.grid import Grid
+
+    cfg, g, tile = load_config("fuel"), _grid(), 1000
+    year = year or cfg["year"]
+    k = int(g.cell / 20 * 2)  # 25 fine cells = 2 coarse cells
+    fine = Grid(g.crs, 20.0, g.x0, g.y0, g.width * k // 2, g.height * k // 2)
+    st, names = _static()
+    gov = st[names.index("gov_id")] > 0
+    cols, clf = fm.models(cfg["labels"]["seed"])["embedding_linear"]
+    p = _fuel_points()
+    clf.fit(p[cols], p["veg"])
+    gee.init()
+    img = fm.map_image(cfg, year, *fm.linear_weights(clf), [lb.CLASSES.index(c) + 1 for c in clf.classes_])
+
+    def inside(r, c, h, w):
+        """Governorate mask of a window, from the 250 m grid."""
+        i, j = (np.arange(r, r + h) * 2 // k), (np.arange(c, c + w) * 2 // k)
+        return gov[np.ix_(i, j)]
+
+    wins = [(r, c, min(tile, fine.height - r), min(tile, fine.width - c))
+            for r in range(0, fine.height, tile) for c in range(0, fine.width, tile)]
+    wins = [w for w in wins if inside(*w).any()]
+    log.info("%d tiles of %d km", len(wins), tile * 20 // 1000)
+    path = _data("fuel", f"vegetation_{year}_20m.tif")
+    part = path.with_suffix(".part.tif")
+    prof = {"driver": "GTiff", "height": fine.height, "width": fine.width, "count": 2, "dtype": "uint8", "nodata": 0,
+            "crs": fine.crs, "transform": fine.transform, "compress": "deflate", "tiled": True, "BIGTIFF": "YES"}
+
+    def job(w):
+        a = gee._fetch_tile(img, fine, ["veg", "sure"], *w, 5)
+        return w, np.where((a >= 0) & inside(*w), np.round(a), 0).astype("uint8")
+
+    with rasterio.open(part, "w", **prof) as dst, ThreadPoolExecutor(workers) as ex:
+        dst.descriptions = ("vegetation", "certainty_pct")
+        for n, ((r, c, h, w), a) in enumerate(ex.map(job, wins), 1):
+            dst.write(a, window=rasterio.windows.Window(c, r, w, h))
+            if n % 20 == 0:
+                log.info("%d / %d tiles", n, len(wins))
+        dst.build_overviews([2, 4, 8, 16, 32], Resampling.mode)
+    part.replace(path)
+    log.info("wrote %s", path)
+
+
 @app.command("fuel-train")
 def fuel_train() -> None:
     """Vegetation classifier for the fuel map, tested on whole 10 km squares (D-039). Needs the private labels.
@@ -1053,13 +1129,7 @@ def fuel_train() -> None:
         p["x"], p["y"] = p.geometry.x, p.geometry.y
         path.parent.mkdir(parents=True, exist_ok=True)
         p.to_parquet(path)
-    p = pd.DataFrame(gpd.read_parquet(path).drop(columns="geometry"))
-    n0 = p.groupby("veg").size()
-    full = p[[*fm.EMBEDDING, *fm.SITE]].notna().all(axis=1)
-    same = pd.Series([w in lab["still"][lb.GROUP[v]] for v, w in zip(p["veg"], p["worldcover"], strict=True)], p.index)
-    log.info("points, with data, still the same cover:\n%s", pd.DataFrame(
-        {"n": n0, "data": full.groupby(p["veg"]).sum(), "same": (full & same).groupby(p["veg"]).sum()}).to_string())
-    p = p[full & same].groupby("veg").head(lab["per_class"]).reset_index(drop=True)
+    p = _fuel_points()
     pred = fm.cross_validate(p, val["folds"], val["block_m"], lab["seed"])
     tab = get_settings().outputs_dir / "tables"
     broad = p["veg"].map(lb.BROAD)
@@ -1107,7 +1177,9 @@ def release() -> None:
     mask, _, hot = _fire_and_hotspots()
     gov = dict(enumerate(_region()["boundaries"]["points"], 1))
 
-    ev = rl.fire_events(pd.read_parquet(_interim("events.parquet")), st[names.index("gov_id")], gov, mask, grid, season)
+    heat = rl.steady_heat(hot, **cfg["steady_heat"])
+    ev = rl.fire_events(pd.read_parquet(_interim("events.parquet")), st[names.index("gov_id")], gov, mask, grid, season,
+                        heat)
     ev.to_parquet(out / "fire_events.parquet")
     ev.drop(columns="geometry").to_csv(out / "fire_events.csv", index=False)
     rl.detections(hot, ev["event"]).to_parquet(out / "detections.parquet", index=False)
@@ -1159,6 +1231,31 @@ def release() -> None:
     (out / "SHA256SUMS.txt").write_text(rl.checksums(out), encoding="utf-8")
     size = sum(p.stat().st_size for p in out.iterdir()) / 1e6
     log.info("%d files, %.0f MB in %s", len(list(out.iterdir())), size, out)
+
+
+@app.command()
+def review(data: bool = True) -> None:
+    """Page to look at the packed data set before publishing -> data/<region>/release/review-<version>/index.html.
+
+    Reads only the release folder. `--no-data` copies the page again without rebuilding the pictures.
+    """
+    import shutil
+
+    from chehili.viz import review as rv
+
+    version = load_config("release")["version"]
+    out, assets = _data("release", f"review-{version}"), get_settings().outputs_dir.parent / "assets"
+    out.mkdir(parents=True, exist_ok=True)
+    if data:
+        for c in rv.build(_data("release", f"chehili-data-{version}"), out):
+            log.info("%-6s %s: %s %s", "ok" if c["ok"] else "LOOK", c["part"], c["text"], c["detail"])
+    copies = {"ui/review.html": "index.html", "ui/review.js": "review.js", "brand/favicon.svg": "ui/favicon.svg",
+              "vendor/leaflet/leaflet.js": "ui/leaflet.js", "vendor/leaflet/leaflet.css": "ui/leaflet.css"}
+    same = ("ui/tokens.css", "ui/chehili.css", "ui/icons.js", "fonts/handjet.woff2", "fonts/rubik.woff2")
+    for src, name in (copies | {n: n for n in same}).items():
+        (out / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(assets / src, out / name)
+    log.info("open %s in a browser", out / "index.html")
 
 
 @app.command()

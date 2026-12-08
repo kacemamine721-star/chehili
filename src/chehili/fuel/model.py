@@ -79,3 +79,27 @@ def cross_validate(d: pd.DataFrame, folds: int, block_m: float, seed: int) -> di
             p[te] = clf.fit(d.iloc[tr][cols], d["veg"].iloc[tr]).predict(d.iloc[te][cols])
         out[name] = p
     return out
+
+
+def linear_weights(clf) -> tuple[np.ndarray, np.ndarray]:
+    """(class x band weights, class offsets) of a fitted `embedding_linear` model, for unscaled bands."""
+    sc, lr = clf[0], clf[-1]
+    w = lr.coef_ / sc.scale_
+    return w, lr.intercept_ - w @ sc.mean_
+
+
+def map_image(cfg: dict, year: int, w: np.ndarray, b: np.ndarray, codes: list[int]):
+    """Earth Engine image: `veg` (code of the most likely class) and `sure` (its probability, %). Cropland, built-up
+    land, water and wetland come from WorldCover 2021 as 100 + its code, with `sure` 0. No label leaves the computer."""
+    import ee
+
+    x = feature_image(cfg, year)
+    emb, wc = x.select(EMBEDDING), x.select("worldcover")
+    score = ee.Image.cat([emb.multiply(ee.Image.constant(wi.tolist())).reduce(ee.Reducer.sum()).add(float(bi))
+                          for wi, bi in zip(w, b, strict=True)])
+    top = score.reduce(ee.Reducer.max())
+    sure = ee.Image(1).divide(score.subtract(top).exp().reduce(ee.Reducer.sum())).multiply(100)
+    best = score.toArray().arrayArgmax().arrayGet(0)
+    veg = best.remap(list(range(len(codes))), codes)
+    other = wc.remap([40, 50, 80, 90, 95], [1] * 5, 0).eq(1)
+    return ee.Image.cat(veg.where(other, wc.add(100)).rename("veg"), sure.where(other, 0).rename("sure")).toFloat()

@@ -106,15 +106,15 @@ $run progressions
 $run burn-scars                               # Sentinel-2, 20 m
 $run burn-scars --sensor landsat              # Landsat 8/9, 30 m
 $run release                                  # public data set with data card and checksums
+$run review                                   # checks the packed files and builds a local page to look at them
 ```
 
 </details>
 
-Tests and notebook:
+Tests:
 
 ```bash
 docker compose run --rm --entrypoint pytest chehili -q
-docker compose --profile notebook up jupyter          # http://localhost:8888
 ```
 
 Dependencies are pinned in `uv.lock` and random seeds are fixed (42).
@@ -236,7 +236,7 @@ docker compose run --rm chehili -m model_baseline benchmark
 docker compose run --rm chehili -m model_baseline sensitivity
 ```
 
-`chehili export` writes the GeoTIFF maps, sample tables and package versions to `outputs/deliverables/` (not tracked). The Earth Engine script is `gee/project6_predictors.js` and the notebook is `notebooks/project6.ipynb`.
+`chehili export` writes the GeoTIFF maps, sample tables and package versions to `outputs/deliverables/` (not tracked). The Earth Engine script and the notebook of the course are in the tag `v0.1-project6`.
 
 </details>
 
@@ -249,7 +249,6 @@ docker compose run --rm chehili -m model_baseline sensitivity
 | `outputs/` | Generated metrics, tables and figures |
 | `assets/` | Logo, icons, map sprites, fonts, interface kit ([rules](assets/README.md)) |
 | `tests/` | Tests on synthetic data |
-| `gee/`, `notebooks/` | Earth Engine script and notebook of the course version |
 
 ## Licence and sources
 
@@ -257,7 +256,7 @@ docker compose run --rm chehili -m model_baseline sensitivity
 
 | What | Licence |
 |---|---|
-| **Code:** `src/`, `tests/`, `configs/`, `gee/`, `notebooks/`, `assets/build/` and the interface code in `assets/ui/` | [MIT](LICENSE) |
+| **Code:** `src/`, `tests/`, `configs/`, `assets/build/` and the interface code in `assets/ui/` | [MIT](LICENSE) |
 | **Everything else:** data, maps, figures, results, texts, logo and icons | [CC BY 4.0](LICENSE-CC-BY-4.0): credit **“Chehili, Amine Kacem”**, link to the licence and say what you changed |
 
 Not covered, because they belong to others:
