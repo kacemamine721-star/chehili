@@ -1,5 +1,5 @@
 """Real data for the README pictures, from the pipeline's files (run in the project image, after `burn-scars`
-and `daily-danger` with -m model_north10). Writes assets/build/readme_data.json; build_brand.py draws it.
+and `daily-danger`). Writes assets/build/readme_data.json; build_brand.py draws it.
 
 Every number in the pictures comes from this file. Nothing is typed by hand.
 """
@@ -17,7 +17,6 @@ from chehili import cli
 SCARS = ["50923", "49801", "646806", "217484"]
 SCAR_PX = 60  # metres per drawn pixel: the most frequent class of 3 x 3 Sentinel-2 pixels
 
-cli._STATE["model_config"] = "model_north10"
 out_dir, grid = cli.get_settings().outputs_dir, cli._grid()
 mask, _, _ = cli._fire_and_hotspots()
 st, names = cli._static()
@@ -39,7 +38,7 @@ ev = ev[mask[r, c]].sort_values("n_hotspots")
 r, c = grid.rowcol_from_id(ev["cell_id"].to_numpy())
 fires = [[round(float(a), 2), round(float(b), 2), int(n)] for a, b, n in zip((c + .5) / 8, (r + .5) / 8, ev["n_hotspots"], strict=True)]
 
-tab = pd.read_csv(out_dir / "tables" / "north10_scars_s2.csv", dtype={"effis_id": str}).set_index("effis_id")
+tab = pd.read_csv(out_dir / "tables" / "scars_s2.csv", dtype={"effis_id": str}).set_index("effis_id")
 scars = []
 for i in SCARS:
     with rasterio.open(cli._data("scars", "s2", f"{i}.tif")) as f:
@@ -54,7 +53,7 @@ for i in SCARS:
     scars.append({"id": i, "governorate": t["governorate"], "date": t["fire_date"], "ha": int(round(float(t["scar_ha"]), -1)),
                   "rows": ["".join(map(str, row)) for row in cls]})
 
-d = json.loads((out_dir / "metrics" / "north10_daily.json").read_text())
+d = json.loads((out_dir / "metrics" / "daily.json").read_text())
 danger = {m: {s["scorer"]: [s["mean"], s["lo"], s["hi"]] for s in d["summary"] if s["metric"] == m}
           for m in ("capture_top5", "when_auc")}
 years = {int(k): int(v) for k, v in ev.groupby("year").size().items()}

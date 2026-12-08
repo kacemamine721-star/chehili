@@ -1,9 +1,0 @@
-model,kind,LOYO AUC (train),test AUC,test 95% CI,test PR-AUC,test F1@0.5,2026 AUC
-histgb,benchmark (default),0.82,0.824,0.745-0.885,0.725,0.61,0.77
-Random forest,course (tuned),0.822,0.818,0.740-0.884,0.703,0.553,0.769
-lightgbm,benchmark (default),0.823,0.816,0.736-0.885,0.72,0.581,0.765
-extratrees,benchmark (default),0.841,0.813,0.733-0.875,0.714,0.557,0.779
-svm_rbf,benchmark (default),0.825,0.811,0.725-0.887,0.712,0.637,0.756
-XGBoost,course (tuned),0.831,0.802,0.726-0.867,0.677,0.585,0.759
-MLP (ANN),course (tuned),0.817,0.794,0.710-0.865,0.649,0.596,0.749
-logistic,benchmark (default),0.785,0.768,0.679-0.849,0.675,0.561,0.679

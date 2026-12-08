@@ -3,7 +3,7 @@
 The EFFIS rapid damage assessment maps burnt areas from MODIS / VIIRS / Sentinel-2 imagery; each polygon carries a
 fire date, a final (last mapped) date, an area in hectares and land-cover fractions. The public WFS serves
 2016 onward; earlier years are only on request. Polygons are used for validation (final perimeters), never as
-training labels of the susceptibility model.
+training labels of the models.
 """
 
 from __future__ import annotations

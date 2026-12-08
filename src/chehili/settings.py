@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     )
     data_dir: Path = ROOT / "data"
     outputs_dir: Path = ROOT / "outputs"
+    release_dir: Path = ROOT / "release"
     configs_dir: Path = ROOT / "configs"
 
     def require(self, name: str) -> str:
@@ -46,13 +47,9 @@ def get_settings() -> Settings:
 
 @lru_cache
 def load_config(name: str) -> dict[str, Any]:
-    """Load configs/<name>.yaml as a dict. `extends: <other>` starts from that file and replaces whole top-level
-    keys (no deep merge, so a section is always read in one place)."""
-    path = get_settings().configs_dir / f"{name}.yaml"
-    with path.open(encoding="utf-8") as fh:
-        cfg = yaml.safe_load(fh)
-    parent = cfg.pop("extends", None)
-    return {**load_config(parent), **cfg} if parent else cfg
+    """Load configs/<name>.yaml as a dict."""
+    with (get_settings().configs_dir / f"{name}.yaml").open(encoding="utf-8") as fh:
+        return yaml.safe_load(fh)
 
 
 def setup_logging(level: int = logging.INFO) -> None:

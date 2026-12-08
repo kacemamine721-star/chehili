@@ -26,12 +26,12 @@ from sklearn.preprocessing import OneHotEncoder
 
 from chehili.features.screening import screen
 from chehili.models.evaluate import population_metrics
-from chehili.models.experiment import WEATHER
 from chehili.models.train import PARAM_GRIDS, make_model, tune
 
 log = logging.getLogger(__name__)
 
 METRICS = ["roc_auc", "pr_auc", "within_month_auc", "capture_top10"]
+WEATHER = ["t2m", "t2m_max", "rh", "vpd", "hotdry_days", "wind", "swvl1", "ssrd", "precip", "spi3", "rain_wet"]
 REFERENCES = ["past_fire_density", "weather_only_rf", "month_only"]
 
 

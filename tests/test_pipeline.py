@@ -6,14 +6,13 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from tests.fixtures import synthetic as syn
 from chehili.data.firms import drop_heat_sources, filter_hotspots, group_events, summarise_events
 from chehili.features import extract as fx
 from chehili.features import sampling as fs
 from chehili.features.screening import screen
 from chehili.geo.grid import read_raster, write_raster
-from chehili.models.evaluate import f1_optimal_threshold, point_metrics
 from chehili.models.train import make_model
+from tests.fixtures import synthetic as syn
 
 YEARS = [2020, 2021, 2022, 2023, 2024]
 SEASON = [5, 6, 7, 8, 9, 10]
@@ -115,14 +114,6 @@ def test_screening_drops_correlated():
     df = pd.DataFrame({"a": a, "b": a + rng.normal(scale=0.1, size=500), "c": rng.normal(size=500)})
     kept, drops = screen(df, ["a", "b", "c"], 0.8)
     assert len(kept) == 2 and "c" in kept and len(drops) == 1
-
-
-def test_threshold_and_metrics():
-    y = np.array([0, 0, 1, 1])
-    p = np.array([0.1, 0.4, 0.35, 0.8])
-    m = point_metrics(y, p, 0.5)
-    assert m["confusion"] == {"tn": 2, "fp": 0, "fn": 1, "tp": 1}
-    assert f1_optimal_threshold(y, p) == pytest.approx(0.35)
 
 
 def test_pipeline_recovers_planted_signal(world):

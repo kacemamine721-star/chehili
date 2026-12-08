@@ -1,5 +1,5 @@
-"""Susceptibility and spread protocol rules: same-split buffer, month matching, panel == extract,
-population metrics, Monte Carlo sensitivity, FIRMS archive clipping, fuel moisture formulas,
+"""Sampling and spread rules: same-split buffer, month matching, panel == extract,
+population metrics, FIRMS archive clipping, fuel moisture formulas,
 Rothermel GSA (synthetic data only)."""
 
 from __future__ import annotations
@@ -9,15 +9,14 @@ import pandas as pd
 import pytest
 from scipy.spatial import cKDTree
 
-from tests.fixtures import synthetic as syn
 from chehili.data import firms as fm
 from chehili.features import extract as fx
 from chehili.features import sampling as fs
 from chehili.features.panel import ForestPanel
 from chehili.geo.grid import read_raster
 from chehili.models import evaluate as ev
-from chehili.models import sensitivity_mc as smc
 from chehili.spread import moisture as mo
+from tests.fixtures import synthetic as syn
 
 YEARS = [2020, 2021, 2022, 2023, 2024, 2025]
 SEASON = [5, 6, 7, 8, 9, 10]
@@ -55,7 +54,7 @@ def test_split_buffer_ignores_other_split_hotspots(world):
     assert (neg.groupby("year").size() == 2 * fires.groupby("year").size()).all()
 
 
-def test_scope_all_reproduces_p6(world):
+def test_scope_all_is_a_single_draw(world):
     g, hot, fires = world["grid"], world["hot"], world["fires"]
     a = fs.nonfire_by_split(fires, world["mask"], hot, g, SEASON, 2, 500, 42, SPLITS, scope="all")
     b = fs.nonfire_samples(fires, world["mask"], hot[["x", "y"]].to_numpy(), g, SEASON, 2, 500, 42)
@@ -112,31 +111,6 @@ def test_capture_at_top():
     p = np.arange(10, 0, -1).astype(float)  # first rows highest
     assert ev.capture_at_top(y, p, np.ones(10), 0.1) == 0.5
     assert ev.capture_at_top(y, p, np.ones(10), 0.5) == 1.0
-
-
-def test_sensitivity_mc_paired_reference(world):
-    p = ForestPanel(world["grid"], world["mask"], world["static"], world["names"], world["dir"])
-    fires = world["fires"]
-    tr_f, te_f = fires[fires["year"] <= 2023], fires[fires["year"] >= 2024]
-    neg_te = fs.nonfire_samples(te_f, world["mask"], np.empty((0, 2)), world["grid"], SEASON, 2, 0, 7)
-    tests = {
-        "case_control": p.frame(pd.concat([te_f, neg_te], ignore_index=True)),
-        "population": p.population(fires, [2024, 2025], SEASON, 0.3, 42),
-    }
-    feats = ["vpd", "t2m", "slope"]
-
-    def build(factor, level, seed):
-        neg = fs.nonfire_samples(tr_f, world["mask"], np.empty((0, 2)), world["grid"], SEASON, int(level),
-                                 0, seed)
-        return p.frame(pd.concat([tr_f, neg], ignore_index=True)), feats, (level, seed)
-
-    runs = smc.run(build, {"ratio": [1, 2]}, {"ratio": 2}, tests, ["rf"],
-                   {"rf": {"n_estimators": 20}}, n_seeds=3, seed=42)
-    s = smc.summarise(runs)
-    ref = s[s["is_reference"]]
-    assert np.allclose(ref["delta"], 0) and not ref["significant"].any()
-    assert set(s["metric"]) >= {"roc_auc", "pr_auc", "within_month_auc", "capture_top10"}
-    assert (s["n_seeds"] == 3).all()
 
 
 def test_clip_bbox():

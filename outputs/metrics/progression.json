@@ -21,8 +21,8 @@
       2026
     ]
   },
-  "n_fires": 173,
-  "n_steps": 1076,
+  "n_fires": 226,
+  "n_steps": 1563,
   "by_country_role_tier": [
     {
       "country": "DZ",
@@ -35,8 +35,8 @@
       "country": "DZ",
       "role": "calibration",
       "tier": "B",
-      "n": 25,
-      "area_ha": 21528
+      "n": 28,
+      "area_ha": 23055
     },
     {
       "country": "DZ",
@@ -70,22 +70,22 @@
       "country": "TN",
       "role": "calibration",
       "tier": "A",
-      "n": 24,
-      "area_ha": 19836
+      "n": 44,
+      "area_ha": 35368
     },
     {
       "country": "TN",
       "role": "calibration",
       "tier": "B",
-      "n": 37,
-      "area_ha": 26498
+      "n": 58,
+      "area_ha": 43755
     },
     {
       "country": "TN",
       "role": "calibration",
       "tier": "C",
-      "n": 27,
-      "area_ha": 14093
+      "n": 36,
+      "area_ha": 21611
     },
     {
       "country": "TN",

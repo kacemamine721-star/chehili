@@ -1,4 +1,4 @@
-"""chehili: wildfire susceptibility and spread modelling for Northern Tunisia."""
+"""chehili: fire data, daily danger and spread modelling for Tunisian forests."""
 
 import os as _os
 import sys as _sys

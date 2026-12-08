@@ -81,10 +81,10 @@ docker compose run --rm chehili --help
 ```
 
 <details>
-<summary><strong>Build the ten-governorate data and the daily baseline</strong></summary>
+<summary><strong>Build the data and the baselines</strong></summary>
 
 ```bash
-run="docker compose run --rm chehili -m model_north10"
+run="docker compose run --rm chehili"
 years=2012,2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,2023,2024,2025,2026
 
 $run boundaries
@@ -97,9 +97,9 @@ $run burned --years $years --product viirs
 $run firms-archive                            # fire detections 2012-2025, no key
 $run firms                                    # fire detections 2026
 $run events                                   # detections grouped into fires
-$run climatology
 $run samples
 $run weather                                  # daily ERA5-Land weather
+$run forward                                  # monthly models, each year predicted from the years before
 $run daily-danger                             # references, simple model, XGBoost
 $run effis-burned                             # EFFIS outlines, checked against VIIRS and MODIS
 $run progressions
@@ -128,124 +128,16 @@ Dependencies are pinned in `uv.lock` and random seeds are fixed (42).
 
 ## Course version
 
-The project began as a course project (Advanced Geomatics, Project 6) on five governorates, under the name `tn-wildfire`. That version is the tag `v0.1-project6`. It adapts Choi, Yun & Chae (2025, *Land* 14:1155).
-
-> [!WARNING]
-> Its scores can look better than they should. The forest map dates from 2021, so forest that burned earlier can be missing. The monthly vegetation images can include the first days of the month being predicted, and the NDVI anomaly uses a 2003–2019 average. The ten-governorate version corrects these points.
-
-<details>
-<summary><strong>Figures of the course version</strong></summary>
-
-#### 1. Study Domain & Multi-Sensor Burnt-Area Cross-Check
-
-Five northern Tunisian forest governorates partitioned strictly in time (2012–2023 training, 2024–2025 held-out test, 2026 external validation), verified against historical EFFIS perimeters and independent MODIS/VIIRS burned-area layers (`MCD64A1`, `VNP64A1`).
-
-<table>
-  <tr>
-    <td width="50%" align="center">
-      <img src="outputs/figures/fig1_study_area.png" alt="Study area across five northern Tunisian governorates with temporal fire splits" width="100%" />
-      <br /><sub><strong>Study grid &amp; temporal splits:</strong> forested cells (tree + shrub mask) and VIIRS S-NPP ignition sample distribution.</sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="outputs/figures/susceptibility_effis_check.png" alt="EFFIS burnt area polygons checked against VIIRS S-NPP, MCD64A1, and VNP64A1" width="100%" />
-      <br /><sub><strong>Independent EFFIS audit:</strong> multi-year EFFIS polygons cross-checked against VIIRS S-NPP and burned-area products by fire size class.</sub>
-    </td>
-  </tr>
-</table>
-
-#### 2. Ensemble Susceptibility Maps & External Season Validation
-
-Spatial predictions aggregate monthly May–October predictors across the forest mask, pairing Random Forest, XGBoost, and MLP outputs with inter-model standard deviation and overlaying independent season MODIS burned-scar polygons.
-
-<table>
-  <tr>
-    <td width="52%" align="center">
-      <img src="outputs/figures/fig6_maps_2025.png" alt="2025 fire season mean monthly susceptibility across Random Forest, XGBoost, MLP, and model disagreement" width="100%" />
-      <br /><sub><strong>2025 fire-season ensemble:</strong> mean monthly susceptibility across RF, XGBoost, and MLP alongside inter-model disagreement.</sub>
-    </td>
-    <td width="48%" align="center">
-      <img src="outputs/figures/fig_classes_rf_2026.png" alt="2026 Random Forest risk classes overlaid with MODIS MCD64A1 season burned areas" width="100%" />
-      <br /><sub><strong>2026 external risk classes:</strong> five-tier hazard zoning with observed season <code>MCD64A1</code> burned perimeters overlaid in blue.</sub>
-    </td>
-  </tr>
-</table>
-
-#### 3. Discrimination, Sampling Robustness & Physics Spread Sensitivity
-
-Evaluation combines held-out case-control ROC curves (against weather-only and month-only baselines), 30-draw Monte Carlo ablations over buffer distances, control ratios, matching, LST, and predictor groups, and global Sobol variance decomposition of surface fire behavior.
-
-<table>
-  <tr>
-    <td width="35%" align="center">
-      <img src="outputs/figures/fig4_roc.png" alt="ROC curves with 95% bootstrap confidence intervals for Random Forest, XGBoost, MLP, and baselines" width="100%" />
-      <br /><sub><strong>Held-out discrimination:</strong> ROC curves with bootstrap intervals and domain baselines.</sub>
-    </td>
-    <td width="65%" align="center">
-      <img src="outputs/figures/susceptibility_sensitivity_mc.png" alt="Monte Carlo paired-difference sensitivity across buffer, ratio, matching, LST, and predictor groups" width="100%" />
-      <br /><sub><strong>Monte Carlo sensitivity:</strong> paired metric shifts across sampling geometry, temporal matching, and feature groups.</sub>
-    </td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center">
-      <img src="outputs/figures/spread_gsa_sobol.png" alt="Rothermel surface fire global sensitivity Sobol indices under Tunisian fire-day weather" width="88%" />
-      <br /><sub><strong>Rothermel global sensitivity (Phase B preview):</strong> total (<code>ST</code>) and first-order (<code>S1</code>) Sobol indices for spread rate and flame length across representative fuel models under ERA5-Land fire-day conditions.</sub>
-    </td>
-  </tr>
-</table>
-
-</details>
-
-<details>
-<summary><strong>Commands of the course version</strong></summary>
-
-Main single-sensor 2012–2026 pipeline (`configs/model.yaml`, version `susceptibility`):
-
-```bash
-docker compose run --rm chehili static              # static predictors on the 250 m grid (Earth Engine)
-docker compose run --rm chehili cube --start 2012-04 --end 2026-09
-docker compose run --rm chehili burned --years 2012,2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,2023,2024,2025,2026 --product modis
-docker compose run --rm chehili burned --years 2012,2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,2023,2024,2025,2026 --product viirs
-docker compose run --rm chehili boundaries
-docker compose run --rm chehili distances           # OSM roads, cropland, built-up
-docker compose run --rm chehili firms-archive       # VIIRS S-NPP yearly country archive 2012-2025, no key
-docker compose run --rm chehili firms               # 2026 VIIRS active fires (FIRMS area API)
-docker compose run --rm chehili events
-docker compose run --rm chehili climatology
-docker compose run --rm chehili samples
-docker compose run --rm chehili train               # RF, XGBoost, MLP + population test
-docker compose run --rm chehili benchmark           # 8-family model comparison
-docker compose run --rm chehili sensitivity-mc      # Monte Carlo sensitivity, frozen tests, 30 draws
-docker compose run --rm chehili forward             # every year 2016-2025 predicted from earlier years only
-docker compose run --rm chehili maps
-docker compose run --rm chehili figures --map-year 2025
-docker compose run --rm chehili figures --map-year 2026
-docker compose run --rm chehili effis-burned        # EFFIS burnt areas, checked against VIIRS/MODIS
-docker compose run --rm chehili progressions        # past fires seen often enough by VIIRS to test spread
-docker compose run --rm chehili fire-weather        # ERA5-Land at fire starts (Earth Engine)
-docker compose run --rm chehili spread-gsa          # Rothermel Morris + Sobol sensitivity
-docker compose run --rm chehili export
-```
-
-The initial 2020–2026 multi-sensor baseline stays reproducible with `-m model_baseline` (`configs/model_baseline.yaml`):
-
-```bash
-docker compose run --rm chehili -m model_baseline events
-docker compose run --rm chehili -m model_baseline samples
-docker compose run --rm chehili -m model_baseline train
-docker compose run --rm chehili -m model_baseline benchmark
-docker compose run --rm chehili -m model_baseline sensitivity
-```
-
-`chehili export` writes the GeoTIFF maps, sample tables and package versions to `outputs/deliverables/` (not tracked). The Earth Engine script and the notebook of the course are in the tag `v0.1-project6`.
-
-</details>
+The project began as a course project (Advanced Geomatics, Project 6) on five governorates, under the name `tn-wildfire`. It adapts Choi, Yun & Chae (2025, *Land* 14:1155). Its code and figures are in the tag `v0.1-project6`; its scores can look better than they should, because its forest map and some of its satellite images are later than the fires they help to predict.
 
 ## Repository
 
 | Path | Content |
 |---|---|
-| `src/chehili/` | Python package: `data`, `features`, `models`, `danger`, `spread`, `maps`, `viz`, `cli.py` |
-| `configs/` | Regions and grids, dataset IDs, models, daily danger, burn scars, spread |
+| `src/chehili/` | Python package: `data`, `features`, `models`, `danger`, `spread`, `fuel`, `viz`, `cli.py` |
+| `configs/` | Study area and grid, dataset IDs, models, daily danger, burn scars, vegetation, spread, release |
+| `release/` | The packed data set and its review page (not in git) |
+| `data/` | Downloads and working files (not in git) |
 | `outputs/` | Generated metrics, tables and figures |
 | `assets/` | Logo, icons, map sprites, fonts, interface kit ([rules](assets/README.md)) |
 | `tests/` | Tests on synthetic data |

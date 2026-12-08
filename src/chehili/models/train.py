@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.impute import SimpleImputer
-from sklearn.model_selection import GridSearchCV, LeaveOneGroupOut, cross_val_predict
+from sklearn.model_selection import GridSearchCV, LeaveOneGroupOut
 from sklearn.neural_network import MLPClassifier
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
@@ -83,8 +83,3 @@ def tune(
     )
     gs.fit(x, y, groups=years)
     return gs.best_estimator_, gs.best_params_, float(gs.best_score_)
-
-
-def loyo_oof(model: Pipeline, x: pd.DataFrame, y: np.ndarray, years: np.ndarray) -> np.ndarray:
-    """Out-of-fold probabilities on the training years (leave one year out); used to choose thresholds."""
-    return cross_val_predict(model, x, y, groups=years, cv=LeaveOneGroupOut(), method="predict_proba")[:, 1]

@@ -1,5 +1,4 @@
 # private (kept locally, not published)
-report/
 docs/
 CLAUDE.md
 .claude/
@@ -10,6 +9,7 @@ CLAUDE.md
 service-account*.json
 
 # data and artifacts (tracked with DVC later, never with git)
+release/
 data/**
 !data/README.md
 *.tif
@@ -23,9 +23,6 @@ mlruns/
 
 # generated outputs: small json/csv/png are tracked, GeoTIFFs are not
 outputs/maps/
-# hand-in bundle, rebuilt by `chehili export`
-outputs/deliverables/
-
 
 # python
 __pycache__/

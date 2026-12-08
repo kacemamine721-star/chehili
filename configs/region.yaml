@@ -1,28 +1,46 @@
-# Study area and analysis grid. Single source of truth: every raster is produced on this grid.
-name: northern_tunisia_5gov
+# Ten governorates of the north and the Dorsale (D-022, approved by the owner on 2026-12-08): the five of
+# the course version plus the next five by burned forest area. Single source of truth: every raster is produced on this grid.
+name: northern_tunisia_10gov
 
 boundaries:
   collection: WM/geoLab/geoBoundaries/600/ADM1
   filter: {property: shapeGroup, value: TUN}
-  # Governorates are selected by one point inside each (names vary in spelling/encoding).
-  # lon, lat (EPSG:4326)
+  # lon, lat (EPSG:4326), one point inside each; the first five keep their gov_id 1-5
   points:
     Jendouba: [8.753, 36.678]
     Beja: [9.204, 36.746]
     Le Kef: [8.725, 36.037]
     Siliana: [9.358, 35.972]
     Bizerte: [9.639, 37.037]
+    Kasserine: [8.858, 35.210]
+    Zaghouan: [10.047, 36.332]
+    Kairouan: [9.830, 35.582]
+    Nabeul: [10.711, 36.723]
+    Ben Arous: [10.211, 36.628]
 
 grid:
-  crs: EPSG:32632          # UTM 32N
-  cell: 250                # metres
-  # Upper-left corner; study-area bounds rounded outwards to 1 km (computed 2026-12-05 from geoBoundaries).
+  crs: EPSG:32632
+  cell: 250
+  # Upper-left corner; bounds rounded outwards to 1 km (computed 2026-12-08 from geoBoundaries).
   x0: 424000
   y0: 4155000
-  width: 760
-  height: 916
+  width: 1068
+  height: 1296
 
 forest:
-  # WorldCover v200 classes counted as burnable forest fuel: 10 tree cover, 20 shrubland.
-  classes: [10, 20]
-  min_fraction: 0.5
+  # Forest before the first fire season (D-025). A later map shows burned forest as grass and hides its fires.
+  # All land-cover fractions (mask, predictors, distances) come from this year, not from WorldCover 2021.
+  landcover_year: 2011           # GLC_FCS30D; forest classes 51-92, shrubland 120-122
+  min_fraction: 0.2
+
+# D-028: vegetation of the month before uses only 16-day composites that ended inside it, and the NDVI anomaly compares
+# with the 9 years before (2003-2011 for 2012), never with later years.
+vegetation_past_only: {baseline_years: 9}
+
+# D-034: a fire is placed at the strongest pixel of its first overpass, not at an arbitrary one.
+strongest_first: true
+
+# D-033: industrial heat that FIRMS labels as vegetation fire. Detections this close are removed before fires are grouped.
+# Found by its signature: weak, always at night, winter included, nearly every year. lon, lat EPSG:4326.
+heat_sources:
+  - {name: beside the Menzel Bourguiba steelworks, lon: 9.820, lat: 37.137, radius_m: 500}

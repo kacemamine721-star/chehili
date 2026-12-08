@@ -13,11 +13,10 @@
 
 ```sh
 sh assets/build/build.sh                                                          # logo, icons, sprites, tokens.css
-docker compose run --rm --entrypoint python chehili assets/build/export_data.py 562345   # replay data
 docker compose run --rm --entrypoint python chehili assets/build/export_readme.py          # banner map and README pictures
 ```
 
-Run `build.sh` after `export_readme.py`. `export_data.py` takes the `effis_id` of a fire in `outputs/tables/progression_fires.csv`.
+Run `build.sh` after `export_readme.py`. The replay data (`ui/replay-data.js`) was made by `export_data.py` in the tag `v0.2-before-cleanup`.
 `build_fonts.py` subsets the two fonts from github.com/google/fonts (`ofl/handjet`, `ofl/rubik`).
 
 ## Rules

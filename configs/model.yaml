@@ -1,8 +1,4 @@
-# Main modelling protocol: 2012-2026 single-sensor (Suomi-NPP), split-isolated sampling,
-# full-forest population evaluation, and 30-draw Monte Carlo sensitivity.
-# The initial 2020-2026 multi-sensor baseline stays reproducible in configs/model_baseline.yaml.
-version: susceptibility
-interim_subdir: susceptibility
+# Monthly models: one sensor (VIIRS Suomi-NPP), 2012-2026, tested in forward chaining.
 seed: 42
 
 labels:
@@ -28,8 +24,6 @@ sampling:
   # "all":   from the hotspots of every year (baseline behaviour, leaks test-year locations into training).
   buffer_scope: split
   month_matching: false       # true: non-fire months drawn with the fire-month distribution of the split
-  sensitivity_buffers_m: [0, 500, 1000, 2000, 5000]
-  sensitivity_ratios: [1, 2, 3, 4, 5]
 
 screening:
   max_abs_r: 0.8
@@ -40,30 +34,10 @@ baseline_models:
   mlp: {hidden_layer_sizes: [64, 32], activation: relu, max_iter: 2000}
 
 evaluation:
-  threshold: 0.5
-  bootstrap: 1000
-  permutation_repeats: 10
-  risk_classes: 5
   # Population test set: every forest cell-month of the test years (the maps' real use), not a 1:2
   # case-control sample. Non-fire cell-months are subsampled (uniform, seeded) and weighted 1/fraction.
   population_nonfire_fraction: 0.1
   top_shares: [0.05, 0.1, 0.2]  # share of forest cell-months flagged; report the share of fires captured
-
-sensitivity:
-  # Own split (D-014): the S-NPP-only 2024-2025 test holds too few fires to separate variants. Training
-  # 2012-2019, testing 2020-2025; the predictors are re-screened on these training samples only.
-  train_years: [2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019]
-  test_years: [2020, 2021, 2022, 2023, 2024, 2025]
-  n_seeds: 30                 # independent draws of the training non-fire samples per variant
-  population_nonfire_fraction: 0.05   # lighter population test (6 years x 6 months of forest cells)
-  models: [rf, xgb, mlp]
-  # Feature-group ablation: each group is removed in turn (only the members present in the screened list).
-  feature_groups:
-    terrain: [elevation, slope, northness, eastness, tpi]
-    land_cover: [frac_tree, frac_shrub, frac_grass, frac_crop, frac_built]
-    human: [pop_log, dist_road_m, dist_crop_m, dist_built_m]
-    weather: [t2m, t2m_max, rh, vpd, hotdry_days, wind, swvl1, ssrd, precip, spi3, rain_wet, lst_day]
-    vegetation: [ndvi, ndvi_anom, nbr]
 
 forward:
   # Forward chaining (D-020): each test year is predicted by models fitted on all earlier years only.
@@ -73,7 +47,8 @@ forward:
   n_draws: 10                  # training non-fire draws per fold
   density_bandwidth_m: 5000    # reference model: kernel density of past fires x month share (fixed a priori)
   bootstrap: 5000              # resamples of whole test years
-  # Single-epoch layers (WorldCover 2021, WorldPop R2025A) know the state after the early test years; the
-  # folds are repeated without them to see whether that helps the scores.
+  # predictor past_fires: kernel density of the fires of the years BEFORE the sample's own year, per year
+  fire_history: true
   drop_groups:
-    single_epoch_layers: [frac_tree, frac_shrub, frac_grass, frac_crop, frac_built, pop_log, dist_crop_m, dist_built_m]
+    fire_history: [past_fires]
+    late_population: [pop_log]   # WorldPop 2020 is the only layer left that is later than the first test years
