@@ -11,9 +11,9 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score
 
-from tn_wildfire.features.extract import cube_path
-from tn_wildfire.features.sampling import predictor_month
-from tn_wildfire.geo.grid import Grid, read_raster
+from chehili.features.extract import cube_path
+from chehili.features.sampling import predictor_month
+from chehili.geo.grid import Grid, read_raster
 
 
 def feature_frame(

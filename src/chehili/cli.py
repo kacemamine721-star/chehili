@@ -1,4 +1,4 @@
-"""Command line: `tn-wildfire <command>`. Each command reads configs/*.yaml and writes under data/ or outputs/."""
+"""Command line: `chehili <command>`. Each command reads configs/*.yaml and writes under data/ or outputs/."""
 
 from __future__ import annotations
 
@@ -9,19 +9,30 @@ from pathlib import Path
 
 import typer
 
-from tn_wildfire.settings import get_settings, load_config, setup_logging
+from chehili.settings import get_settings, load_config, setup_logging
 
 app = typer.Typer(add_completion=False, no_args_is_help=True)
-log = logging.getLogger("tn_wildfire")
+log = logging.getLogger("chehili")
 
 
 def _grid():
-    from tn_wildfire.geo.grid import Grid
+    from chehili.geo.grid import Grid
 
-    return Grid.from_config(load_config("region"))
+    return Grid.from_config(_region())
+
+
+def _region() -> dict:
+    """Study area and grid of the selected model config (`region: <configs name>`, default configs/region.yaml)."""
+    return load_config(_mcfg().get("region", "region"))
 
 
 def _data(*parts: str) -> Path:
+    """Files of the selected region: data/[<data_subdir>/]... Regions never share rasters or fire files."""
+    return get_settings().data_dir.joinpath(_region().get("data_subdir") or "", *parts)
+
+
+def _shared(*parts: str) -> Path:
+    """Files that do not depend on the region (country-wide deliveries and archives)."""
     return get_settings().data_dir.joinpath(*parts)
 
 
@@ -55,11 +66,11 @@ def main(
 @app.command()
 def static() -> None:
     """Download static predictors to data/cube/static_250m.tif."""
-    from tn_wildfire.data import gee
+    from chehili.data import gee
 
     gee.init()
     gee.download(
-        gee.static_image(_grid()),
+        gee.static_image(_grid(), _region()),
         _grid(),
         gee.STATIC_BANDS,
         _data("cube", "static_250m.tif"),
@@ -78,10 +89,11 @@ def cube(
     overwrite: bool = False,
 ) -> None:
     """Download monthly predictor stacks data/cube/cube_YYYY_MM.tif (incomplete months are refused)."""
-    from tn_wildfire.data import gee
+    from chehili.data import gee
 
     gee.init()
     grid = _grid()
+    veg = _region().get("vegetation_past_only")
     keep = {int(m) for m in months.split(",")}
     y0, m0 = map(int, start.split("-"))
     y1, m1 = map(int, end.split("-"))
@@ -98,7 +110,7 @@ def cube(
         if out.exists() and not overwrite:
             return f"{y}-{m:02d} exists"
         gee.assert_month_complete(y, m)
-        gee.download(gee.monthly_image(y, m), grid, gee.MONTHLY_BANDS, out)
+        gee.download(gee.monthly_image(y, m, veg), grid, gee.MONTHLY_BANDS, out)
         return f"{y}-{m:02d} done"
 
     failures = []
@@ -118,7 +130,7 @@ def cube(
 @app.command()
 def burned(years: str = "2020,2021,2022,2023,2024,2025,2026", product: str = "modis") -> None:
     """Monthly burned flags (May-Oct) from MCD64A1 (modis) or VNP64A1 (viirs) -> data/cube/burned[_viirs]_YYYY.tif."""
-    from tn_wildfire.data import gee
+    from chehili.data import gee
 
     gee.init()
     grid = _grid()
@@ -144,7 +156,7 @@ def firms(workers: int = 2, overwrite: bool = False) -> None:
     """Download FIRMS VIIRS hotspots (SP archive, then NRT for the not-yet-reprocessed period)."""
     import pandas as pd
 
-    from tn_wildfire.data import firms as fm
+    from chehili.data import firms as fm
 
     cfg = load_config("datasets")["firms"]
     bbox = _grid().lonlat_bbox(cfg["bbox_margin_deg"])
@@ -188,7 +200,7 @@ def firms(workers: int = 2, overwrite: bool = False) -> None:
 @app.command("firms-archive")
 def firms_archive() -> None:
     """FIRMS yearly country archive (VIIRS S-NPP SP, no MAP_KEY) clipped to the grid -> data/raw/firms/archive/."""
-    from tn_wildfire.data import firms as fm
+    from chehili.data import firms as fm
 
     cfg = load_config("datasets")
     a = cfg["firms_archive"]
@@ -211,9 +223,9 @@ def effis_burned(download: bool = True) -> None:
     import pandas as pd
     from shapely.geometry import box
 
-    from tn_wildfire.data import effis as ef
-    from tn_wildfire.geo.regions import load_governorates
-    from tn_wildfire.viz import figures as fg
+    from chehili.data import effis as ef
+    from chehili.geo.regions import load_governorates
+    from chehili.viz import figures as fg
 
     cfg = load_config("datasets")["effis"]
     ck = cfg["check"]
@@ -223,7 +235,7 @@ def effis_burned(download: bool = True) -> None:
         ef.download_burnt_areas(cfg["wfs"], cfg["layer"], grid.lonlat_bbox(cfg["bbox_margin_deg"]), raw)
     parts = [ef.load_burnt_areas(raw, grid.crs, source="wfs")]
     for req in cfg.get("requests", []):
-        p = _data("raw", req["path"])
+        p = _shared("raw", req["path"])
         if not p.exists():
             raise FileNotFoundError(f"EFFIS delivery listed in configs/datasets.yaml is missing: {p}")
         parts.append(ef.load_burnt_areas(p, grid.crs, source=req["label"]))
@@ -308,6 +320,17 @@ def effis_burned(download: bool = True) -> None:
              len(ge30), rate30, off30, credible)
 
 
+def _firms_files(specs: list[dict]) -> list[tuple]:
+    """(path, from, to) of every FIRMS file matching the config entries; a pattern without a file is an error."""
+    files = []
+    for spec in specs:
+        found = sorted(_data("raw", "firms").glob(spec["glob"]))
+        if not found:
+            raise FileNotFoundError(f"no FIRMS file matches {spec['glob']} (run `firms` / `firms-archive`)")
+        files += [(p, spec.get("from"), spec.get("to")) for p in found]
+    return files
+
+
 @app.command()
 def events() -> None:
     """Filter hotspots and group them into fire events -> data/interim/[<version>/]{hotspots,events}.parquet.
@@ -316,16 +339,11 @@ def events() -> None:
     """
     import numpy as np
 
-    from tn_wildfire.data import firms as fm
+    from chehili.data import firms as fm
 
     grid = _grid()
     lab = load_config("datasets")["labels"]
-    files = []
-    for spec in _mcfg()["labels"]["firms_files"]:
-        found = sorted(_data("raw", "firms").glob(spec["glob"]))
-        if not found:
-            raise FileNotFoundError(f"no FIRMS file matches {spec['glob']} (run `firms` / `firms-archive`)")
-        files += [(p, spec.get("from"), spec.get("to")) for p in found]
+    files = _firms_files(_mcfg()["labels"]["firms_files"])
     log.info("FIRMS files: %s", [(p.name, a, b) for p, a, b in files])
     hot = fm.load_hotspots(files)
     years = _mcfg()["labels"]["years"]
@@ -362,13 +380,33 @@ def events() -> None:
 # local layers
 # --------------------------------------------------------------------------------------------------------
 def _static():
-    from tn_wildfire.geo.grid import read_raster
+    """Static layers. With `forest.landcover_year` in the region, every land-cover fraction comes from that year."""
+    from chehili.geo.grid import read_raster
 
-    return read_raster(_data("cube", "static_250m.tif"), _grid())
+    st, names = read_raster(_data("cube", "static_250m.tif"), _grid())
+    year = _region()["forest"].get("landcover_year")
+    if year:
+        lc, bands = read_raster(_data("cube", f"landcover_{year}_250m.tif"), _grid())
+        for i, n in enumerate(bands):
+            st[names.index(n)] = lc[i]
+    return st, names
+
+
+@app.command()
+def landcover() -> None:
+    """Land-cover fractions of the region's `forest.landcover_year` -> data/cube/landcover_YYYY_250m.tif."""
+    from chehili.data import gee
+
+    year = _region()["forest"].get("landcover_year")
+    if not year:
+        raise typer.BadParameter("this region uses WorldCover (no forest.landcover_year)")
+    gee.init()
+    out = _data("cube", f"landcover_{year}_250m.tif")
+    gee.download(gee.landcover_image(_grid(), year), _grid(), gee.LANDCOVER_BANDS, out, chunk=3, tile=256, workers=6)
 
 
 def _extra() -> dict:
-    from tn_wildfire.geo.grid import read_raster
+    from chehili.geo.grid import read_raster
 
     arr, names = read_raster(_data("cube", "distances_250m.tif"), _grid())
     return {n: arr[i] for i, n in enumerate(names)}
@@ -379,12 +417,12 @@ def distances() -> None:
     """Distance to OSM roads, cropland and built-up (m) -> data/cube/distances_250m.tif."""
     import numpy as np
 
-    from tn_wildfire.data import osm
-    from tn_wildfire.geo.grid import write_raster
+    from chehili.data import osm
+    from chehili.geo.grid import write_raster
 
     grid = _grid()
     cfg = load_config("datasets")["osm"]
-    z = osm.download_geofabrik(cfg["url"], _data("raw", "osm", "tunisia-latest-free.shp.zip"))
+    z = osm.download_geofabrik(cfg["url"], _shared("raw", "osm", "tunisia-latest-free.shp.zip"))
     road = osm.road_distance(z, cfg["road_layer"], grid, cfg["raster_cell"])
     st, names = _static()
     crop = osm.class_distance(st[names.index("frac_crop")], grid.cell)
@@ -406,8 +444,8 @@ def climatology(years: str | None = None, months: str = "4,5,6,7,8,9") -> None:
     """
     import numpy as np
 
-    from tn_wildfire.features.extract import cube_path
-    from tn_wildfire.geo.grid import read_raster, write_raster
+    from chehili.features.extract import cube_path
+    from chehili.geo.grid import read_raster, write_raster
 
     grid = _grid()
     ys = [int(v) for v in years.split(",")] if years else _mcfg()["split"]["train_years"]
@@ -436,10 +474,10 @@ def _fire_and_hotspots():
     """Forest mask, fire samples and hotspots (x, y, year) of the selected model version."""
     import pandas as pd
 
-    from tn_wildfire.features import sampling as fs
+    from chehili.features import sampling as fs
 
     grid = _grid()
-    region, lab = load_config("region"), load_config("datasets")["labels"]
+    region, lab = _region(), load_config("datasets")["labels"]
     st, names = _static()
     mask = fs.forest_cells(st, names, region["forest"]["min_fraction"])
     ev = pd.read_parquet(_interim("events.parquet"))
@@ -451,7 +489,7 @@ def _fire_and_hotspots():
 
 
 def _nonfire(fires, mask, hot, ratio, buffer_m, seed, scope=None, month_matching=None, splits=None):
-    from tn_wildfire.features import sampling as fs
+    from chehili.features import sampling as fs
 
     mcfg, lab = _mcfg(), load_config("datasets")["labels"]
     sc = mcfg["sampling"]
@@ -474,7 +512,7 @@ def _build_samples(ratio: int, buffer_m: float):
     """Fire samples + non-fire samples (given ratio and buffer) with their predictors extracted."""
     import pandas as pd
 
-    from tn_wildfire.features import extract as fx
+    from chehili.features import extract as fx
 
     mask, fires, hot = _fire_and_hotspots()
     neg = _nonfire(fires, mask, hot, ratio, buffer_m, _mcfg()["seed"])
@@ -489,7 +527,7 @@ def samples() -> None:
     """Build fire / non-fire samples with predictors -> data/interim/samples.parquet (+ samples_static)."""
     import numpy as np
 
-    from tn_wildfire.geo.grid import read_raster
+    from chehili.geo.grid import read_raster
 
     grid = _grid()
     mcfg = _mcfg()
@@ -515,7 +553,7 @@ def samples() -> None:
 
 
 def _panel(mask):
-    from tn_wildfire.features.panel import ForestPanel
+    from chehili.features.panel import ForestPanel
 
     st, names = _static()
     return ForestPanel(_grid(), mask, st, names, _data("cube"), _extra())
@@ -542,10 +580,10 @@ def train(version: str | None = typer.Option(None, help="model version / output 
     import joblib
     import pandas as pd
 
-    from tn_wildfire import __version__
-    from tn_wildfire.data.gee import MONTHLY_BANDS
-    from tn_wildfire.features.extract import predictor_columns
-    from tn_wildfire.models import experiment
+    from chehili import __version__
+    from chehili.data.gee import MONTHLY_BANDS
+    from chehili.features.extract import predictor_columns
+    from chehili.models import experiment
 
     cfg = _mcfg()
     df = pd.read_parquet(_interim("samples.parquet"))
@@ -572,7 +610,8 @@ def train(version: str | None = typer.Option(None, help="model version / output 
         "version": version,
         "features": res["features"],
         "train_years": cfg["split"]["train_years"],
-        "grid": load_config("region")["grid"],
+        "region": _region()["name"],
+        "grid": _region()["grid"],
         "tuned_params": {n: res["models"][n]["tuned_params"] for n in models},
     }
     (reg / "metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
@@ -587,7 +626,7 @@ def benchmark(version: str | None = None) -> None:
 
     import pandas as pd
 
-    from tn_wildfire.models import benchmark as bm
+    from chehili.models import benchmark as bm
 
     rep = get_settings().outputs_dir
     main = json.loads((rep / "metrics" / f"{version}.json").read_text(encoding="utf-8"))
@@ -607,7 +646,7 @@ def sensitivity(version: str | None = None) -> None:
 
     import pandas as pd
 
-    from tn_wildfire.models import sensitivity as sv
+    from chehili.models import sensitivity as sv
 
     cfg, rep = _mcfg(), get_settings().outputs_dir
     feats = json.loads((rep / "metrics" / f"{version}.json").read_text(encoding="utf-8"))["features"]
@@ -648,11 +687,11 @@ def sensitivity_mc(
 
     import pandas as pd
 
-    from tn_wildfire.data.gee import MONTHLY_BANDS
-    from tn_wildfire.features.extract import predictor_columns
-    from tn_wildfire.features.screening import screen
-    from tn_wildfire.models import sensitivity_mc as smc
-    from tn_wildfire.viz import figures as fg
+    from chehili.data.gee import MONTHLY_BANDS
+    from chehili.features.extract import predictor_columns
+    from chehili.features.screening import screen
+    from chehili.models import sensitivity_mc as smc
+    from chehili.viz import figures as fg
 
     cfg, rep = _mcfg(), get_settings().outputs_dir
     sc, scfg = cfg["sampling"], cfg.get("sensitivity", {})
@@ -755,6 +794,171 @@ def sensitivity_mc(
 
 
 @app.command()
+def forward(version: str | None = None, n_draws: int | None = None) -> None:
+    """Forward-chaining validation (D-020): every year 2016-2025 predicted from the earlier years only.
+
+    Writes outputs/metrics/<version>_forward.json, tables/<version>_forward{,_years}.csv and
+    figures/<version>_forward.png.
+    """
+    version = version or _mcfg()["version"]
+    import json
+
+    import numpy as np
+    import pandas as pd
+
+    from chehili.data.gee import MONTHLY_BANDS
+    from chehili.features.extract import predictor_columns
+    from chehili.models import forward as fw
+    from chehili.viz import figures as fg
+
+    cfg, rep, grid = _mcfg(), get_settings().outputs_dir, _grid()
+    f, sc = cfg["forward"], cfg["sampling"]
+    season = load_config("datasets")["labels"]["season_months"]
+    mask, fires, hot = _fire_and_hotspots()
+    panel = _panel(mask)
+    _, names = _static()
+    cand = predictor_columns(names, MONTHLY_BANDS, list(_extra().keys()))
+
+    def build_train(train_years, _test_year, draw):
+        pos = fires[fires["year"].isin(train_years)]
+        neg = _nonfire(pos, mask, hot, sc["ratio"], sc["buffer_m"], cfg["seed"] + draw, scope="split",
+                       splits=[train_years])
+        return with_history(panel.frame(pd.concat([pos, neg], ignore_index=True)))
+
+    def build_population(year):
+        frac = cfg["evaluation"]["population_nonfire_fraction"]
+        return with_history(panel.population(fires, [year], season, frac, cfg["seed"]))
+
+    def cell_xy(cell_id):
+        return np.c_[grid.center_xy(*grid.rowcol_from_id(cell_id))]
+
+    def with_history(df):
+        if f.get("fire_history"):
+            df["past_fires"] = fw.fire_history(
+                cell_xy(fires["cell_id"].to_numpy()), fires["year"].to_numpy(), cell_xy(df["cell_id"].to_numpy()),
+                df["year"].to_numpy(), f["density_bandwidth_m"],
+            )
+        return df
+
+    if f.get("fire_history"):
+        cand = [*cand, "past_fires"]
+
+    rows, folds = fw.run(
+        fw.make_folds(cfg["labels"]["years"], f["first_test_year"], f["last_test_year"]),
+        build_train, build_population, cell_xy, cand, cfg, list(cfg["baseline_models"]),
+        n_draws or f["n_draws"], f["drop_groups"], f["density_bandwidth_m"],
+    )
+    summ = fw.summarise(rows, f["bootstrap"], cfg["seed"])
+    for d in ("metrics", "tables", "figures"):
+        (rep / d).mkdir(parents=True, exist_ok=True)
+    rows.to_csv(rep / "tables" / f"{version}_forward_years.csv", index=False)
+    summ.to_csv(rep / "tables" / f"{version}_forward.csv", index=False)
+    res = {"version": version, "n_draws": n_draws or f["n_draws"], "folds": folds,
+           "n_test_fires": int(sum(m["n_test_fire"] for m in folds)),
+           "summary": json.loads(summ.to_json(orient="records"))}
+    (rep / "metrics" / f"{version}_forward.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
+    fg.fig_forward(rows, summ, rep / "figures" / f"{version}_forward.png")
+    log.info("forward chaining, fire-weighted mean over years:\n%s", summ.round(3).to_string(index=False))
+
+
+@app.command()
+def progressions() -> None:
+    """Past fires seen often enough by VIIRS to test a spread model (D-021). Needs `effis-burned`.
+
+    Writes data/interim/progression_{fires,steps}.parquet, outputs/tables/progression_{fires,steps}.csv and
+    outputs/metrics/progression.json.
+    """
+    import json
+
+    import geopandas as gpd
+    import numpy as np
+
+    from chehili.data import firms as fm
+    from chehili.spread import progression as pg
+
+    cfg, grid, rep = load_config("spread")["progression"], _grid(), get_settings().outputs_dir
+    sub = _region().get("data_subdir")
+    stem = f"{sub}_progression" if sub else "progression"
+    hot = fm.filter_hotspots(fm.load_hotspots(_firms_files(cfg["firms_files"])))
+    hot["x"], hot["y"] = grid.to_xy(hot["longitude"].to_numpy(), hot["latitude"].to_numpy())
+    ba = gpd.read_parquet(_interim("effis_burnt_areas.parquet"))
+    ba = ba[ba["checkable"]]  # inside the S-NPP record
+    fires, steps = pg.build(ba, hot, cfg, cfg["test_years"])
+    st, names = _static()
+    c = fires.geometry.representative_point()
+    r, k = grid.rowcol(c.x.to_numpy(), c.y.to_numpy())
+    gid = np.where(r >= 0, st[names.index("gov_id")][r, k], 0)
+    govs = _region()["boundaries"]["points"]
+    fires["governorate"] = [list(govs)[int(g) - 1] if np.isfinite(g) and g > 0 else None for g in gid]
+    fires.to_parquet(_data("interim", "progression_fires.parquet"))
+    steps.to_parquet(_data("interim", "progression_steps.parquet"))
+    for d in ("tables", "metrics"):
+        (rep / d).mkdir(parents=True, exist_ok=True)
+    fires.drop(columns="geometry").round(3).to_csv(rep / "tables" / f"{stem}_fires.csv", index=False)
+    steps.round(2).to_csv(rep / "tables" / f"{stem}_steps.csv", index=False)
+    counts = fires.groupby(["country", "role", "tier"]).agg(n=("area_ha", "size"), area_ha=("area_ha", "sum"))
+    res = {"rule": {k: v for k, v in cfg.items() if k != "firms_files"}, "n_fires": len(fires),
+           "n_steps": len(steps), "by_country_role_tier": json.loads(counts.reset_index().to_json(orient="records"))}
+    (rep / "metrics" / f"{stem}.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
+    log.info("progressions:\n%s", counts.to_string())
+
+
+@app.command("burn-scars")
+def burn_scars(sensor: str = "s2", tiers: str = "A", workers: int = 4, limit: int = 0) -> None:
+    """Burn scars at 20 m (s2) or 30 m (landsat) of the Tunisian fires of `progressions` (D-029).
+
+    Writes data/<region>/scars/<sensor>/<effis_id>.tif (dNBR, severity), scars_<sensor>.gpkg and
+    outputs/tables/<region>_scars_<sensor>.csv. Fires already downloaded are not downloaded again.
+    """
+    import geopandas as gpd
+    import numpy as np
+    import pandas as pd
+
+    from chehili.data import gee
+    from chehili.geo.grid import read_raster, write_raster
+    from chehili.spread import scars as sc
+
+    cfg, crs = load_config("scars"), _grid().crs
+    s = cfg["sensors"][sensor]
+    f = gpd.read_parquet(_interim("progression_fires.parquet")).to_crs(crs)
+    f = f[(f["country"] == "TN") & f["tier"].isin(tiers.split(",")) & (f["fire_date"].dt.year >= s["first_year"])]
+    f = f.head(limit) if limit else f
+    out = _data("scars", sensor)
+    (out / "raw").mkdir(parents=True, exist_ok=True)
+    gee.init()
+
+    def job(fire):
+        grid = sc.fire_grid(fire.geometry, crs, s["cell"], cfg["margin_m"])
+        raw = out / "raw" / f"{fire.effis_id}.tif"
+        if not raw.exists():
+            img = sc.image(grid, *sc.windows(fire, cfg["window_days"]), sensor, cfg)
+            gee.download(img, grid, sc.BANDS, raw, chunk=4, tile=512, workers=2)
+        stack, _ = read_raster(raw, grid)
+        dnbr, sev, row = sc.measure(fire, stack, grid, cfg)
+        write_raster(out / f"{fire.effis_id}.tif", grid, np.stack([dnbr, sev.astype("float32")]),
+                     band_names=["dnbr", "severity"])
+        return row, sc.polygon(sev, grid, fire.effis_id)
+
+    rows, polys, failed = [], [], []
+    with ThreadPoolExecutor(workers) as ex:
+        futs = {ex.submit(job, fire): fire.effis_id for fire in f.itertuples()}
+        for k in as_completed(futs):
+            try:
+                row, poly = k.result()
+                rows.append(row)
+                polys.append(poly)
+            except Exception as e:  # reported below, never replaced by an empty scar
+                failed.append(futs[k])
+                log.error("scar %s failed: %s", futs[k], e)
+    t = pd.DataFrame(rows).sort_values("fire_date")
+    gpd.GeoDataFrame(pd.concat(polys), crs=crs).merge(t, on="effis_id").to_file(
+        _data("scars", f"scars_{sensor}.gpkg"), driver="GPKG")
+    tab = get_settings().outputs_dir / "tables" / f"{_region().get('data_subdir') or 'north5'}_scars_{sensor}.csv"
+    t.to_csv(tab, index=False)
+    log.info("%d scars, %d failed %s\n%s", len(t), len(failed), failed, t.round(2).to_string(index=False))
+
+
+@app.command()
 def export(version: str | None = None) -> None:
     """Hand-in bundle: sample tables as CSV, season GeoTIFFs, package versions -> outputs/deliverables/."""
     version = version or _mcfg()["version"]
@@ -795,8 +999,8 @@ def maps(version: str | None = None, years: str = "2020,2021,2022,2023,2024,2025
     import joblib
     import numpy as np
 
-    from tn_wildfire.geo.grid import read_raster, write_raster
-    from tn_wildfire.maps import predict as mp
+    from chehili.geo.grid import read_raster, write_raster
+    from chehili.maps import predict as mp
 
     grid = _grid()
     reg = _data("registry", version)
@@ -877,10 +1081,10 @@ def boundaries() -> None:
     """Governorate polygons (geoBoundaries ADM1 via Earth Engine) -> data/raw/governorates.geojson."""
     import json
 
-    from tn_wildfire.data import gee
+    from chehili.data import gee
 
     gee.init(get_settings().require("ee_project"))
-    fc = gee.governorates().map(lambda f: f.simplify(50))
+    fc = gee.governorates(_region()).map(lambda f: f.simplify(50))
     out = _data("raw", "governorates.geojson")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(fc.getInfo()), encoding="utf-8")
@@ -900,9 +1104,9 @@ def figures(version: str | None = None, map_year: int = 2025) -> None:
     import numpy as np
     import pandas as pd
 
-    from tn_wildfire.geo.grid import read_raster
-    from tn_wildfire.geo.regions import load_governorates
-    from tn_wildfire.viz import figures as fg
+    from chehili.geo.grid import read_raster
+    from chehili.geo.regions import load_governorates
+    from chehili.viz import figures as fg
 
     grid, rep = _grid(), get_settings().outputs_dir
     figs = rep / "figures" if version == "susceptibility" else rep / "figures" / version
@@ -953,6 +1157,63 @@ def figures(version: str | None = None, map_year: int = 2025) -> None:
 # --------------------------------------------------------------------------------------------------------
 # fire behaviour (Phase B/C): weather of the fire days, Rothermel global sensitivity analysis
 # --------------------------------------------------------------------------------------------------------
+@app.command()
+def weather(workers: int = 6) -> None:
+    """Daily ERA5-Land weather for the Fire Weather Index -> data/[<region>/]weather/era5land_YYYY.npz."""
+    from chehili.danger import weather as wx
+    from chehili.data import gee
+
+    gee.init()
+    wx.download(_grid().lonlat_bbox(0), load_config("danger")["weather"], _data("weather"), workers)
+
+
+@app.command("daily-danger")
+def daily_danger() -> None:
+    """Daily danger baselines on 1 km blocks in forward chaining (D-027). Needs `weather`, `events`, `cube`.
+
+    Writes outputs/metrics/<version>_daily.json and tables/<version>_daily{,_years}.csv.
+    """
+    import json
+
+    import pandas as pd
+
+    from chehili.danger import daily as dd
+    from chehili.danger import weather as wx
+    from chehili.models.forward import summarise
+
+    cfg, grid, rep = load_config("danger")["daily"], _grid(), get_settings().outputs_dir
+    version, season = _mcfg()["version"], load_config("datasets")["labels"]["season_months"]
+    mask, _, _ = _fire_and_hotspots()
+    ev = pd.read_parquet(_interim("events.parquet"))
+    ev = ev[(ev["cell_id"] >= 0) & ev["year"].between(*cfg["years"])]
+    r, c = grid.rowcol_from_id(ev["cell_id"].to_numpy())
+    ev = ev[mask[r, c]]  # every forest fire start, not one per cell-month
+    st, names = _static()
+    layers = {**{n: st[i] for i, n in enumerate(names)}, **_extra()}
+    layers = {n: layers[n] for n in dd.STATIC}
+    blocks = dd.make_blocks(grid, mask, layers, cfg["block"])
+    years = range(cfg["years"][0], cfg["years"][1] + 1)
+    data = dd.Daily(grid, blocks, wx.load(_data("weather")), _data("cube"), years, season)
+    fires = dd.fire_block_days(ev, blocks, grid, data.days, cfg)
+    rows, calib = dd.run(data, fires, season, cfg)
+    big = rows["metric"].str.endswith("_big")
+    summ = pd.concat([
+        summarise(rows[~big], cfg["bootstrap"], cfg["seed"], dd.REFERENCES),
+        summarise(rows[big & (rows["n_big"] > 0)], cfg["bootstrap"], cfg["seed"], dd.REFERENCES, "n_big"),
+    ], ignore_index=True)
+    for d in ("metrics", "tables"):
+        (rep / d).mkdir(parents=True, exist_ok=True)
+    rows.to_csv(rep / "tables" / f"{version}_daily_years.csv", index=False)
+    summ.to_csv(rep / "tables" / f"{version}_daily.csv", index=False)
+    n = rows.groupby("test_year")[["n_fire", "n_big"]].first()
+    res = {"version": version, "blocks": len(blocks.cells), "farthest_weather_cell_km": data.max_weather_km,
+           "fires_per_year": n.to_dict(), "summary": json.loads(summ.to_json(orient="records")),
+           "expected_vs_observed": calib.to_dict(orient="records")}
+    (rep / "metrics" / f"{version}_daily.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
+    cols = ["metric", "scorer", "mean", "lo", "hi", *[c for c in summ if c.startswith("vs_")]]
+    log.info("daily danger:\n%s", summ[cols].round(3).to_string(index=False))
+
+
 @app.command("fire-weather")
 def fire_weather() -> None:
     """ERA5-Land hourly weather at forest fire starts (training years) and at random forest cell-days.
@@ -963,8 +1224,8 @@ def fire_weather() -> None:
     import numpy as np
     import pandas as pd
 
-    from tn_wildfire.data import gee
-    from tn_wildfire.spread import moisture as mo
+    from chehili.data import gee
+    from chehili.spread import moisture as mo
 
     cfg = load_config("spread")["fire_weather"]
     season = load_config("datasets")["labels"]["season_months"]
@@ -1013,7 +1274,7 @@ def fire_weather() -> None:
 
 def _gsa_one(code: str, spec: dict, empirical: dict, wx_fire, slope) -> dict:
     """One fuel model: Morris, Sobol, observed-condition percentiles (runs in a worker process)."""
-    from tn_wildfire.spread import gsa
+    from chehili.spread import gsa
 
     factors = gsa.build_factors(spec["factors"], empirical)
     m = gsa.SurfaceFire(code)
@@ -1038,7 +1299,7 @@ def spread_gsa(workers: int = 4, sobol_n: int | None = None) -> None:
     import numpy as np
     import pandas as pd
 
-    from tn_wildfire.viz import figures as fg
+    from chehili.viz import figures as fg
 
     spec = dict(load_config("spread")["gsa"])
     if sobol_n:

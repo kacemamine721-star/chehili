@@ -68,7 +68,7 @@ class SurfaceFire:
         load_factor, depth_factor. Returns spread_rate_m_min, flame_length_m, fireline_intensity_kw_m."""
         import copy
 
-        from tn_wildfire.spread.moisture import wind_20ft_from_10m
+        from chehili.spread.moisture import wind_20ft_from_10m
 
         n = len(next(iter(x.values())))
         ros, fl, fi = np.empty(n), np.empty(n), np.empty(n)

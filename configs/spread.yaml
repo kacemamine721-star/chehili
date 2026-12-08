@@ -30,3 +30,24 @@ gsa:
     live_woody_pct: {dist: uniform, min: 50, max: 150}        # summer LFMC of Mediterranean shrubs
     load_factor: {dist: uniform, min: 0.5, max: 1.5}          # all fuel loads x factor (fuel model uncertainty)
     depth_factor: {dist: uniform, min: 0.5, max: 1.5}         # fuel bed depth x factor
+
+# Observed fire progressions (plan B1, D-021): EFFIS final perimeters x VIIRS detections per overpass.
+progression:
+  # Every VIIRS satellite on disk: the goal is the number of looks at a fire, not a homogeneous count over years
+  # (NOAA-20 files start in 2020, so earlier fires have about half the overpasses).
+  firms_files:
+    - {glob: "archive/VIIRS_SNPP_SP_2012_2025.csv"}
+    - {glob: "VIIRS_SNPP_SP.csv", from: "2026-01-01"}
+    - {glob: "VIIRS_NOAA20_SP.csv"}
+    - {glob: "VIIRS_*_NRT.csv"}
+  min_area_ha: 200             # about 14 VIIRS pixels
+  min_wildland_pct: 50         # EFFIS land-cover shares: forest, sclerophyllous, transitional, other natural
+  buffer_m: 375
+  days_before: 1
+  days_after: 3
+  overpass_gap_min: 30
+  growth_share: 0.05           # a growth step adds at least this share of the final perimeter
+  tiers:
+    A: {growth_steps: 4, seen_share: 0.6}
+    B: {growth_steps: 2, seen_share: 0.3}
+  test_years: [2026]           # never used for calibration (plan B5)

@@ -16,8 +16,8 @@ from pathlib import Path
 import numpy as np
 import requests
 
-from tn_wildfire.geo.grid import Grid, write_raster
-from tn_wildfire.settings import get_settings, load_config
+from chehili.geo.grid import Grid, write_raster
+from chehili.settings import get_settings, load_config
 
 log = logging.getLogger(__name__)
 NODATA = -9999.0
@@ -39,6 +39,15 @@ STATIC_BANDS = [
     "lc_major",
     "pop_log",
 ]
+# GLC_FCS30D classes behind each land-cover fraction (same names as the WorldCover ones in STATIC_BANDS)
+GLC_CLASSES = {
+    "frac_tree": [51, 52, 61, 62, 71, 72, 81, 82, 91, 92],
+    "frac_shrub": [120, 121, 122],
+    "frac_grass": [130, 140, 150, 152, 153],  # grassland and sparse vegetation
+    "frac_crop": [10, 11, 12, 20],
+    "frac_built": [190],
+}
+LANDCOVER_BANDS = [*GLC_CLASSES, "forest_frac"]
 MONTHLY_BANDS = [
     "t2m",
     "t2m_max",
@@ -69,11 +78,10 @@ def _ds() -> dict:
     return load_config("datasets")["ee"]
 
 
-def governorates():
+def governorates(region: dict):
     """FeatureCollection of the configured governorates, each with property gov_id = 1..n (config order)."""
     import ee
 
-    region = load_config("region")
     adm1 = ee.FeatureCollection(region["boundaries"]["collection"]).filter(
         ee.Filter.eq(region["boundaries"]["filter"]["property"], region["boundaries"]["filter"]["value"])
     )
@@ -87,7 +95,26 @@ def governorates():
 # --------------------------------------------------------------------------------------------------------
 # static predictors
 # --------------------------------------------------------------------------------------------------------
-def static_image(grid: Grid):
+def landcover_image(grid: Grid, year: int):
+    """GLC_FCS30D land-cover fractions (0-1) of one year, 2000-2022 (LANDCOVER_BANDS)."""
+    import ee
+
+    if not 2000 <= year <= 2022:
+        raise ValueError(f"GLC_FCS30D annual maps cover 2000-2022, not {year}")
+    col = ee.ImageCollection(_ds()["glc_fcs30d"])
+    m = col.mosaic().select(f"b{year - 1999}").setDefaultProjection(col.first().projection())
+    fr = [
+        m.remap(v, [1] * len(v), 0)
+        .toFloat()
+        .reduceResolution(ee.Reducer.mean(), maxPixels=1024)
+        .reproject(crs=grid.crs, crsTransform=grid.crs_transform)
+        .rename(k)
+        for k, v in GLC_CLASSES.items()
+    ]
+    return ee.Image.cat([*fr, fr[0].add(fr[1]).rename("forest_frac")])
+
+
+def static_image(grid: Grid, region: dict):
     """Static predictors (see STATIC_BANDS).
 
     elevation m, slope deg (computed at 30 m then averaged), northness/eastness = cos/sin(aspect),
@@ -102,7 +129,7 @@ def static_image(grid: Grid):
     def agg(img, reducer, max_px=1024):
         return img.reduceResolution(reducer, maxPixels=max_px).reproject(**target)
 
-    govs = governorates()
+    govs = governorates(region)
     aoi = ee.Image(0).paint(govs, 1).rename("aoi")
     gov_id = ee.Image(0).paint(govs, "gov_id").rename("gov_id")
 
@@ -212,7 +239,7 @@ def assert_month_complete(year: int, month: int) -> None:
         raise RuntimeError(f"{year}-{month:02d} incomplete: " + "; ".join(problems))
 
 
-def monthly_image(year: int, month: int):
+def monthly_image(year: int, month: int, past_only: dict | None = None):
     """Predictors for calendar month (year, month). Used as inputs for samples of the FOLLOWING month.
 
     t2m, t2m_max (degC): monthly mean of daily mean / daily max 2 m temperature (ERA5-Land).
@@ -224,6 +251,8 @@ def monthly_image(year: int, month: int):
     rain_wet (mm, Oct(y-1)..Mar(y)).
     lst_day (degC, MOD11A1, QC bits 0-1 <= 1), ndvi (MOD13Q1, SummaryQA <= 1), ndvi_anom (vs 2003-2019 same
     month), nbr ((NIR - SWIR2)/(NIR + SWIR2), MOD13Q1 b02/b07).
+    past_only ({baseline_years: n}, D-028): vegetation from composites that end inside the month, and ndvi_anom
+    against the n years before instead of 2003-2019.
     """
     import ee
 
@@ -310,14 +339,26 @@ def monthly_image(year: int, month: int):
         return ee.Image.cat([ndvi.rename("ndvi"), nbr.rename("nbr")]).updateMask(ok)
 
     vi_proj = vi_all.first().projection()
-    vi = vi_all.filterDate(start, end).map(vi_ok).mean()
-    ndvi_clim = (
-        vi_all.filter(ee.Filter.calendarRange(2003, 2019, "year"))
-        .filter(ee.Filter.calendarRange(month, month, "month"))
-        .map(vi_ok)
-        .select("ndvi")
-        .mean()
-    )
+    if past_only:
+        # D-028. A composite is stamped with its first day and covers 16 days: keep the last two that END inside
+        # the month, so no image of the sample month is used. Baseline: the same window in the years before.
+        s, e = ee.Date(end).advance(-47, "day"), ee.Date(end).advance(-15, "day")
+        vi = vi_all.filterDate(s, e).map(vi_ok).mean()
+        ndvi_clim = ee.ImageCollection(
+            [
+                vi_all.filterDate(s.advance(-k, "year"), e.advance(-k, "year")).map(vi_ok).select("ndvi").mean()
+                for k in range(1, past_only["baseline_years"] + 1)
+            ]
+        ).mean()
+    else:  # submitted version: month by first day, baseline 2003-2019
+        vi = vi_all.filterDate(start, end).map(vi_ok).mean()
+        ndvi_clim = (
+            vi_all.filter(ee.Filter.calendarRange(2003, 2019, "year"))
+            .filter(ee.Filter.calendarRange(month, month, "month"))
+            .map(vi_ok)
+            .select("ndvi")
+            .mean()
+        )
     vi_m = _fill_gaps(
         ee.Image.cat(
             [vi.select("ndvi"), vi.select("ndvi").subtract(ndvi_clim).rename("ndvi_anom"), vi.select("nbr")]

@@ -1,0 +1,17 @@
+# The main protocol (configs/model.yaml) on ten governorates. Same labels, split, sampling and models.
+extends: model
+version: north10
+interim_subdir: ""            # data/north10/interim already belongs to this version
+region: region_north10
+
+forward:
+  first_test_year: 2016
+  last_test_year: 2025
+  n_draws: 10
+  density_bandwidth_m: 5000
+  bootstrap: 5000
+  # predictor past_fires: kernel density of the fires of the years BEFORE the sample's own year, per year
+  fire_history: true
+  drop_groups:
+    fire_history: [past_fires]
+    late_population: [pop_log]   # WorldPop 2020 is the only layer left that is later than the first test years

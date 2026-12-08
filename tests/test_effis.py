@@ -9,7 +9,7 @@ import pytest
 gpd = pytest.importorskip("geopandas")
 from shapely.geometry import box, mapping  # noqa: E402
 
-from tn_wildfire.data import effis as ef  # noqa: E402
+from chehili.data import effis as ef  # noqa: E402
 
 CRS = "EPSG:32632"
 

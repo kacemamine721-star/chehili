@@ -1,0 +1,41 @@
+# Ten governorates of the north and the Dorsale (D-022, approved by the owner on 2026-12-08): the five of
+# configs/region.yaml plus the next five by burned forest area.
+extends: region
+name: northern_tunisia_10gov
+data_subdir: north10           # data/north10/{cube,raw,interim,maps,registry}
+
+boundaries:
+  collection: WM/geoLab/geoBoundaries/600/ADM1
+  filter: {property: shapeGroup, value: TUN}
+  # lon, lat (EPSG:4326), one point inside each; the first five keep their gov_id 1-5
+  points:
+    Jendouba: [8.753, 36.678]
+    Beja: [9.204, 36.746]
+    Le Kef: [8.725, 36.037]
+    Siliana: [9.358, 35.972]
+    Bizerte: [9.639, 37.037]
+    Kasserine: [8.858, 35.210]
+    Zaghouan: [10.047, 36.332]
+    Kairouan: [9.830, 35.582]
+    Nabeul: [10.711, 36.723]
+    Ben Arous: [10.211, 36.628]
+
+grid:
+  crs: EPSG:32632
+  cell: 250
+  # Same upper-left corner as configs/region.yaml, so the five-governorate grid is an exact subset (first 916
+  # rows, 760 columns). Bounds rounded outwards to 1 km (computed 2026-12-08 from geoBoundaries).
+  x0: 424000
+  y0: 4155000
+  width: 1068
+  height: 1296
+
+forest:
+  # Forest before the first fire season (D-025). A later map shows burned forest as grass and hides its fires.
+  # All land-cover fractions (mask, predictors, distances) come from this year, not from WorldCover 2021.
+  landcover_year: 2011           # GLC_FCS30D; forest classes 51-92, shrubland 120-122
+  min_fraction: 0.2
+
+# D-028: vegetation of the month before uses only 16-day composites that ended inside it, and the NDVI anomaly compares
+# with the 9 years before (2003-2011 for 2012), never with later years.
+vegetation_past_only: {baseline_years: 9}

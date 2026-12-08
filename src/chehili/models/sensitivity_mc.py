@@ -25,8 +25,8 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import average_precision_score, roc_auc_score
 
-from tn_wildfire.models.evaluate import capture_at_top, within_month_auc
-from tn_wildfire.models.train import make_model
+from chehili.models.evaluate import capture_at_top, within_month_auc
+from chehili.models.train import make_model
 
 log = logging.getLogger(__name__)
 

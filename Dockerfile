@@ -1,4 +1,4 @@
-# tn-wildfire: reproducible environment for the science pipeline (CLI, tests, notebooks).
+# chehili: reproducible environment for the science pipeline (CLI, tests, notebooks).
 # Data, outputs, configs and credentials are mounted at run time (see compose.yaml); the image holds code only.
 FROM ghcr.io/astral-sh/uv:0.13.9 AS uv
 
@@ -35,5 +35,5 @@ RUN --mount=type=cache,target=/root/.cache/uv \
  && chown -R app:app /app /home/app
 
 USER app
-ENTRYPOINT ["tn-wildfire"]
+ENTRYPOINT ["chehili"]
 CMD ["--help"]

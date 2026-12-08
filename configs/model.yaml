@@ -64,3 +64,16 @@ sensitivity:
     human: [pop_log, dist_road_m, dist_crop_m, dist_built_m]
     weather: [t2m, t2m_max, rh, vpd, hotdry_days, wind, swvl1, ssrd, precip, spi3, rain_wet, lst_day]
     vegetation: [ndvi, ndvi_anom, nbr]
+
+forward:
+  # Forward chaining (D-020): each test year is predicted by models fitted on all earlier years only.
+  # 2026 stays the untouched external year.
+  first_test_year: 2016
+  last_test_year: 2025
+  n_draws: 10                  # training non-fire draws per fold
+  density_bandwidth_m: 5000    # reference model: kernel density of past fires x month share (fixed a priori)
+  bootstrap: 5000              # resamples of whole test years
+  # Single-epoch layers (WorldCover 2021, WorldPop R2025A) know the state after the early test years; the
+  # folds are repeated without them to see whether that helps the scores.
+  drop_groups:
+    single_epoch_layers: [frac_tree, frac_shrub, frac_grass, frac_crop, frac_built, pop_log, dist_crop_m, dist_built_m]

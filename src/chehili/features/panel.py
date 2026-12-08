@@ -12,9 +12,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from tn_wildfire.features.extract import cube_path
-from tn_wildfire.features.sampling import predictor_month
-from tn_wildfire.geo.grid import Grid, read_raster
+from chehili.features.extract import cube_path
+from chehili.features.sampling import predictor_month
+from chehili.geo.grid import Grid, read_raster
 
 
 class ForestPanel:
@@ -54,7 +54,7 @@ class ForestPanel:
         if key not in self._monthly:
             path = cube_path(self.cube_dir, *key)
             if not path.exists():
-                raise FileNotFoundError(f"monthly predictors missing: {path} (run `tn-wildfire cube`)")
+                raise FileNotFoundError(f"monthly predictors missing: {path} (run `chehili cube`)")
             arr, names = read_raster(path, self.grid)
             if self.monthly_names is None:
                 self.monthly_names = list(names)

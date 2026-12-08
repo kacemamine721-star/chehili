@@ -63,15 +63,22 @@ def make_model(name: str, seed: int, params: dict | None = None) -> Pipeline:
 
 
 def tune(
-    name: str, x: pd.DataFrame, y: np.ndarray, years: np.ndarray, seed: int, base_params: dict | None = None
+    name: str, x: pd.DataFrame, y: np.ndarray, years: np.ndarray, seed: int, base_params: dict | None = None,
+    parallel: bool = False,
 ) -> tuple[Pipeline, dict, float]:
-    """Grid search with leave-one-year-out CV (ROC-AUC). Returns (refitted best model, params, mean CV AUC)."""
+    """Grid search with leave-one-year-out CV (ROC-AUC). Returns (refitted best model, params, mean CV AUC).
+
+    `parallel`: one process per grid fit with single-threaded models (same scores, much faster on small data).
+    """
+    model = make_model(name, seed, base_params)
+    if parallel and name != "mlp":
+        model.set_params(clf__n_jobs=1)
     gs = GridSearchCV(
-        make_model(name, seed, base_params),
+        model,
         PARAM_GRIDS[name],
         scoring="roc_auc",
         cv=LeaveOneGroupOut(),
-        n_jobs=1,
+        n_jobs=-1 if parallel else 1,
         refit=True,
     )
     gs.fit(x, y, groups=years)

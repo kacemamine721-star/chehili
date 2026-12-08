@@ -8,13 +8,13 @@ import numpy as np
 import pandas as pd
 
 from tests.fixtures import synthetic as syn
-from tn_wildfire.features import extract as fx
-from tn_wildfire.features import sampling as fs
-from tn_wildfire.geo.grid import read_raster
-from tn_wildfire.maps import predict as mp
-from tn_wildfire.models import experiment, train
-from tn_wildfire.settings import load_config
-from tn_wildfire.viz import tables
+from chehili.features import extract as fx
+from chehili.features import sampling as fs
+from chehili.geo.grid import read_raster
+from chehili.maps import predict as mp
+from chehili.models import experiment, train
+from chehili.settings import load_config
+from chehili.viz import tables
 
 YEARS = [2020, 2021, 2022, 2023, 2024, 2025, 2026]
 SEASON = [5, 6, 7, 8, 9, 10]
@@ -78,7 +78,7 @@ def test_protocol_end_to_end(tmp_path, monkeypatch):
     import geopandas as gpd
     from shapely.geometry import box
 
-    from tn_wildfire.viz import figures as fg
+    from chehili.viz import figures as fg
 
     x0, y0, x1, y1 = grid.bounds
     govs = gpd.GeoDataFrame(

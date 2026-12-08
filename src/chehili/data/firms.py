@@ -20,7 +20,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
-from tn_wildfire.settings import get_settings, load_config
+from chehili.settings import get_settings, load_config
 
 log = logging.getLogger(__name__)
 

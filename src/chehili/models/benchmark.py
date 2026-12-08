@@ -17,8 +17,8 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
 
-from tn_wildfire.models.evaluate import evaluate
-from tn_wildfire.models.train import loyo_oof
+from chehili.models.evaluate import evaluate
+from chehili.models.train import loyo_oof
 
 log = logging.getLogger(__name__)
 

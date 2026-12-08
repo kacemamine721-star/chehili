@@ -11,8 +11,8 @@ import logging
 
 import pandas as pd
 
-from tn_wildfire.models.evaluate import point_metrics
-from tn_wildfire.models.train import MODEL_NAMES, make_model
+from chehili.models.evaluate import point_metrics
+from chehili.models.train import MODEL_NAMES, make_model
 
 log = logging.getLogger(__name__)
 

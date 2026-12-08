@@ -8,8 +8,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from tn_wildfire.features.sampling import predictor_month
-from tn_wildfire.geo.grid import Grid, read_raster
+from chehili.features.sampling import predictor_month
+from chehili.geo.grid import Grid, read_raster
 
 log = logging.getLogger(__name__)
 
@@ -46,7 +46,7 @@ def extract(
     for (py, pm), g in df.groupby(["pred_year", "pred_month"]):
         path = cube_path(cube_dir, int(py), int(pm))
         if not path.exists():
-            raise FileNotFoundError(f"monthly predictors missing: {path} (run `tn-wildfire cube`)")
+            raise FileNotFoundError(f"monthly predictors missing: {path} (run `chehili cube`)")
         arr, names = read_raster(path, grid)
         gr, gc = grid.rowcol_from_id(g["cell_id"].to_numpy())
         vals = pd.DataFrame(arr[:, gr, gc].T, columns=names, index=g.index)

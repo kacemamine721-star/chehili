@@ -46,7 +46,7 @@ def download_burnt_areas(wfs: str, layer: str, bbox_lonlat: tuple[float, float, 
         "bbox": f"{lat0},{lon0},{lat1},{lon1},urn:ogc:def:crs:EPSG::4326",
         "outputformat": "application/json; subtype=geojson",
     }
-    r = requests.get(wfs, params=params, timeout=600, headers={"User-Agent": "tn-wildfire"})
+    r = requests.get(wfs, params=params, timeout=600, headers={"User-Agent": "chehili"})
     r.raise_for_status()
     try:
         d = r.json()

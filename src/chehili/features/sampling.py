@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 from scipy.spatial import cKDTree
 
-from tn_wildfire.geo.grid import Grid
+from chehili.geo.grid import Grid
 
 
 def forest_cells(static: np.ndarray, names: list[str], min_fraction: float) -> np.ndarray:

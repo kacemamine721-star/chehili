@@ -1,4 +1,4 @@
-"""tn-wildfire: wildfire susceptibility and spread modelling for Northern Tunisia."""
+"""chehili: wildfire susceptibility and spread modelling for Northern Tunisia."""
 
 import os as _os
 import sys as _sys

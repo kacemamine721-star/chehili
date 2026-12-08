@@ -14,15 +14,15 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 
-from tn_wildfire.features.screening import screen
-from tn_wildfire.models.evaluate import (
+from chehili.features.screening import screen
+from chehili.models.evaluate import (
     evaluate,
     f1_optimal_threshold,
     perm_importance,
     population_bootstrap,
     population_metrics,
 )
-from tn_wildfire.models.train import MODEL_NAMES, PARAM_GRIDS, loyo_oof, make_model, tune
+from chehili.models.train import MODEL_NAMES, PARAM_GRIDS, loyo_oof, make_model, tune
 
 log = logging.getLogger(__name__)
 

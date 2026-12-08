@@ -9,7 +9,7 @@ import numpy as np
 import requests
 from scipy.ndimage import distance_transform_edt
 
-from tn_wildfire.geo.grid import Grid
+from chehili.geo.grid import Grid
 
 log = logging.getLogger(__name__)
 

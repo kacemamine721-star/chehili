@@ -2709,7 +2709,7 @@ wheels = [
 ]
 
 [[package]]
-name = "tn-wildfire"
+name = "chehili"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

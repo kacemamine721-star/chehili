@@ -1,14 +1,16 @@
 # Usage (from the repository root):
 #   docker compose build
-#   docker compose run --rm tnw <command>          e.g. static, cube, firms, events, samples, train, maps, figures
-#   docker compose run --rm --entrypoint pytest tnw -q
+#   docker compose run --rm chehili <command>          e.g. static, cube, firms, events, samples, train, maps, figures
+#   docker compose run --rm --entrypoint pytest chehili -q
 #   docker compose --profile notebook up jupyter   -> http://localhost:8888 (token printed in the log)
 # Secrets come from .env (never baked into the image); Earth Engine uses the credentials created by
 # `earthengine authenticate` on the host, mounted read-only.
 
+name: chehili
+
 x-common: &common
   build: .
-  image: tn-wildfire:dev
+  image: chehili:dev
   env_file: .env
   volumes:
     - ./data:/app/data
@@ -17,11 +19,12 @@ x-common: &common
     - ./src:/app/src:ro            # live code (editable install), no rebuild needed after edits
     - ./tests:/app/tests:ro
     - ./notebooks:/app/notebooks
+    - ./assets:/app/assets
     - ./report:/app/report
     - ${EE_CREDENTIALS:-~/.config/earthengine/credentials}:/home/app/.config/earthengine/credentials:ro
 
 services:
-  tnw:
+  chehili:
     <<: *common
 
   jupyter:

@@ -1,7 +1,7 @@
 /**
- * tn-wildfire - Project 6 predictors (Earth Engine Code Editor version).
+ * chehili - Project 6 predictors (Earth Engine Code Editor version).
  *
- * Same definitions as src/tn_wildfire/data/gee.py (the Python package is the reference implementation;
+ * Same definitions as src/chehili/data/gee.py (the Python package is the reference implementation;
  * keep both in sync). Exports, on the fixed analysis grid (EPSG:32632, 250 m, configs/region.yaml):
  *   - static_250m   : aoi, gov_id, terrain, WorldCover fractions, forest_frac, lc_major, pop_log
  *   - cube_YYYY_MM  : 15 monthly predictors of one calendar month (used for samples of the NEXT month)
@@ -136,7 +136,7 @@ Map.addLayer(monthly(2022, 7).select('vpd'), {min: 1, max: 3, palette: ['ffffcc'
 Map.addLayer(ee.Image().paint(govs, 0, 2), {palette: ['000000']}, 'Governorates');
 
 function exportImage(img, name) {
-  Export.image.toDrive({image: img.unmask(-9999), description: name, folder: 'tn_wildfire', crs: CRS,
+  Export.image.toDrive({image: img.unmask(-9999), description: name, folder: 'chehili', crs: CRS,
     crsTransform: TRANSFORM, region: GRID, maxPixels: 1e9, fileFormat: 'GeoTIFF'});
 }
 exportImage(staticImg, 'static_250m');

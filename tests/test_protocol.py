@@ -10,14 +10,14 @@ import pytest
 from scipy.spatial import cKDTree
 
 from tests.fixtures import synthetic as syn
-from tn_wildfire.data import firms as fm
-from tn_wildfire.features import extract as fx
-from tn_wildfire.features import sampling as fs
-from tn_wildfire.features.panel import ForestPanel
-from tn_wildfire.geo.grid import read_raster
-from tn_wildfire.models import evaluate as ev
-from tn_wildfire.models import sensitivity_mc as smc
-from tn_wildfire.spread import moisture as mo
+from chehili.data import firms as fm
+from chehili.features import extract as fx
+from chehili.features import sampling as fs
+from chehili.features.panel import ForestPanel
+from chehili.geo.grid import read_raster
+from chehili.models import evaluate as ev
+from chehili.models import sensitivity_mc as smc
+from chehili.spread import moisture as mo
 
 YEARS = [2020, 2021, 2022, 2023, 2024, 2025]
 SEASON = [5, 6, 7, 8, 9, 10]
@@ -159,7 +159,7 @@ def test_moisture_formulas():
 def test_rothermel_gsa_small():
     pytest.importorskip("pyrothermel")
     pytest.importorskip("SALib")
-    from tn_wildfire.spread import gsa
+    from chehili.spread import gsa
 
     rng = np.random.default_rng(0)
     spec = {

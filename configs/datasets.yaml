@@ -56,6 +56,7 @@ ee:
   lst: MODIS/061/MOD11A1
   ndvi: MODIS/061/MOD13Q1
   worldcover: ESA/WorldCover/v200
+  glc_fcs30d: projects/sat-io/open-datasets/GLC-FCS30D/annual   # 30 m, bands b1..b23 = 2000..2022 (checked 2026-12-08)
   worldpop: WorldPop/GP/100m/R2025A/v1/pop   # GP/100m/pop is deprecated in the catalog
   dem: USGS/SRTMGL1_003
   burned: MODIS/061/MCD64A1

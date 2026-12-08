@@ -12,7 +12,7 @@ import pandas as pd
 from matplotlib.colors import BoundaryNorm, ListedColormap
 from sklearn.metrics import roc_curve
 
-from tn_wildfire.geo.grid import Grid
+from chehili.geo.grid import Grid
 
 mpl.rcParams.update(
     {
@@ -460,5 +460,37 @@ def fig_effis_check(ba, govs, grid: Grid, by_size: pd.DataFrame, out: Path,
     bx.grid(axis="y", alpha=0.3)
     bx.legend(loc="upper left", fontsize=9)
     bx.set_title("Independent confirmation by size class")
+    fig.tight_layout()
+    return _save(fig, out)
+
+
+def fig_forward(rows: pd.DataFrame, summ: pd.DataFrame, out: Path) -> Path:
+    """Forward chaining: within-month AUC per test year (left) and its mean with 95 % interval (right)."""
+    label = {**MODEL_LABEL, "past_fire_density": "Past-fire density", "weather_only_rf": "Weather only (RF)",
+             "month_only": "Month only"}
+    color = {**MODEL_COLOR, "past_fire_density": "#444444", "weather_only_rf": "#8a8a8a", "month_only": "#bdbdbd"}
+    r = rows[(rows["variant"] == "full") & (rows["metric"] == "within_month_auc")]
+    s = summ[(summ["variant"] == "full") & (summ["metric"] == "within_month_auc")].set_index("scorer")
+    fig, (a, b) = plt.subplots(1, 2, figsize=(13, 5), gridspec_kw={"width_ratios": [2.1, 1]})
+    for k in [k for k in label if k != "month_only"]:
+        g = r[r["scorer"] == k].sort_values("test_year")
+        a.plot(g["test_year"], g["value"], color=color[k], marker="o", ms=6, lw=2,
+               ls="-" if k in MODEL_LABEL else "--", label=label[k])
+    n = r.groupby("test_year")["n_fire"].first()
+    a.set_xticks(n.index, [f"{y}\n{v} fires" for y, v in n.items()], fontsize=10)
+    a.axhline(0.5, color="black", lw=0.8)
+    a.set_ylabel("Within-month ROC-AUC")
+    a.set_title("Each year predicted from earlier years only")
+    a.legend(frameon=False, ncol=2, loc="lower left", fontsize=11)
+    order = list(s.sort_values("mean").index)
+    for i, k in enumerate(order):
+        b.plot([s.loc[k, "lo"], s.loc[k, "hi"]], [i, i], color=color[k], lw=3)
+        b.plot(s.loc[k, "mean"], i, "o", color=color[k], ms=9)
+    b.set_yticks(range(len(order)), [label[k] for k in order])
+    b.axvline(0.5, color="black", lw=0.8)
+    b.set_xlabel("Fire-weighted mean, 95 % interval over years")
+    for ax in (a, b):
+        ax.spines[["top", "right"]].set_visible(False)
+        ax.grid(alpha=0.25)
     fig.tight_layout()
     return _save(fig, out)

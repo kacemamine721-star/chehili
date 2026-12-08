@@ -11,8 +11,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from tn_wildfire.data.gee import MONTHLY_BANDS, STATIC_BANDS
-from tn_wildfire.geo.grid import Grid, write_raster
+from chehili.data.gee import MONTHLY_BANDS, STATIC_BANDS
+from chehili.geo.grid import Grid, write_raster
 
 SEED = 42
 
@@ -67,9 +67,9 @@ def planted_events(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Events whose start cell is drawn with probability proportional to exp(2 * vpd of previous month).
 
-    Returns (events, hotspots) shaped like the outputs of `tn-wildfire events`.
+    Returns (events, hotspots) shaped like the outputs of `chehili events`.
     """
-    from tn_wildfire.geo.grid import read_raster
+    from chehili.geo.grid import read_raster
 
     rng = np.random.default_rng(seed)
     static, names = read_raster(cube_dir / "static_250m.tif", grid)

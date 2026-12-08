@@ -7,13 +7,13 @@ import pandas as pd
 import pytest
 
 from tests.fixtures import synthetic as syn
-from tn_wildfire.data.firms import filter_hotspots, group_events
-from tn_wildfire.features import extract as fx
-from tn_wildfire.features import sampling as fs
-from tn_wildfire.features.screening import screen
-from tn_wildfire.geo.grid import read_raster, write_raster
-from tn_wildfire.models.evaluate import f1_optimal_threshold, point_metrics
-from tn_wildfire.models.train import make_model
+from chehili.data.firms import filter_hotspots, group_events
+from chehili.features import extract as fx
+from chehili.features import sampling as fs
+from chehili.features.screening import screen
+from chehili.geo.grid import read_raster, write_raster
+from chehili.models.evaluate import f1_optimal_threshold, point_metrics
+from chehili.models.train import make_model
 
 YEARS = [2020, 2021, 2022, 2023, 2024]
 SEASON = [5, 6, 7, 8, 9, 10]
@@ -129,7 +129,7 @@ def test_pipeline_recovers_planted_signal(world):
 
 
 def test_nrt_used_only_after_sp_archive(tmp_path):
-    from tn_wildfire.data.firms import load_hotspots
+    from chehili.data.firms import load_hotspots
 
     base = {
         "latitude": 36.7,
