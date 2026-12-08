@@ -3,7 +3,7 @@ name = "chehili"
 version = "0.1.0"
 description = "Open, reproducible wildfire susceptibility and spread modelling for Northern Tunisia"
 readme = "README.md"
-license = "CC-BY-4.0"
+license = "MIT"
 requires-python = ">=3.11,<3.13"
 authors = [{ name = "Kacem Amine" }]
 dependencies = [

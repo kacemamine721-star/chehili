@@ -7,7 +7,8 @@
 <p>
   <img src="https://img.shields.io/badge/Python-3.11-14211C?style=flat-square&logo=python&logoColor=EDBE45" alt="Python 3.11" />
   <img src="https://img.shields.io/badge/Runtime-Docker-14211C?style=flat-square&logo=docker&logoColor=EDBE45" alt="Docker" />
-  <a href="LICENSE"><img src="https://img.shields.io/badge/Licence-CC_BY_4.0-14211C?style=flat-square" alt="Licence: CC BY 4.0" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/Code-MIT-14211C?style=flat-square" alt="Code licence: MIT" /></a>
+  <a href="LICENSE-CC-BY-4.0"><img src="https://img.shields.io/badge/Data-CC_BY_4.0-14211C?style=flat-square" alt="Data licence: CC BY 4.0" /></a>
   <img src="https://img.shields.io/badge/Status-Research-EDBE45?style=flat-square" alt="Status: research" />
 </p>
 
@@ -23,7 +24,7 @@
   <img src="assets/brand/readme-fires-light.png" alt="Map of every forest fire detected by satellite from May to October, 2012 to 2026, in ten governorates, with a bar chart of fires per year" width="100%" />
 </picture>
 
-The goal is an open fire data set and an honest baseline that Tunisian researchers, forest services and developers can build on. A model is kept only if it beats two simple references: fire history and the Fire Weather Index.
+The goal is an open fire data set and an honest baseline that researchers, students, forest services and developers can use to protect Tunisian forests. A model is kept only if it beats two simple references: fire history and the Fire Weather Index.
 
 ## The data
 
@@ -251,14 +252,17 @@ docker compose run --rm chehili -m model_baseline sensitivity
 
 ## Licence and sources
 
-© 2026 Amine Kacem. Everything made in this project (code, data, maps, figures, texts, logo and icons) is under [Creative Commons Attribution 4.0](LICENSE) (CC BY 4.0). You may use, share and change it, also commercially, if you credit **“Chehili, Amine Kacem”**, link to the licence and say what you changed.
+© 2026 Amine Kacem. Chehili is free to use, study, change and share, also commercially.
+
+| What | Licence |
+|---|---|
+| **Code:** `src/`, `tests/`, `configs/`, `gee/`, `notebooks/`, `assets/build/` and the interface code in `assets/ui/` | [MIT](LICENSE) |
+| **Everything else:** data, maps, figures, results, texts, logo and icons | [CC BY 4.0](LICENSE-CC-BY-4.0): credit **“Chehili, Amine Kacem”**, link to the licence and say what you changed |
 
 Not covered, because they belong to others:
 
 - **Fonts:** Handjet and Rubik, SIL Open Font License 1.1.
 - **Layers made from OpenStreetMap** (distance to roads): ODbL, © OpenStreetMap contributors.
 - **Source data:** each provider's terms apply.
-
-The course version (tag `v0.1-project6`) was released under MIT and stays so.
 
 Sources: NASA FIRMS (VIIRS), EFFIS, ERA5-Land, CHIRPS v3, MODIS (MOD11A1, MOD13Q1, MCD64A1), VIIRS VNP64A1, Copernicus Sentinel-2, Cloud Score+, Landsat 8/9, GLC_FCS30D, ESA WorldCover, SRTM, WorldPop, geoBoundaries, OpenStreetMap. Dataset IDs are in `configs/`.
