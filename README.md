@@ -36,7 +36,7 @@ The goal is an open fire data set and an honest baseline that researchers, stude
 | | Layer | Detail | Source | Status |
 |:-:|---|---|---|---|
 | <img src="assets/brand/tiles/fire.svg" width="40" height="40" alt="" /> | **Forest fires** | One point per fire, since 2012 | VIIRS Suomi-NPP | Built |
-| <img src="assets/brand/tiles/burned.svg" width="40" height="40" alt="" /> | **Burn scars** | 20 m since 2016, 30 m since 2013, with severity | Sentinel-2, Landsat 8/9 | First version, large fires |
+| <img src="assets/brand/tiles/burned.svg" width="40" height="40" alt="" /> | **Burn scars** | 20 m since 2016, 30 m since 2013, with severity | Sentinel-2, Landsat 8/9 | First version, fires of 30 ha and more |
 | <img src="assets/brand/tiles/spread.svg" width="40" height="40" alt="" /> | **Fire progressions** | Burning area at each satellite pass | VIIRS, EFFIS outlines | First version, large fires |
 | <img src="assets/brand/tiles/temperature.svg" width="40" height="40" alt="" /> | **Daily fire weather** | About 9 km, since 2011, with the Fire Weather Index | ERA5-Land | Built |
 | <img src="assets/brand/tiles/satellite.svg" width="40" height="40" alt="" /> | **Monthly predictors** | 250 m: vegetation, drought, heat, terrain, roads | MODIS, CHIRPS, SRTM, OpenStreetMap | Built |
@@ -103,8 +103,8 @@ $run weather                                  # daily ERA5-Land weather
 $run daily-danger                             # references, simple model, XGBoost
 $run effis-burned                             # EFFIS outlines, checked against VIIRS and MODIS
 $run progressions
-$run burn-scars --tiers A,B,C                 # Sentinel-2, 20 m
-$run burn-scars --tiers A,B,C --sensor landsat
+$run burn-scars                               # Sentinel-2, 20 m
+$run burn-scars --sensor landsat              # Landsat 8/9, 30 m
 ```
 
 </details>
@@ -121,9 +121,9 @@ Dependencies are pinned in `uv.lock` and random seeds are fixed (42).
 ## Limits
 
 - **Small fires are missed.** VIIRS sees a place a few times a day, so short or small fires can go unseen.
-- **Some detections are not forest fires.** One industrial site beside Menzel Bourguiba is still counted as several small fires and has to be removed. Many small fires rest on a single detection and cannot be confirmed.
+- **Some detections may not be forest fires.** One industrial site beside Menzel Bourguiba has been removed. Many small fires rest on a single detection and cannot be confirmed.
 - **Danger scores use the weather of the day itself,** not a forecast. A real forecast will score lower.
-- **Burn severity uses international classes,** not yet checked on the ground in cork oak or Aleppo pine. A few scars still include a neighbouring fire.
+- **Burn severity uses international classes,** not yet checked on the ground in cork oak or Aleppo pine. Scars with a known problem (clouds, few images, sensors that disagree) say so in the column `flags`.
 
 ## Course version
 
