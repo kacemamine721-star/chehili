@@ -117,23 +117,23 @@
   "viirs_event_recall": [
     {
       "hotspot_class": "1",
-      "n_events": 5995,
-      "share_in_effis": 0.043869891576313595
+      "n_events": 5925,
+      "share_in_effis": 0.04438818565400844
     },
     {
       "hotspot_class": "2-4",
-      "n_events": 2498,
-      "share_in_effis": 0.13851080864691753
+      "n_events": 2497,
+      "share_in_effis": 0.13976772126551862
     },
     {
       "hotspot_class": "5-19",
       "n_events": 589,
-      "share_in_effis": 0.47198641765704585
+      "share_in_effis": 0.4770797962648557
     },
     {
       "hotspot_class": ">=20",
       "n_events": 139,
-      "share_in_effis": 0.8633093525179856
+      "share_in_effis": 0.8705035971223022
     }
   ]
 }
