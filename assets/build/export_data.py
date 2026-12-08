@@ -1,7 +1,6 @@
-"""Real data for the brand pictures and the UI preview, from the pipeline's files (run in the project image).
+"""Real data for the UI preview, from the pipeline's files (run in the project image).
 
-- assets/build/forest_2km.json: forest share per 2 km block (banner);
-- assets/ui/replay-data.js: one observed fire (perimeter, VIIRS pixels per overpass), terrain shade and the
+assets/ui/replay-data.js: one observed fire (perimeter, VIIRS pixels per overpass), terrain shade and the
   susceptibility classes of the fire's month. Nothing is simulated or typed by hand.
 
 Usage: export_data.py <effis_id>
@@ -34,16 +33,6 @@ data = get_settings().data_dir
 grid = Grid.from_config(load_config("region"))
 st, names = read_raster(data / "cube" / "static_250m.tif", grid)
 mask = np.load(data / "interim" / "susceptibility" / "forest_mask.npy")
-aoi = st[names.index("aoi")] > 0.5
-
-
-def blocks(a, k=8):
-    h, w = (s // k * k for s in a.shape)
-    return a[:h, :w].reshape(h // k, k, w // k, k).mean((1, 3))
-
-
-(ASSETS / "build" / "forest_2km.json").write_text(json.dumps(
-    {"forest_share": np.where(blocks(aoi.astype(float)) > 0.3, blocks(mask.astype(float)), -1).round(2).tolist()}))
 
 cfg = load_config("spread")["progression"]
 fires = gpd.read_parquet(data / "interim" / "progression_fires.parquet").set_index("effis_id")

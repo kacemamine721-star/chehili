@@ -1,55 +1,140 @@
 <div align="center">
 
-<img src="assets/brand/banner-github.png" alt="Chehili الشهيلي, open wildfire modelling for northern Tunisia, with a map of the forests of the five study governorates" width="100%" />
+<img src="assets/brand/banner-github.png" alt="Chehili الشهيلي: open fire data and models for Tunisian forests, with a map of the forests of ten governorates" width="100%" />
 
-<p>
-  <strong>Chehili (الشهيلي) is the hot Saharan wind that dries the forests of northern Tunisia and fans their fires.<br />This project maps where those forests are likely to burn and is building a model of how the fire spreads.</strong>
-</p>
+<p><strong>Chehili (الشهيلي) is the hot Saharan wind that dries the forests of Tunisia and fans their fires.<br />This project records those fires, rates the danger of each day, and is building a model of how fire spreads.</strong></p>
 
 <p>
   <img src="https://img.shields.io/badge/Python-3.11-14211C?style=flat-square&logo=python&logoColor=EDBE45" alt="Python 3.11" />
-  <img src="https://img.shields.io/badge/Runtime-Docker_Only-14211C?style=flat-square&logo=docker&logoColor=EDBE45" alt="Docker Only" />
-  <img src="https://img.shields.io/badge/Grid-EPSG%3A32632_%C2%B7_250m-14211C?style=flat-square" alt="EPSG:32632 250m" />
-  <img src="https://img.shields.io/badge/Seed-42_Reproducible-14211C?style=flat-square" alt="Seed 42" />
+  <img src="https://img.shields.io/badge/Runtime-Docker-14211C?style=flat-square&logo=docker&logoColor=EDBE45" alt="Docker" />
+  <img src="https://img.shields.io/badge/Code-MIT-14211C?style=flat-square" alt="Code licence: MIT" />
+  <img src="https://img.shields.io/badge/Status-Research-EDBE45?style=flat-square" alt="Status: research" />
 </p>
+
+<p><a href="#the-data">Data</a> · <a href="#daily-danger">Daily danger</a> · <a href="#roadmap">Roadmap</a> · <a href="#quick-start">Quick start</a> · <a href="#limits">Limits</a></p>
 
 </div>
 
----
+> [!IMPORTANT]
+> Chehili is research. It is not an official warning service: in case of fire, follow Civil Protection (Protection civile, الحماية المدنية).
 
-Monthly forest-fire susceptibility and fire-behaviour sensitivity for Northern Tunisia from open satellite data (Google Earth Engine, NASA FIRMS, EFFIS, OpenStreetMap), with Random Forest, XGBoost, a neural network, and an eight-family benchmark. Adapts Choi, Yun & Chae (2025, *Land* 14:1155) to the forests of Jendouba, Béja, Le Kef, Siliana, and Bizerte using a homogeneous 2012–2026 VIIRS Suomi-NPP record, predictors from the month before each fire, split-isolated non-fire sampling, full-forest population evaluation, and 30-draw Monte Carlo sensitivity analysis, alongside Rothermel global sensitivity and EFFIS burnt-area cross-checks.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/readme-fires-dark.png" />
+  <img src="assets/brand/readme-fires-light.png" alt="Map of every forest fire detected by satellite from May to October, 2012 to 2026, in ten governorates, with a bar chart of fires per year" width="100%" />
+</picture>
 
-The aim is an open fire data set and an honest baseline for Tunisia that researchers, forest services and developers can build on. Every model is compared with two simple references, fire history and the Fire Weather Index, and is kept only if it does better.
+The goal is an open fire data set and an honest baseline that Tunisian researchers, forest services and developers can build on. A model is kept only if it beats two simple references: fire history and the Fire Weather Index.
 
-> **Metric integrity policy:** All quantitative metrics live solely in `outputs/metrics/*.json`, `outputs/tables/`, and the executed notebook. This README deliberately quotes no numbers so prose can never disagree with generated artifacts.
+## The data
 
----
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/readme-scars-dark.png" />
+  <img src="assets/brand/readme-scars-light.png" alt="Burn severity of four fires drawn at the same scale: Le Kef 2021, Kasserine 2021, Siliana 2026 and Jendouba 2023" width="100%" />
+</picture>
+
+| | Layer | Detail | Source | Status |
+|:-:|---|---|---|---|
+| <img src="assets/brand/tiles/fire.svg" width="40" height="40" alt="" /> | **Forest fires** | One point per fire, since 2012 | VIIRS Suomi-NPP | Built |
+| <img src="assets/brand/tiles/burned.svg" width="40" height="40" alt="" /> | **Burn scars** | 20 m since 2016, 30 m since 2013, with severity | Sentinel-2, Landsat 8/9 | First version, large fires |
+| <img src="assets/brand/tiles/spread.svg" width="40" height="40" alt="" /> | **Fire progressions** | Burning area at each satellite pass | VIIRS, EFFIS outlines | First version, large fires |
+| <img src="assets/brand/tiles/temperature.svg" width="40" height="40" alt="" /> | **Daily fire weather** | About 9 km, since 2011, with the Fire Weather Index | ERA5-Land | Built |
+| <img src="assets/brand/tiles/satellite.svg" width="40" height="40" alt="" /> | **Monthly predictors** | 250 m: vegetation, drought, heat, terrain, roads | MODIS, CHIRPS, SRTM, OpenStreetMap | Built |
+| <img src="assets/brand/tiles/forest.svg" width="40" height="40" alt="" /> | **Vegetation and fuel map** | 10–20 m | Sentinel-1 and Sentinel-2 | Next |
+
+The data set is not published yet. The code below rebuilds the layers marked as built or first version from open sources.
+
+**Ten governorates:** Jendouba, Béja, Le Kef, Siliana, Bizerte, Kasserine, Zaghouan, Kairouan, Nabeul and Ben Arous.
+
+## Daily danger
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/readme-danger-dark.png" />
+  <img src="assets/brand/readme-danger-light.png" alt="Bar charts comparing the Fire Weather Index, fire history, a simple model and XGBoost. XGBoost finds the most fires among the places and days rated highest; the Fire Weather Index is best at choosing the day" width="100%" />
+</picture>
+
+Each forest square of 1 km gets a danger score for each day of the fire season.
+
+- **Where and in which season:** XGBoost finds more fires than both references.
+- **Which day of the month:** the plain Fire Weather Index is still the best.
+- **Simple model:** fire history, forest area, Fire Weather Index and season.
+
+The result numbers in the pictures are read from files written by the pipeline (`outputs/metrics/`, `outputs/tables/`), never typed by hand.
 
 ## Roadmap
 
-<div align="center">
-  <img src="assets/brand/pipeline-roadmap.png" alt="Four steps: monthly susceptibility (working), fire spread (in progress), own engine (research), platform (planned)" width="100%" />
-</div>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/pipeline-roadmap-dark.png" />
+  <img src="assets/brand/pipeline-roadmap-light.png" alt="Five steps: open fire data (first layers), daily danger (first baseline), fire spread (in progress), own engine (research), platform (planned)" width="100%" />
+</picture>
 
-| Phase | Scope | Core Components | Status |
-|---|---|---|---|
-| **A · Susceptibility Grid** | 250 m static + monthly seasonal hazard (`EPSG:32632`) | VIIRS S-NPP homogenization, split-isolated controls, RF / XGBoost / MLP + 8-family benchmark, population test, 30-draw MC sensitivity | **Implemented** |
-| **B · Fire Spread & Benchmark** | Surface fire physics & historical progression dataset | Rothermel / Balbi ROS, Scott & Burgan 40 fuel crosswalk, Morris & Sobol GSA, ForeFire coupling, Tunisian progression benchmark | **In progress** (Rothermel sensitivity and observed progressions done) |
-| **C · Differentiable Engine** | Adjoint / gradient-based spread calibration | JAX cellular-automata / PDE spread solver, inverse wind & fuel-moisture fitting against VIIRS/MODIS active fronts | **Research** |
-| **D · Operational Platform** | Forecast services & interactive situational awareness | PostGIS + STAC rasters, FastAPI hazard/spread API, MapLibre / deck.gl operational dashboard | **Planned** |
+A preview of the platform replays a real fire of July 2026 in English, French and Arabic: open `assets/ui/replay.html` in a browser. The interface kit is `assets/ui/kit.html`.
 
----
+## Quick start
 
-## Known Issues of the Published Five-Governorate Version
+You need Docker, an Earth Engine project (run `earthengine authenticate` once on your computer) and a free [FIRMS MAP_KEY](https://firms.modaps.eosdis.nasa.gov/api/map_key/).
 
-- The forest mask comes from a 2021 land-cover map. Forest that burned before 2021 can appear there as grass, so some earlier fires are missing.
-- The monthly NDVI and NBR can include images from the first days of the month being predicted, and the NDVI anomaly uses a 2003–2019 average. Both can make scores look better than they are.
+```bash
+cp .env.example .env          # fill in EE_PROJECT and FIRMS_MAP_KEY (never commit .env)
+docker compose build
+docker compose run --rm chehili --help
+```
 
-The ten-governorate version (`-m model_north10`) corrects these points.
+<details>
+<summary><strong>Build the ten-governorate data and the daily baseline</strong></summary>
 
-## Visual Showcase
+```bash
+run="docker compose run --rm chehili -m model_north10"
+years=2012,2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,2023,2024,2025,2026
 
-### 1. Study Domain & Multi-Sensor Burnt-Area Cross-Check
+$run boundaries
+$run static                                   # terrain, population
+$run landcover                                # forest and land cover of 2011, before the first fire season
+$run distances                                # roads, cropland, built-up
+$run cube --start 2012-04 --end 2026-09       # monthly predictors
+$run burned --years $years --product modis
+$run burned --years $years --product viirs
+$run firms-archive                            # fire detections 2012-2025, no key
+$run firms                                    # fire detections 2026
+$run events                                   # detections grouped into fires
+$run climatology
+$run samples
+$run weather                                  # daily ERA5-Land weather
+$run daily-danger                             # references, simple model, XGBoost
+$run effis-burned                             # EFFIS outlines, checked against VIIRS and MODIS
+$run progressions
+$run burn-scars --tiers A,B,C                 # Sentinel-2, 20 m
+$run burn-scars --tiers A,B,C --sensor landsat
+```
+
+</details>
+
+Tests and notebook:
+
+```bash
+docker compose run --rm --entrypoint pytest chehili -q
+docker compose --profile notebook up jupyter          # http://localhost:8888
+```
+
+Dependencies are pinned in `uv.lock` and random seeds are fixed (42).
+
+## Limits
+
+- **Small fires are missed.** VIIRS sees a place a few times a day, so short or small fires can go unseen.
+- **Some detections are not forest fires.** One industrial site beside Menzel Bourguiba is still counted as several small fires and has to be removed. Many small fires rest on a single detection and cannot be confirmed.
+- **Danger scores use the weather of the day itself,** not a forecast. A real forecast will score lower.
+- **Burn severity uses international classes,** not yet checked on the ground in cork oak or Aleppo pine. A few scars still include a neighbouring fire.
+
+## Course version
+
+The project began as a course project (Advanced Geomatics, Project 6) on five governorates, under the name `tn-wildfire`. That version is the tag `v0.1-project6`. It adapts Choi, Yun & Chae (2025, *Land* 14:1155).
+
+> [!WARNING]
+> Its scores can look better than they should. The forest map dates from 2021, so forest that burned earlier can be missing. The monthly vegetation images can include the first days of the month being predicted, and the NDVI anomaly uses a 2003–2019 average. The ten-governorate version corrects these points.
+
+<details>
+<summary><strong>Figures of the course version</strong></summary>
+
+#### 1. Study Domain & Multi-Sensor Burnt-Area Cross-Check
 
 Five northern Tunisian forest governorates partitioned strictly in time (2012–2023 training, 2024–2025 held-out test, 2026 external validation), verified against historical EFFIS perimeters and independent MODIS/VIIRS burned-area layers (`MCD64A1`, `VNP64A1`).
 
@@ -66,7 +151,7 @@ Five northern Tunisian forest governorates partitioned strictly in time (2012–
   </tr>
 </table>
 
-### 2. Ensemble Susceptibility Maps & External Season Validation
+#### 2. Ensemble Susceptibility Maps & External Season Validation
 
 Spatial predictions aggregate monthly May–October predictors across the forest mask, pairing Random Forest, XGBoost, and MLP outputs with inter-model standard deviation and overlaying independent season MODIS burned-scar polygons.
 
@@ -83,7 +168,7 @@ Spatial predictions aggregate monthly May–October predictors across the forest
   </tr>
 </table>
 
-### 3. Discrimination, Sampling Robustness & Physics Spread Sensitivity
+#### 3. Discrimination, Sampling Robustness & Physics Spread Sensitivity
 
 Evaluation combines held-out case-control ROC curves (against weather-only and month-only baselines), 30-draw Monte Carlo ablations over buffer distances, control ratios, matching, LST, and predictor groups, and global Sobol variance decomposition of surface fire behavior.
 
@@ -106,32 +191,10 @@ Evaluation combines held-out case-control ROC curves (against weather-only and m
   </tr>
 </table>
 
----
+</details>
 
-## Deliverables
-
-| Item | Where |
-|---|---|
-| Earth Engine script | `gee/project6_predictors.js` (Code Editor); the Python pipeline runs the equivalent workflow via `earthengine-api` (`src/chehili/data/gee.py`) |
-| Python notebook | `notebooks/project6.ipynb` (executed thin layer over `chehili`) |
-| Risk & sensitivity figures (PNG) | `outputs/figures/` (study area, correlation, confusion matrix, ROC/PR curves, importance, 2025/2026 hazard maps, Monte Carlo sensitivity, Rothermel Sobol, EFFIS audit) |
-| Risk maps (GeoTIFF) | `chehili export` writes `outputs/deliverables/maps_geotiff/` (season susceptibility and risk classes, `EPSG:32632`, `250 m`) |
-| Sample tables & environment lock | `outputs/deliverables/samples/`, `outputs/deliverables/requirements-frozen.txt` (and `uv.lock`) |
-| Brand and interface kit | `assets/` (logo, icons, map sprites, fonts, tokens); open `assets/ui/kit.html` and `assets/ui/replay.html` in a browser |
-
-`outputs/deliverables/` is not tracked by git; rebuild it anytime with `chehili export`.
-
----
-
-## Quick Start (Docker Only)
-
-Prerequisites: Docker, an Earth Engine project (`earthengine authenticate` once on the host), and a free [FIRMS MAP_KEY](https://firms.modaps.eosdis.nasa.gov/api/map_key/).
-
-```bash
-cp .env.example .env          # fill in EE_PROJECT and FIRMS_MAP_KEY (never commit .env)
-docker compose build
-docker compose run --rm chehili --help
-```
+<details>
+<summary><strong>Commands of the course version</strong></summary>
 
 Main single-sensor 2012–2026 pipeline (`configs/model.yaml`, version `susceptibility`):
 
@@ -171,36 +234,21 @@ docker compose run --rm chehili -m model_baseline benchmark
 docker compose run --rm chehili -m model_baseline sensitivity
 ```
 
-Tests and Jupyter notebook:
+`chehili export` writes the GeoTIFF maps, sample tables and package versions to `outputs/deliverables/` (not tracked). The Earth Engine script is `gee/project6_predictors.js` and the notebook is `notebooks/project6.ipynb`.
 
-```bash
-docker compose run --rm --entrypoint pytest chehili -q
-docker compose --profile notebook up jupyter                                   # http://localhost:8888
-```
+</details>
 
-Python 3.11 and every dependency are pinned in `uv.lock`; global seed `42` enforces deterministic metrics across runs.
-
----
-
-## Repository Layout
+## Repository
 
 | Path | Content |
 |---|---|
-| `assets/` | Logo, icons, map sprites, fonts, design tokens, interface kit and fire replay preview (`assets/README.md`) |
-| `configs/` | Study area and grid (`region.yaml`), dataset IDs (`datasets.yaml`), main protocol (`model.yaml`), baseline (`model_baseline.yaml`), spread (`spread.yaml`) |
-| `src/chehili/` | Python package: `data` (Earth Engine, FIRMS, EFFIS, OSM), `features` (sampling, panel, extraction, screening), `models`, `maps`, `spread`, `viz`, `cli.py` |
-| `gee/` | Earth Engine Code Editor predictor script |
-| `notebooks/` | Executed notebook (thin orchestration over the package) |
-| `tests/` | Unit and end-to-end tests on synthetic fixtures |
-| `outputs/` | Generated metrics, tables, and figures (`maps/` and `deliverables/` are not tracked) |
-| `data/` | Downloaded and intermediate rasters/tables (not tracked) |
+| `src/chehili/` | Python package: `data`, `features`, `models`, `danger`, `spread`, `maps`, `viz`, `cli.py` |
+| `configs/` | Regions and grids, dataset IDs, models, daily danger, burn scars, spread |
+| `outputs/` | Generated metrics, tables and figures |
+| `assets/` | Logo, icons, map sprites, fonts, interface kit ([rules](assets/README.md)) |
+| `tests/` | Tests on synthetic data |
+| `gee/`, `notebooks/` | Earth Engine script and notebook of the course version |
 
----
+## Sources and licences
 
-## Data Sources
-
-NASA FIRMS VIIRS 375 m active fires (S-NPP, NOAA-20, NOAA-21); EFFIS Rapid Damage Assessment & archive burnt areas; ERA5-Land daily & hourly aggregates; CHIRPS v3; MODIS MOD11A1, MOD13Q1, MCD64A1; VIIRS VNP64A1; SRTM; ESA WorldCover v200; WorldPop R2025A; geoBoundaries; OpenStreetMap (Geofabrik, ODbL). Exact dataset identifiers are listed in `configs/datasets.yaml`; each provider's licence applies to its data.
-
-Fonts in `assets/fonts/`: Handjet and Rubik, SIL Open Font License 1.1.
-
-This repository was called `tn-wildfire` until December 2026. The course version (Advanced Geomatics, Project 6) is the tag `v0.1-project6`.
+Code: MIT. Each provider's licence applies to its data: NASA FIRMS (VIIRS), EFFIS, ERA5-Land, CHIRPS v3, MODIS (MOD11A1, MOD13Q1, MCD64A1), VIIRS VNP64A1, Copernicus Sentinel-2, Cloud Score+, Landsat 8/9, GLC_FCS30D, ESA WorldCover, SRTM, WorldPop, geoBoundaries, OpenStreetMap (ODbL). Dataset IDs are in `configs/`. Fonts: Handjet and Rubik, SIL Open Font License 1.1.

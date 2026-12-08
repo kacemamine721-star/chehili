@@ -2,7 +2,7 @@
 
 | Folder | Content |
 |---|---|
-| `brand/` | Mark, lockups (Latin, Arabic, bilingual; light and dark), favicon, app icons, web manifest, README banner, social card |
+| `brand/` | Mark, lockups (Latin, Arabic, bilingual; light and dark), favicon, app icons, web manifest, README banner and pictures (light and dark), social card, `tiles/` (icons on yellow, for pages we do not style) |
 | `icons/` | 33 interface icons on a 12 x 12 grid, `currentColor`; `icons.svg` holds all of them as symbols |
 | `map/` | MapLibre sprites (1x, 2x, light and dark): places, fire detections, patterns for simulated area and missing data |
 | `fonts/` | Handjet (name, place names) and Rubik (interface), Latin and Arabic, SIL OFL 1.1 |
@@ -13,10 +13,11 @@
 
 ```sh
 sh assets/build/build.sh                                                          # logo, icons, sprites, tokens.css
-docker compose run --rm --entrypoint python chehili assets/build/export_data.py 562345   # replay data and banner map
+docker compose run --rm --entrypoint python chehili assets/build/export_data.py 562345   # replay data
+docker compose run --rm --entrypoint python chehili assets/build/export_readme.py          # banner map and README pictures
 ```
 
-`export_data.py` takes the `effis_id` of a fire in `outputs/tables/progression_fires.csv`.
+Run `build.sh` after `export_readme.py`. `export_data.py` takes the `effis_id` of a fire in `outputs/tables/progression_fires.csv`.
 `build_fonts.py` subsets the two fonts from github.com/google/fonts (`ofl/handjet`, `ofl/rubik`).
 
 ## Rules

@@ -138,11 +138,12 @@ save(B / "site.webmanifest", json.dumps({
 }, indent=2) + "\n")
 
 # --------------------------------------------------------------------- banner, social card, plan picture
-FOREST = json.loads((A / "build" / "forest_2km.json").read_text())["forest_share"]
+DATA = json.loads((A / "build" / "readme_data.json").read_text(encoding="utf-8"))  # from export_readme.py
+FOREST = DATA["forest_share"]
 
 
-def forest_map(x, y, u) -> str:
-    """The forests of the five governorates, one square per 2 km block; the square grows with forest share."""
+def forest_map(x, y, u, ink=INK, dots=.45, trees_opacity=1) -> str:
+    """The forests of the study governorates, one square per 2 km block; the square grows with forest share."""
     land, trees = [], []
     for j, row in enumerate(FOREST):
         for i, v in enumerate(row):
@@ -153,10 +154,11 @@ def forest_map(x, y, u) -> str:
                 s = u * (1.04 if v >= 0.6 else 0.35 + 0.8 * v)  # dense forest closes into one shape
                 o = (u - s) / 2
                 trees.append(f"M{x + i * u + o:.1f} {y + j * u + o:.1f}h{s:.1f}v{s:.1f}h{-s:.1f}z")
-    return f'<path fill="{INK}" opacity=".45" d="{"".join(land)}"/><path fill="{INK}" d="{"".join(trees)}"/>'
+    return (f'<path fill="{ink}" opacity="{dots}" d="{"".join(land)}"/>'
+            f'<path fill="{ink}" opacity="{trees_opacity}" d="{"".join(trees)}"/>')
 
 
-LINE = "Open wildfire modelling for northern Tunisia"
+LINE = "Open fire data and models for Tunisian forests"
 
 
 def poster(w, h, size, map_x, map_y, u, left, base) -> str:
@@ -167,27 +169,129 @@ def poster(w, h, size, map_x, map_y, u, left, base) -> str:
     return body + text(LINE, left, base + size * .68, size * .21, INK, "rubik", 500)
 
 
-png(svg(1400, 400, poster(1400, 400, 136, 850, -30, 5.4, 70, 262)), 2800, 800).convert("RGB").save(
+png(svg(1400, 400, poster(1400, 400, 136, 960, -14, 2.72, 70, 262)), 2800, 800).convert("RGB").save(
     B / "banner-github.png", optimize=True)
-png(svg(1280, 640, poster(1280, 640, 118, 760, 10, 5.4, 80, 372)), 1280, 640).convert("RGB").save(
+png(svg(1280, 640, poster(1280, 640, 118, 762, 34, 3.5, 80, 372)), 1280, 640).convert("RGB").save(
     B / "social-card.png", optimize=True)
 
-STEPS = [("Where", "Monthly susceptibility", "250 m forest grid, satellite and", "weather data, three models", "Working"),
-         ("How", "Fire spread", "Past fires seen by VIIRS,", "Rothermel physics, ForeFire", "In progress"),
-         ("Fit", "Own engine", "JAX spread model fitted to", "observed Tunisian fires", "Research"),
-         ("Use", "Platform", "Risk, detections and spread", "on one dated map", "Planned")]
-body = f'<rect width="1400" height="330" fill="{TOK["color"]["oak"]["50"]}"/>'
-for n, (big, title, l1, l2, state) in enumerate(STEPS):
-    x = 60 + n * 325
-    solid = n == 0
-    body += f'<rect x="{x}" y="52" width="{305}" height="12" fill="{INK if solid else "none"}"/>'
-    if not solid:  # wind streaks: shorter and sparser the further away the work is
-        dash = {1: "48 10", 2: "24 18", 3: "10 24"}[n]
-        body += f'<path d="M{x} 58h305" stroke="{INK}" stroke-width="12" stroke-dasharray="{dash}"/>'
-    body += text(big, x, 142, 76, INK, "handjet", 650) + text(title, x, 190, 24, INK, "rubik", 600)
-    body += text(l1, x, 224, 18, TOK["color"]["oak"]["700"]) + text(l2, x, 249, 18, TOK["color"]["oak"]["700"])
-    body += text(state, x, 290, 18, TOK["color"]["tabarka"]["600"], "rubik", 600)
-png(svg(1400, 330, body), 2800, 660).convert("RGB").save(B / "pipeline-roadmap.png", optimize=True)
+STEPS = [("Data", "Open fire data", "Fires, burn scars, weather", "and predictors", "First layers"),
+         ("When", "Daily danger", "Fire history, weather and", "forest, on a 1 km grid", "First baseline"),
+         ("How", "Fire spread", "Observed progressions,", "Rothermel, ForeFire", "In progress"),
+         ("Fit", "Own engine", "JAX model fitted to", "Tunisian fires", "Research"),
+         ("Use", "Platform", "Danger, detections and", "spread on one dated map", "Planned")]
+
+
+def figure(name: str, w: int, h: int, draw) -> None:
+    """README picture in both GitHub themes: brand/<name>-light.png and -dark.png. `draw(theme)` -> SVG body."""
+    for theme in ("light", "dark"):
+        t = TOK["theme"][theme]
+        ground = t["sunken"] if theme == "light" else t["surface"]
+        png(svg(w, h, f'<rect width="{w}" height="{h}" fill="{ground}"/>' + draw(t)), 2 * w, 2 * h).convert("RGB").save(
+            B / f"{name}-{theme}.png", optimize=True)
+
+
+def roadmap(t) -> str:
+    body, ink = "", t["text"]
+    for n, (big, title, l1, l2, state) in enumerate(STEPS):
+        x = 50 + n * 264
+        dash = [None, None, "40 10", "22 16", "10 24"][n]  # wind streaks: sparser the further away the work is
+        body += f'<path d="M{x} 52h244" stroke="{ink}" stroke-width="12"' + (f' stroke-dasharray="{dash}"/>' if dash else "/>")
+        body += text(big, x, 136, 76, ink, "handjet", 650) + text(title, x, 182, 23, ink, "rubik", 600)
+        body += text(l1, x, 214, 17.5, t["text-soft"]) + text(l2, x, 238, 17.5, t["text-soft"])
+        body += text(state, x, 276, 17.5, t["select"], "rubik", 600)
+    return body
+
+
+def heading(t, big, line, x=50, y=74) -> str:
+    return text(big, x, y, 56, t["text"], "handjet", 650) + text(line, x, y + 34, 19, t["text-soft"])
+
+
+def fires(t) -> str:
+    """Every forest fire on the forest map, and the number per year."""
+    y0, y1 = min(DATA["fires_per_year"]), max(DATA["fires_per_year"])
+    body = heading(t, f"{len(DATA['fires']):,} forest fires", f"seen from space, May to October {y0}–{y1}, {DATA['governorates']} governorates")
+    mx, my, u = 800, 20, 4.2
+    body += forest_map(mx, my, u, t["text-soft"], .5, .42)
+    for a, b, n in DATA["fires"]:  # one square per fire, larger with more detections; the largest are drawn last
+        s = 3.2 + 1.9 * min(n, 50)**.5
+        body += f'<rect x="{mx + a * u - s / 2:.1f}" y="{my + b * u - s / 2:.1f}" width="{s:.1f}" height="{s:.1f}" fill="{t["detection"]}" stroke="{t["surface"]}" stroke-width=".7"/>'
+    base, top, best = 560, 230, max(DATA["fires_per_year"].values())
+    for k, (y, n) in enumerate(DATA["fires_per_year"].items()):
+        x, h = 50 + k * 45, (base - top) * n / best
+        body += f'<rect x="{x}" y="{base - h:.1f}" width="33" height="{h:.1f}" fill="{t["detection"]}"/>'
+        body += text(f"’{y[2:]}", x + 16.5, base + 26, 16, t["text-soft"], anchor="middle")
+        body += text(str(n), x + 16.5, base - h - 9, 16, t["text"], "rubik", 500, "middle")
+    body += text("Fires per year", 50, 176, 19, t["text"], "rubik", 600)
+    body += f'<path d="M50 {base + .5}h663" stroke="{t["text-soft"]}"/>'
+    s1, s2 = 5.1, 3.2 + 1.9 * 50**.5
+    body += f'<rect x="50" y="{650 - s1 / 2}" width="{s1}" height="{s1}" fill="{t["detection"]}"/>' + text("1 satellite detection", 64, 656, 16, t["text-soft"])
+    return body + f'<rect x="250" y="{650 - s2 / 2}" width="{s2}" height="{s2}" fill="{t["detection"]}"/>' + text("50 or more", 276, 656, 16, t["text-soft"])
+
+
+MONTHS = "January February March April May June July August September October November December".split()
+
+
+def scars(t) -> str:
+    """Four burn scars at the same scale, one square per 60 m."""
+    body = heading(t, "Burn scars, 20 m", f"Four fires at the same scale, from Sentinel-2 images before and after (drawn at {DATA['scar_px_m']} m)")
+    ramp = [t[f"risk-{k}"] for k in (2, 3, 4, 5)]
+    u, gap = 1.75, 44
+    widths = [max(len(s["rows"][0]) * u, 175) for s in DATA["scars"]]
+    high = max(len(s["rows"]) for s in DATA["scars"]) * u
+    x = (1400 - sum(widths) - gap * (len(widths) - 1)) / 2
+    base = 140 + high
+    for s, w in zip(DATA["scars"], widths, strict=True):
+        y = base - len(s["rows"]) * u
+        for k, col in enumerate(ramp, start=1):
+            d = bitmap_path(["".join("#" if c == str(k) else "." for c in row) for row in s["rows"]], x, y, u)
+            body += f'<path{CRISP} fill="{col}" d="{d}"/>'
+        yy, mm, dd = s["date"].split("-")
+        body += text(s["governorate"], x, base + 44, 34, t["text"], "handjet", 650)
+        body += text(f"{int(dd)} {MONTHS[int(mm) - 1]} {yy}", x, base + 70, 17, t["text-soft"])
+        body += text(f"{s['ha']:,} ha", x, base + 94, 17, t["text"], "rubik", 600)
+        x += w + gap
+    lx = 1010
+    for col, lab in zip(ramp, ("Low", "", "", "High"), strict=True):
+        body += f'<rect x="{lx}" y="48" width="44" height="14" fill="{col}"/>'
+        if lab:
+            body += text(lab, lx + (0 if lab == "Low" else 44), 84, 16, t["text-soft"], anchor="start" if lab == "Low" else "end")
+        lx += 46
+    km = 5000 / DATA["scar_px_m"] * u
+    body += text("Severity", 1000, 61, 16, t["text"], "rubik", 500, "end")
+    body += f'<path d="M{1350 - km:.1f} 100v8h{km:.1f}v-8" fill="none" stroke="{t["text"]}" stroke-width="2"/>'
+    return body + text("5 km", 1350 - km - 10, 110, 16, t["text"], "rubik", 500, "end")
+
+
+METHODS = [("fwi", "Fire Weather Index"), ("climatology", "Fire history + month"), ("additive", "Simple model"), ("xgb", "XGBoost")]
+
+
+def danger(t) -> str:
+    """Two questions, two scales: which places and days, and which day of the month. Bars with 95 % intervals."""
+    a, b = DATA["danger_years"]
+    body = heading(t, "Does a model beat simple rules?", f"Each year {a}–{b} predicted from earlier years only ({DATA['danger_fires']} fires)")
+    panels = [("capture_top5", 270, "Fires inside the 5% of places and days rated highest", 0, .6, 0, 560, lambda v: f"{100 * v:.0f}%"),
+              ("when_auc", 920, "Fire day ranked above another day of its month", .5, .8, .5, 360, lambda v: f"{100 * v:.0f}%")]
+    for metric, x, title, lo, hi, zero, w, fmt in panels:
+        body += text(title, x, 172, 19, t["text"], "rubik", 600)
+        for k, (m, lab) in enumerate(METHODS):
+            y, (v, l, h) = 206 + k * 50, DATA["danger"][metric][m]
+            px = lambda q, lo=lo, hi=hi, x=x, w=w: x + w * (q - lo) / (hi - lo)  # noqa: E731
+            model = m in ("additive", "xgb")
+            if metric == "capture_top5":
+                body += text(lab, x - 16, y + 21, 18, t["text"], "rubik", 600 if model else 400, "end")
+            body += f'<rect x="{x}" y="{y}" width="{max(px(v) - x, 0):.1f}" height="28" fill="{t["select"] if model else t["map-shade"] if t["text"] == INK else t["text-soft"]}"/>'
+            if h > l:
+                body += f'<path d="M{px(l):.1f} {y + 14}H{px(h):.1f}" stroke="{t["sunken"]}" stroke-width="6"/>'
+                body += f'<path d="M{px(l):.1f} {y + 14}H{px(h):.1f}M{px(l):.1f} {y + 8}v12M{px(h):.1f} {y + 8}v12" stroke="{t["text"]}" stroke-width="2"/>'
+            body += text(fmt(v) + (" = chance" if metric == "when_auc" and v == .5 else ""), px(h) + 12, y + 21, 18, t["text"], "rubik", 600)
+        body += f'<path d="M{x} 196v206" stroke="{t["text"]}" stroke-width="2"/>'
+    return body + text("Thin lines: 95% interval over years. The right panel starts at 50%, the score of chance. Weather of the day itself, not a forecast.", 50, 446, 16, t["text-soft"])
+
+
+figure("pipeline-roadmap", 1400, 310, roadmap)
+figure("readme-fires", 1400, 700, fires)
+figure("readme-scars", 1400, 610, scars)
+figure("readme-danger", 1400, 480, danger)
 
 # ---------------------------------------------------------------------------------- icons and map sprite
 lines = (A / "build" / "icons.txt").read_text().split()
@@ -198,6 +302,10 @@ for name, rows in ICONS.items():
     save(A / "icons" / f"{name}.svg",
          f'<svg {NS} viewBox="0 0 12 12" width="24" height="24" fill="currentColor"{CRISP}><path d="{d}"/></svg>\n')
     symbols.append(f'<symbol id="{name}" viewBox="0 0 12 12"><path d="{d}"/></symbol>')
+# icon on a brand tile: readable on light and dark pages (show at 40 px)
+for name in ("fire", "burned", "spread", "temperature", "satellite", "risk", "forest"):
+    save(B / "tiles" / f"{name}.svg", svg(20, 20, f'<g{CRISP}><rect width="20" height="20" fill="{YELLOW}"/><path fill="{INK}" '
+                                          f'd="{bitmap_path(ICONS[name], 4, 4)}"/></g>', name))
 save(A / "icons" / "icons.svg", f'<svg {NS} fill="currentColor"{CRISP}>{"".join(symbols)}</svg>\n')
 
 save(A / "ui" / "icons.js", "window.MARK = " + json.dumps(bitmap_path(MARK)) + ";\nwindow.ICONS = " + json.dumps(
