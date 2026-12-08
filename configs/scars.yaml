@@ -4,12 +4,17 @@ sensors:
   s2: {collection: COPERNICUS/S2_HARMONIZED, cell: 20, nir: B8A, swir: B12, first_year: 2016}
   landsat: {collections: [LANDSAT/LC08/C02/T1_L2, LANDSAT/LC09/C02/T1_L2], cell: 30, nir: SR_B5, swir: SR_B7, first_year: 2013}
 cloud_score: {collection: GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED, band: cs_cdf, min: 0.6}
+min_area_ha: 30            # EFFIS area; fires of 30-200 ha have no progression and get tier S
+water: {collection: COPERNICUS/DEM/GLO30_2024_1, band: WBM}   # above 0 = sea, lake, river (checked 2026-12-08); never burned, never reference
 window_days: 60            # median image of this many days before the fire, and after it
 margin_m: 2000             # download box around the EFFIS perimeter
 touch_m: 250               # a patch belongs to the fire if it comes this close to the EFFIS perimeter
 reach_m: 1500              # and is followed this far outside it (500 m in the first run cut real scars)
+reach_radii: 2             # small fires: at most this many radii of a circle of the same area (1500 m is reached from 200 ha)
 ring_m: [500, 2000]        # unburned surroundings: their median dNBR (drying, season) is subtracted
 core_dnbr: 0.27            # a burned patch needs at least one pixel of moderate severity
 edge_dnbr: 0.10            # and grows through connected pixels of low severity (Key and Benson 2006)
 min_patch_ha: 1.0
 severity_edges: [0.10, 0.27, 0.44, 0.66]   # low, moderate-low, moderate-high, high
+# A scar outside these limits gets a warning in the column `flags`; it is never removed or changed (D-035).
+check: {min_images: 2, max_unknown: 0.1, max_offset: 0.1, min_iou_effis: 0.3, max_outside: 0.5, min_iou_sensors: 0.5}

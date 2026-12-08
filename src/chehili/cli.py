@@ -862,6 +862,19 @@ def forward(version: str | None = None, n_draws: int | None = None) -> None:
     log.info("forward chaining, fire-weighted mean over years:\n%s", summ.round(3).to_string(index=False))
 
 
+def _governorates_of(geometry) -> list[str | None]:
+    """Governorate of one inside point of each polygon (grid CRS); None outside the study governorates."""
+    import numpy as np
+
+    grid = _grid()
+    st, names = _static()
+    c = geometry.representative_point()
+    r, k = grid.rowcol(c.x.to_numpy(), c.y.to_numpy())
+    gid = np.where(r >= 0, st[names.index("gov_id")][r, k], 0)
+    govs = list(_region()["boundaries"]["points"])
+    return [govs[int(g) - 1] if np.isfinite(g) and g > 0 else None for g in gid]
+
+
 @app.command()
 def progressions() -> None:
     """Past fires seen often enough by VIIRS to test a spread model (D-021). Needs `effis-burned`.
@@ -872,7 +885,6 @@ def progressions() -> None:
     import json
 
     import geopandas as gpd
-    import numpy as np
 
     from chehili.data import firms as fm
     from chehili.spread import progression as pg
@@ -885,12 +897,7 @@ def progressions() -> None:
     ba = gpd.read_parquet(_interim("effis_burnt_areas.parquet"))
     ba = ba[ba["checkable"]]  # inside the S-NPP record
     fires, steps = pg.build(ba, hot, cfg, cfg["test_years"])
-    st, names = _static()
-    c = fires.geometry.representative_point()
-    r, k = grid.rowcol(c.x.to_numpy(), c.y.to_numpy())
-    gid = np.where(r >= 0, st[names.index("gov_id")][r, k], 0)
-    govs = _region()["boundaries"]["points"]
-    fires["governorate"] = [list(govs)[int(g) - 1] if np.isfinite(g) and g > 0 else None for g in gid]
+    fires["governorate"] = _governorates_of(fires.geometry)
     fires.to_parquet(_data("interim", "progression_fires.parquet"))
     steps.to_parquet(_data("interim", "progression_steps.parquet"))
     for d in ("tables", "metrics"):
@@ -905,11 +912,13 @@ def progressions() -> None:
 
 
 @app.command("burn-scars")
-def burn_scars(sensor: str = "s2", tiers: str = "A", workers: int = 4, limit: int = 0) -> None:
-    """Burn scars at 20 m (s2) or 30 m (landsat) of the Tunisian fires of `progressions` (D-029).
+def burn_scars(sensor: str = "s2", tiers: str = "A,B,C,S", workers: int = 4, limit: int = 0) -> None:
+    """Burn scars at 20 m (s2) or 30 m (landsat) of the Tunisian wildland fires of EFFIS >= 30 ha (D-029, D-035).
 
+    Tiers A, B, C come from `progressions`; S = smaller fires. Needs `effis-burned` and `progressions`.
     Writes data/<region>/scars/<sensor>/<effis_id>.tif (dNBR, severity), scars_<sensor>.gpkg and
-    outputs/tables/<region>_scars_<sensor>.csv. Fires already downloaded are not downloaded again.
+    outputs/tables/<region>_scars_<sensor>.csv. Images already downloaded are not downloaded again. When the other
+    sensor has been run, both tables get their agreement (`iou_sensors`) and warnings (`flags`).
     """
     import geopandas as gpd
     import numpy as np
@@ -918,24 +927,39 @@ def burn_scars(sensor: str = "s2", tiers: str = "A", workers: int = 4, limit: in
     from chehili.data import gee
     from chehili.geo.grid import read_raster, write_raster
     from chehili.spread import scars as sc
+    from chehili.spread.progression import WILDLAND
 
     cfg, crs = load_config("scars"), _grid().crs
-    s = cfg["sensors"][sensor]
-    f = gpd.read_parquet(_interim("progression_fires.parquet")).to_crs(crs)
-    f = f[(f["country"] == "TN") & f["tier"].isin(tiers.split(",")) & (f["fire_date"].dt.year >= s["first_year"])]
+    s, rule = cfg["sensors"][sensor], load_config("spread")["progression"]
+    every = gpd.read_parquet(_interim("effis_burnt_areas.parquet")).to_crs(crs)
+    big = gpd.read_parquet(_interim("progression_fires.parquet"))
+    f = every[(every["country"] == "TN") & (every["area_ha"] >= cfg["min_area_ha"]) & every["checkable"]]
+    f = f[f[WILDLAND].sum(axis=1, min_count=1) >= rule["min_wildland_pct"]]
+    f = f.merge(big[["effis_id", "tier", "first_seen_utc", "observed_hours"]], on="effis_id", how="left")
+    f["tier"], f["governorate"] = f["tier"].fillna("S"), _governorates_of(f.geometry)
+    f = f[f["tier"].isin(tiers.split(",")) & (f["fire_date"].dt.year >= s["first_year"])].sort_values("fire_date")
     f = f.head(limit) if limit else f
     out = _data("scars", sensor)
     (out / "raw").mkdir(parents=True, exist_ok=True)
+    (out / "water").mkdir(exist_ok=True)
     gee.init()
 
     def job(fire):
         grid = sc.fire_grid(fire.geometry, crs, s["cell"], cfg["margin_m"])
-        raw = out / "raw" / f"{fire.effis_id}.tif"
+        raw, wet = out / "raw" / f"{fire.effis_id}.tif", out / "water" / f"{fire.effis_id}.tif"
         if not raw.exists():
             img = sc.image(grid, *sc.windows(fire, cfg["window_days"]), sensor, cfg)
             gee.download(img, grid, sc.BANDS, raw, chunk=4, tile=512, workers=2)
+        if not wet.exists():
+            gee.download(sc.water_image(cfg), grid, ["water"], wet, tile=1024, workers=2)
         stack, _ = read_raster(raw, grid)
-        dnbr, sev, row = sc.measure(fire, stack, grid, cfg)
+        water = read_raster(wet, grid)[0][0]
+        if not np.isfinite(water).all():
+            raise ValueError("water mask incomplete")
+        days = (every["fire_date"] - fire.fire_date).dt.days.abs()
+        others = every[(days <= cfg["window_days"]) & (every["effis_id"] != fire.effis_id)]
+        others = list(others[others.intersects(fire.geometry.buffer(2 * cfg["margin_m"]))].geometry)
+        dnbr, sev, row = sc.measure(fire, stack, water > 0.5, others, grid, cfg)
         write_raster(out / f"{fire.effis_id}.tif", grid, np.stack([dnbr, sev.astype("float32")]),
                      band_names=["dnbr", "severity"])
         return row, sc.polygon(sev, grid, fire.effis_id)
@@ -951,12 +975,22 @@ def burn_scars(sensor: str = "s2", tiers: str = "A", workers: int = 4, limit: in
             except Exception as e:  # reported below, never replaced by an empty scar
                 failed.append(futs[k])
                 log.error("scar %s failed: %s", futs[k], e)
-    t = pd.DataFrame(rows).sort_values("fire_date")
-    gpd.GeoDataFrame(pd.concat(polys), crs=crs).merge(t, on="effis_id").to_file(
-        _data("scars", f"scars_{sensor}.gpkg"), driver="GPKG")
-    tab = get_settings().outputs_dir / "tables" / f"{_region().get('data_subdir') or 'north5'}_scars_{sensor}.csv"
-    t.to_csv(tab, index=False)
-    log.info("%d scars, %d failed %s\n%s", len(t), len(failed), failed, t.round(2).to_string(index=False))
+    t = pd.DataFrame(rows).sort_values(["fire_date", "effis_id"])
+    res = {sensor: gpd.GeoDataFrame(pd.concat(polys), crs=crs).merge(t, on="effis_id", how="right")}
+    for k in cfg["sensors"]:
+        if k != sensor and _data("scars", f"scars_{k}.gpkg").exists():
+            res[k] = gpd.read_file(_data("scars", f"scars_{k}.gpkg"))
+    iou = sc.sensor_iou(*res.values()) if len(res) == 2 else pd.Series(dtype=float)
+    for k, g in res.items():
+        if "near_ring" not in g:  # written before D-035: run that sensor again
+            continue
+        g["iou_sensors"] = g["effis_id"].map(iou).astype(float)
+        g["flags"] = sc.flags(g, cfg)
+        g.to_file(_data("scars", f"scars_{k}.gpkg"), driver="GPKG")
+        tab = get_settings().outputs_dir / "tables" / f"{_region().get('data_subdir') or 'north5'}_scars_{k}.csv"
+        g.drop(columns="geometry").to_csv(tab, index=False)
+    warned = int((res[sensor]["flags"] != "").sum())
+    log.info("%d scars, %d with a warning, %d failed %s", len(t), warned, len(failed), failed)
 
 
 @app.command()
