@@ -699,131 +699,278 @@ def burn_scars(sensor: str = "s2", tiers: str = "A,B,C,S", workers: int = 4, lim
     log.info("%d scars, %d with a warning, %d failed %s", len(t), warned, len(failed), failed)
 
 
+def _fuel_blocks() -> Path:
+    """Embedding blocks of the ten governorates; the missing ones are downloaded (about 8 GB for a year)."""
+    import urllib.request
+
+    import numpy as np
+    import pandas as pd
+
+    from chehili.fuel import embeddings as em
+
+    year, g = load_config("fuel")["year"], _grid()
+    st, names = _static()
+    r, c = np.nonzero(st[names.index("gov_id")] > 0)
+    want = set()
+    for dx in (0, g.cell - 1):
+        for dy in (1, g.cell):
+            i, j = em.block_of(g.x0 + c * g.cell + dx, g.y0 - r * g.cell - dy)
+            want |= set(zip(i.tolist(), j.tolist(), strict=True))
+    root = _data("fuel", f"embeddings_{year}")
+    if any(not em.path_of(root, *b).exists() for b in want):
+        root.mkdir(parents=True, exist_ok=True)
+        index = root / "index.parquet"
+        if not index.exists():
+            urllib.request.urlretrieve(em.URL + "aef_index.parquet", index)
+        em.download(root, pd.read_parquet(index, filters=[("year", "==", year)]), g.crs, sorted(want), workers=8)
+    return root
+
+
+def _fuel_worldcover():
+    from chehili.fuel import cover as cv
+
+    g = _grid()
+    box = (g.x0, g.y0 - g.height * g.cell, g.x0 + g.width * g.cell, g.y0)
+    return cv.tiles(_data("raw", "worldcover"), box, g.crs)
+
+
+def _fuel_draw():
+    """Training points (well inside stands and crop patches) and test places (random) with their old-map class."""
+    import geopandas as gpd
+    import numpy as np
+    import pandas as pd
+
+    from chehili.fuel import cover as cv
+    from chehili.fuel import embeddings as em
+    from chehili.fuel import labels as lb
+    from chehili.fuel import model as fm
+
+    cfg, g = load_config("fuel"), _grid()
+    lab = cfg["labels"]
+    govs = [n.lower().replace(" ", "_") for n in _region()["boundaries"]["points"]]
+    stands = lb.read_stands(_data(lab["root"]), govs, lab["crs"], g.crs)
+    crops = lb.read_crops(_data(lab["root"]), govs, lab["crs"], g.crs)
+    log.info("old map (ha):\n%s", (pd.concat([stands.area, crops.area]).groupby(
+        pd.concat([stands["veg"], crops["veg"]])).sum() / 1e4).round().to_string())
+    burned = gpd.read_parquet(_interim("effis_burnt_areas.parquet")).to_crs(g.crs)[["geometry"]]
+    st, names = _static()
+    inside, high = st[names.index("gov_id")] > 0, st[names.index("elevation")]
+    r, c = np.nonzero(inside)
+
+    def places(n: int, seed: int) -> gpd.GeoDataFrame:
+        """Random unburned places, at most one per 250 m cell."""
+        rng = np.random.default_rng(seed)
+        k = rng.choice(len(r), n, replace=False)
+        x, y = g.x0 + (c[k] + rng.random(n)) * g.cell, g.y0 - (r[k] + rng.random(n)) * g.cell
+        q = gpd.GeoDataFrame(geometry=gpd.points_from_xy(x, y), crs=g.crs)
+        return q[~q.index.isin(gpd.sjoin(q, burned, predicate="intersects").index)]
+
+    a = lb.candidates(stands, burned.geometry, lab["inside_m"], lab["spacing_m"], lab["seed"])
+    a = a.groupby("veg").head(3 * lab["per_class"])  # spare points for the filter in _fuel_points
+    b = places(lab["crop_draws"], lab["seed"] + 1)
+    b["veg"] = lb.even(b.geometry, crops, lab["inside_m"])
+    b = b[b["veg"].notna() & (lb.label_at(b.geometry, stands, crops) == b["veg"])]
+    t = places(cfg["test_points"], lab["seed"])
+    t["veg"] = lb.label_at(t.geometry, stands, crops)
+    p = pd.concat([a.assign(use="train"), b.assign(use="train"), t.assign(use="test")], ignore_index=True)
+    p = p.drop(columns="governorate")
+    p["x"], p["y"] = p.geometry.x, p.geometry.y
+    row, col = ((g.y0 - p["y"]) // g.cell).astype(int), ((p["x"] - g.x0) // g.cell).astype(int)
+    ok = row.between(0, g.height - 1) & col.between(0, g.width - 1)
+    p, row, col = p[ok].reset_index(drop=True), row[ok], col[ok]
+    p["elevation"] = high[row, col]
+    p["worldcover"] = cv.at_points(_fuel_worldcover(), p["x"], p["y"], g.crs)
+    e = em.at_points(_fuel_blocks(), p["x"].to_numpy(), p["y"].to_numpy())
+    return p.join(pd.DataFrame(e, p.index, fm.EMBEDDING))
+
+
 def _fuel_points():
-    """Label points with satellite data whose cover is still the same, at most `per_class` of each (private)."""
+    """(training points whose cover is still the same, random test places with a label). Private."""
     import geopandas as gpd
     import pandas as pd
 
     from chehili.fuel import labels as lb
     from chehili.fuel import model as fm
 
-    lab = load_config("fuel")["labels"]
+    cfg = load_config("fuel")
+    lab = cfg["labels"]
     p = pd.DataFrame(gpd.read_parquet(_data("fuel", "points.parquet")).drop(columns="geometry"))
-    n0 = p.groupby("veg").size()
-    full = p[[*fm.EMBEDDING, *fm.SITE]].notna().all(axis=1)
-    same = pd.Series([w in lab["still"][lb.GROUP[v]] for v, w in zip(p["veg"], p["worldcover"], strict=True)], p.index)
-    log.info("points, with data, still the same cover:\n%s", pd.DataFrame(
-        {"n": n0, "data": full.groupby(p["veg"]).sum(), "same": (full & same).groupby(p["veg"]).sum()}).to_string())
-    return p[full & same].groupby("veg").head(lab["per_class"]).reset_index(drop=True)
+    p = p[p["veg"].notna() & p[[*fm.EMBEDDING, "elevation"]].notna().all(axis=1)
+          & ~p["worldcover"].isin([0, *cfg["masked"]])]
+    t = p[p["use"] == "train"]
+    t = t[[w in lab["still"][lb.GROUP[v]] for v, w in zip(t["veg"], t["worldcover"], strict=True)]]
+    return t.groupby("veg").head(lab["per_class"]).reset_index(drop=True), p[p["use"] == "test"].reset_index(drop=True)
+
+
+@app.command("fuel-train")
+def fuel_train() -> None:
+    """Vegetation classifier, tested on random places in unseen 10 km squares (D-044). Needs the private labels.
+
+    Writes data/fuel/points.parquet (private), outputs/tables/fuel_{scores,classes,confusion}.csv.
+    """
+    import pandas as pd
+    from sklearn import metrics as mt
+
+    from chehili.fuel import labels as lb
+    from chehili.fuel import model as fm
+
+    cfg = load_config("fuel")
+    val, path = cfg["validation"], _data("fuel", "points.parquet")
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        _fuel_draw().to_parquet(path)
+    train, test = _fuel_points()
+    log.info("points:\n%s", pd.DataFrame({"train": train["veg"].value_counts(), "test": test["veg"].value_counts()}))
+    pred = fm.cross_validate(train, test, val["folds"], val["block_m"], cfg["area_weight"], cfg["labels"]["seed"])
+    tab, broad = get_settings().outputs_dir / "tables", test["veg"].map(lb.BROAD)
+    scores, rows = [], []
+    for k, v in pred.items():
+        v5 = pd.Series(v).map(lb.BROAD)
+        scores.append({"model": k, "places": len(test), "agreement": mt.accuracy_score(test["veg"], v),
+                       "macro_f1": mt.f1_score(test["veg"], v, average="macro"),
+                       "agreement_5_groups": mt.accuracy_score(broad, v5),
+                       "macro_f1_5_groups": mt.f1_score(broad, v5, average="macro")})
+        a = mt.precision_recall_fscore_support(test["veg"], v, labels=lb.CLASSES, zero_division=0)
+        rows.append(pd.DataFrame({"model": k, "veg": lb.CLASSES, "precision": a[0], "recall": a[1], "f1": a[2],
+                                  "places": a[3], "mapped": [(v == c).sum() for c in lb.CLASSES]}))
+    pd.DataFrame(scores).to_csv(tab / "fuel_scores.csv", index=False)
+    pd.concat(rows).to_csv(tab / "fuel_classes.csv", index=False)
+    cm = pd.DataFrame(mt.confusion_matrix(test["veg"], pred["embedding_linear"], labels=lb.CLASSES), lb.CLASSES,
+                      lb.CLASSES)
+    cm.to_csv(tab / "fuel_confusion.csv", index_label="old map (rows), embedding_linear (columns)")
+    log.info("scores:\n%s\n\n%s\n\n%s", pd.DataFrame(scores).round(3).to_string(index=False),
+             rows[-1].round(2).to_string(index=False), cm.to_string())
 
 
 @app.command("fuel-map")
-def fuel_map(year: int | None = None, workers: int = 12) -> None:
-    """Vegetation map at 20 m -> data/fuel/vegetation_YYYY_20m.tif (D-040). Needs `fuel-train`. Private.
+def fuel_map() -> None:
+    """Vegetation map at 20 m -> data/fuel/vegetation_YYYY_20m.tif (D-044). Needs `fuel-train`. Private.
 
-    Bands: class (1-10 as in fuel/labels.py; 140 crops, 150 built-up, 180 water, 190/195 wetland) and certainty (%).
+    Bands: class (1-12 as in fuel/labels.py; 150 built-up, 180 water, 190/195 wetland) and certainty (%).
     """
-    from concurrent.futures import ThreadPoolExecutor
-
     import numpy as np
     import rasterio
     from rasterio.enums import Resampling
+    from rasterio.windows import Window
 
-    from chehili.data import gee
+    from chehili.fuel import cover as cv
+    from chehili.fuel import embeddings as em
     from chehili.fuel import labels as lb
     from chehili.fuel import model as fm
     from chehili.geo.grid import Grid
 
-    cfg, g, tile = load_config("fuel"), _grid(), 1000
-    year = year or cfg["year"]
-    k = int(g.cell / 20 * 2)  # 25 fine cells = 2 coarse cells
-    fine = Grid(g.crs, 20.0, g.x0, g.y0, g.width * k // 2, g.height * k // 2)
+    cfg, g = load_config("fuel"), _grid()
+    root, files, year = _fuel_blocks(), _fuel_worldcover(), cfg["year"]
+    n = int(g.cell * 2 / em.CELL)  # 25 fine cells = 2 coarse cells
+    fine = Grid(g.crs, float(em.CELL), g.x0, g.y0, g.width * n // 2, g.height * n // 2)
     st, names = _static()
     gov = st[names.index("gov_id")] > 0
+    train, test = _fuel_points()
     cols, clf = fm.models(cfg["labels"]["seed"])["embedding_linear"]
-    p = _fuel_points()
-    clf.fit(p[cols], p["veg"])
-    gee.init()
-    img = fm.map_image(cfg, year, *fm.linear_weights(clf), [lb.CLASSES.index(c) + 1 for c in clf.classes_])
-
-    def inside(r, c, h, w):
-        """Governorate mask of a window, from the 250 m grid."""
-        i, j = (np.arange(r, r + h) * 2 // k), (np.arange(c, c + w) * 2 // k)
-        return gov[np.ix_(i, j)]
-
-    wins = [(r, c, min(tile, fine.height - r), min(tile, fine.width - c))
-            for r in range(0, fine.height, tile) for c in range(0, fine.width, tile)]
-    wins = [w for w in wins if inside(*w).any()]
-    log.info("%d tiles of %d km", len(wins), tile * 20 // 1000)
+    clf.fit(train[cols].to_numpy(), train["veg"])
+    w, b = fm.linear_weights(clf)
+    b = b + fm.area_shift(clf.classes_, test["veg"], cfg["area_weight"])
+    codes = np.array([lb.CLASSES.index(c) + 1 for c in clf.classes_])
     path = _data("fuel", f"vegetation_{year}_20m.tif")
     part = path.with_suffix(".part.tif")
     prof = {"driver": "GTiff", "height": fine.height, "width": fine.width, "count": 2, "dtype": "uint8", "nodata": 0,
-            "crs": fine.crs, "transform": fine.transform, "compress": "deflate", "tiled": True, "BIGTIFF": "YES"}
-
-    def job(w):
-        a = gee._fetch_tile(img, fine, ["veg", "sure"], *w, 5)
-        return w, np.where((a >= 0) & inside(*w), np.round(a), 0).astype("uint8")
-
-    with rasterio.open(part, "w", **prof) as dst, ThreadPoolExecutor(workers) as ex:
+            "crs": fine.crs, "transform": fine.transform, "compress": "deflate", "tiled": True}
+    out = np.zeros((2, fine.height, fine.width), "uint8")
+    blocks = sorted(root.glob("e*_n*.tif"))
+    for k, f in enumerate(blocks, 1):
+        with rasterio.open(f) as s:
+            r, c = round((fine.y0 - s.transform.f) / em.CELL), round((s.transform.c - fine.x0) / em.CELL)
+            r0, c0, r1, c1 = max(r, 0), max(c, 0), min(r + em.BLOCK, fine.height), min(c + em.BLOCK, fine.width)
+            if r1 <= r0 or c1 <= c0:
+                continue
+            here = gov[np.ix_(np.arange(r0, r1) * 2 // n, np.arange(c0, c1) * 2 // n)]
+            if not here.any():
+                continue
+            a = s.read(window=Window(c0 - c, r0 - r, c1 - c0, r1 - r0))
+        wc = cv.on_grid(files, fine.crs, fine.transform * fine.transform.translation(c0, r0), r1 - r0, c1 - c0)
+        other, good = here & np.isin(wc, cfg["masked"]), here & (a[0] != em.NODATA)
+        land = good & ~other
+        best, sure = fm.classify(em.decode(a[:, land].T), w, b)
+        out[0, r0:r1, c0:c1][land], out[1, r0:r1, c0:c1][land] = codes[best], np.round(sure)
+        out[0, r0:r1, c0:c1][other] = 100 + wc[other]
+        if k % 20 == 0 or k == len(blocks):
+            log.info("%d / %d blocks", k, len(blocks))
+    with rasterio.open(part, "w", **prof) as dst:
+        dst.write(out)
         dst.descriptions = ("vegetation", "certainty_pct")
-        for n, ((r, c, h, w), a) in enumerate(ex.map(job, wins), 1):
-            dst.write(a, window=rasterio.windows.Window(c, r, w, h))
-            if n % 20 == 0:
-                log.info("%d / %d tiles", n, len(wins))
         dst.build_overviews([2, 4, 8, 16, 32], Resampling.mode)
     part.replace(path)
     log.info("wrote %s", path)
 
 
-@app.command("fuel-train")
-def fuel_train() -> None:
-    """Vegetation classifier for the fuel map, tested on whole 10 km squares (D-039). Needs the private labels.
+def _fuel_layer():
+    import rasterio
 
-    Writes data/fuel/points.parquet (private), outputs/tables/fuel_{scores,classes,confusion}.csv.
+    with rasterio.open(_data("fuel", f"vegetation_{load_config('fuel')['year']}_20m.tif")) as s:
+        return s.read(1), s.transform
+
+
+@app.command("fuel-check")
+def fuel_check() -> None:
+    """Page to check the vegetation map without seeing it -> release/map-check/index.html. Needs `fuel-map`.
+
+    The class of each point stays in data/fuel/check/points.csv; the page only gets the positions.
     """
-    import geopandas as gpd
+    import json
+    import shutil
+
+    import numpy as np
+    from rasterio.warp import transform
+
+    from chehili.fuel import check as ck
+
+    cfg, dst = load_config("fuel")["check"], _data("fuel", "check")
+    out, assets = get_settings().release_dir / "map-check", get_settings().outputs_dir.parent / "assets"
+    if list(dst.glob("answers*.csv")):
+        raise FileExistsError(f"{dst} has answers: move them before drawing new points")
+    dst.mkdir(parents=True, exist_ok=True)
+    veg, t = _fuel_layer()
+    d = ck.draw(veg, cfg["per_class"], cfg["seed"])
+    area = np.bincount(veg.ravel(), minlength=256) * abs(t.a * t.e) / 1e4
+    d["mapped_ha"] = area[d["veg"]]
+    d.to_csv(dst / "points.csv", index=False)
+    pts = []
+    for q in d.itertuples():
+        x, y = t.c + q.col * t.a, t.f + q.row * t.e
+        lon, lat = transform(_grid().crs, "EPSG:4326", [x, x + t.a, x + t.a, x], [y, y, y + t.e, y + t.e])
+        pts.append([q.id, [[round(b, 6), round(a, 6)] for a, b in zip(lon, lat, strict=True)]])
+    for src, name in {"ui/map-check.html": "index.html", "ui/map-check.js": "map-check.js",
+                      "brand/favicon.svg": "ui/favicon.svg", "vendor/leaflet/leaflet.js": "ui/leaflet.js",
+                      "vendor/leaflet/leaflet.css": "ui/leaflet.css", "ui/tokens.css": "ui/tokens.css",
+                      "ui/chehili.css": "ui/chehili.css", "ui/icons.js": "ui/icons.js",
+                      "fonts/handjet.woff2": "fonts/handjet.woff2", "fonts/rubik.woff2": "fonts/rubik.woff2"}.items():
+        (out / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(assets / src, out / name)
+    key = f"{int(d[['row', 'col']].to_numpy().sum())}"  # new points never mix with old answers
+    (out / "points.js").write_text(f"const SAMPLE = {json.dumps({'id': key, 'points': pts})};\n", encoding="utf-8")
+    log.info("%d points; open %s in a browser", len(d), out / "index.html")
+
+
+@app.command("fuel-score")
+def fuel_score() -> None:
+    """Accuracy of the vegetation map from data/fuel/check/answers*.csv -> outputs/tables/fuel_check.csv."""
     import pandas as pd
-    from sklearn import metrics as mt
 
-    from chehili.data import gee
-    from chehili.fuel import labels as lb
-    from chehili.fuel import model as fm
+    from chehili.fuel import check as ck
 
-    cfg, grid = load_config("fuel"), _grid()
-    lab, val, path = cfg["labels"], cfg["validation"], _data("fuel", "points.parquet")
-    if not path.exists():
-        govs = [g.lower().replace(" ", "_") for g in _region()["boundaries"]["points"]]
-        stands = lb.read_stands(_data(lab["root"]), govs, lab["crs"], grid.crs)
-        log.info("stands (ha):\n%s", (stands.area.groupby(stands["veg"]).sum() / 1e4).round().to_string())
-        burned = gpd.read_parquet(_interim("effis_burnt_areas.parquet")).to_crs(grid.crs).geometry
-        p = lb.candidates(stands, burned, lab["inside_m"], lab["spacing_m"], lab["seed"])
-        p = p.groupby("veg").head(2 * lab["per_class"]).reset_index(drop=True)  # spare points for the check below
-        gee.init()
-        p = p.join(fm.sample(fm.feature_image(cfg, cfg["year"]), p.geometry))
-        p["x"], p["y"] = p.geometry.x, p.geometry.y
-        path.parent.mkdir(parents=True, exist_ok=True)
-        p.to_parquet(path)
-    p = _fuel_points()
-    pred = fm.cross_validate(p, val["folds"], val["block_m"], lab["seed"])
-    tab = get_settings().outputs_dir / "tables"
-    broad = p["veg"].map(lb.BROAD)
-    scores = pd.DataFrame([{"model": k, "points": len(p), "balanced_accuracy": mt.balanced_accuracy_score(p["veg"], v),
-                            "macro_f1": mt.f1_score(p["veg"], v, average="macro"),
-                            "balanced_accuracy_4_groups": mt.balanced_accuracy_score(broad, pd.Series(v).map(lb.BROAD))}
-                           for k, v in pred.items()])
-    scores.to_csv(tab / "fuel_scores.csv", index=False)
-    rows = []
-    for k, v in pred.items():
-        a = mt.precision_recall_fscore_support(p["veg"], v, labels=lb.CLASSES, zero_division=0)
-        rows.append(pd.DataFrame({"model": k, "veg": lb.CLASSES, "precision": a[0], "recall": a[1], "f1": a[2],
-                                  "points": a[3]}))
-    pd.concat(rows).to_csv(tab / "fuel_classes.csv", index=False)
-    best = scores.sort_values("macro_f1")["model"].iloc[-1]
-    cm = pd.DataFrame(mt.confusion_matrix(p["veg"], pred[best], labels=lb.CLASSES), lb.CLASSES, lb.CLASSES)
-    cm.to_csv(tab / "fuel_confusion.csv", index_label=f"label (rows), {best} (columns)")
-    log.info("scores:\n%s\n\n%s\n\n%s", scores.round(3).to_string(index=False),
-             pd.concat(rows).pivot(index="veg", columns="model", values="f1").round(2).loc[lb.CLASSES].to_string(),
-             cm.to_string())
+    root = _data("fuel", "check")
+    files = sorted(root.glob("answers*.csv"))
+    if not files:
+        raise FileNotFoundError(f"no answers*.csv in {root}")
+    d = pd.read_csv(root / "points.csv").merge(pd.read_csv(files[-1]), on="id")
+    if not d["answer"].isin([*ck.ANSWER, "unknown"]).all():
+        raise ValueError("unexpected answer")
+    log.info("%s: %d answers, %d 'can't tell'", files[-1].name, len(d), (d["answer"] == "unknown").sum())
+    area = pd.read_csv(root / "points.csv").groupby("veg")["mapped_ha"].first()
+    d = d[d["answer"] != "unknown"]
+    total, groups = ck.score(d["veg"], d["answer"].map(ck.ANSWER), area)
+    groups.assign(**total).to_csv(get_settings().outputs_dir / "tables" / "fuel_check.csv", index=False)
+    log.info("%s\n%s", total, groups.round(2).to_string(index=False))
 
 
 @app.command()

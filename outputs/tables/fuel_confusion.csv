@@ -1,11 +1,13 @@
-"label (rows), embedding_linear (columns)",aleppo_pine,thuya,other_conifer,cork_oak,zeen_oak,mixed_broadleaf,eucalyptus_acacia,scrub_with_trees,scrub,steppe
-aleppo_pine,1115,30,68,0,1,3,49,62,16,4
-thuya,7,1062,32,0,0,1,35,40,29,0
-other_conifer,145,135,681,107,2,89,200,57,81,3
-cork_oak,0,1,61,912,139,282,44,59,2,0
-zeen_oak,0,1,2,77,511,143,0,0,0,0
-mixed_broadleaf,23,8,136,432,238,495,114,48,6,0
-eucalyptus_acacia,82,55,208,69,3,25,889,113,47,9
-scrub_with_trees,145,108,55,112,0,10,141,559,315,55
-scrub,46,93,23,8,0,4,65,296,843,122
-steppe,2,0,5,0,0,0,2,40,102,1349
+"old map (rows), embedding_linear (columns)",aleppo_pine,thuya,other_conifer,cork_oak,zeen_oak,mixed_broadleaf,eucalyptus_acacia,scrub_with_trees,scrub,steppe,orchard,field
+aleppo_pine,805,6,13,2,0,0,9,47,59,35,10,45
+thuya,0,73,5,0,0,0,1,2,15,1,3,1
+other_conifer,26,15,47,9,0,6,15,8,47,5,5,7
+cork_oak,0,0,1,131,8,43,2,15,10,0,1,0
+zeen_oak,0,0,0,7,13,8,0,0,0,0,0,0
+mixed_broadleaf,4,1,15,54,16,47,6,5,7,0,0,8
+eucalyptus_acacia,6,1,13,4,0,2,29,16,15,2,16,12
+scrub_with_trees,107,22,25,35,0,3,22,102,115,24,20,41
+scrub,62,23,28,4,0,0,13,97,363,66,22,172
+steppe,20,0,4,0,0,0,1,13,70,1153,145,146
+orchard,29,10,2,28,0,6,10,29,102,156,1465,628
+field,89,18,5,19,0,13,20,67,411,230,786,6184

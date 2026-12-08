@@ -89,11 +89,14 @@ def download(root: Path, index: pd.DataFrame, crs: str, blocks: list[tuple[int, 
 
 
 def at_points(root: Path, x: np.ndarray, y: np.ndarray) -> np.ndarray:
-    """Embedding (points x 64) of the 20 m pixel under each point."""
+    """Embedding (points x 64) of the 20 m pixel under each point; NaN where the block was not downloaded."""
     i, j = block_of(x, y)
     out = np.full((len(i), 64), np.nan, "float32")
     for b in sorted(set(zip(i.tolist(), j.tolist(), strict=True))):
         k = np.flatnonzero((i == b[0]) & (j == b[1]))
+        if not path_of(root, *b).exists():
+            log.warning("embeddings: no block %s for %d points", b, len(k))
+            continue
         with rasterio.open(path_of(root, *b)) as s:
             a = s.read()
             c = ((x[k] - s.transform.c) // CELL).astype(int)

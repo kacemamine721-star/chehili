@@ -1,16 +1,18 @@
-# Vegetation map for fuels, version 1 (D-039). Rules fixed before the first result. The labels are private (D-036).
+# Vegetation map for fuels, version 2 (D-044). The labels are private (D-036).
 labels:
   root: raw/carte_agricole
   crs: EPSG:22332
-  inside_m: 50                   # a label point lies at least this far inside its stand
-  spacing_m: 200                 # at most one point per square of this size and class
+  inside_m: 50                   # a training point lies at least this far inside its stand or crop patch
+  spacing_m: 200                 # at most one stand point per square of this size and class
   per_class: 1500
+  crop_draws: 40000              # random places tried for orchard and field training points
   seed: 42
-  # what ESA WorldCover 2021 must still show at the point (10 tree, 20 shrub, 30 grass, 60 bare)
-  still: {forest: [10], open_scrub: [10, 20, 30, 60], steppe: [20, 30, 60]}
-year: 2024                       # satellite year of the training features
-embedding: GOOGLE/SATELLITE_EMBEDDING/V1/ANNUAL    # AlphaEarth, 10 m, 64 bands, 2017-2025, CC BY 4.0 (checked 2026-12-08)
-worldcover: ESA/WorldCover/v200/2021
-canopy_height: users/nlang/ETH_GlobalCanopyHeight_2020_10m_v1
-dem: COPERNICUS/DEM/GLO30_2024_1
+  # what ESA WorldCover 2021 must still show at a training point (10 tree, 20 shrub, 30 grass, 40 crop, 60 bare)
+  still: {forest: [10, 20, 30, 60], open_scrub: [10, 20, 30, 60], steppe: [20, 30, 60],
+          orchard: [10, 20, 30, 40, 60], field: [30, 40, 60]}
+year: 2024                       # satellite year
+area_weight: 0.5                 # 0 = every class counts the same, 1 = classes count like their area in the old map
+masked: [50, 80, 90, 95]         # WorldCover built-up, water and wetland: taken as they are (100 + code)
+test_points: 20000               # random places over the ten governorates
 validation: {block_m: 10000, folds: 5}
+check: {per_class: 25, seed: 7}  # points of the blind check page

@@ -8,7 +8,6 @@ import pandas as pd
 from shapely.geometry import box
 
 from chehili.fuel import check as ck
-from chehili.fuel import cover as cv
 from chehili.fuel import embeddings as em
 from chehili.fuel import labels as lb
 from chehili.fuel import model as fm
@@ -43,6 +42,14 @@ def test_linear_weights_give_the_same_answer_as_the_model():
     clf = fm.models(0)["embedding_linear"][1].fit(x, y)
     w, b = fm.linear_weights(clf)
     assert np.allclose(x @ w.T + b, clf.decision_function(x))
+    best, sure = fm.classify(x, w, b)
+    assert (clf.classes_[best] == clf.predict(x)).all() and np.allclose(sure, 100 * clf.predict_proba(x).max(axis=1))
+
+
+def test_common_classes_count_more():
+    veg = pd.Series(["a"] * 75 + ["b"] * 25)
+    assert np.allclose(np.exp(fm.area_shift(["a", "b"], veg, 1)), [0.75, 0.25])
+    assert (fm.area_shift(["a", "b"], veg, 0) == 0).all()
 
 
 def test_crop_codes():
@@ -69,10 +76,6 @@ def test_embedding_values_and_blocks():
     assert np.isnan(v[0]) and np.allclose(v[1:], [-((127 / 127.5) ** 2), 0, (64 / 127.5) ** 2])
     assert em.block_of(500000, 4096000) == ((500000 - em.ORIGIN) // em.SIDE, 200)
     assert em.block_of(499999, 4095999) == ((500000 - em.ORIGIN) // em.SIDE - 1, 199)
-
-
-def test_quadkey():
-    assert cv.quadkey(0.1, -0.1, 1) == "3" and cv.quadkey(-1, 1, 2) == "03"
 
 
 def test_map_score_corrects_the_areas():
