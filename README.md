@@ -42,7 +42,7 @@ The goal is an open fire data set and an honest baseline that researchers, stude
 | <img src="assets/brand/tiles/satellite.svg" width="40" height="40" alt="" /> | **Monthly predictors** | 250 m: vegetation, drought, heat, terrain, roads | MODIS, CHIRPS, SRTM, OpenStreetMap | Built |
 | <img src="assets/brand/tiles/forest.svg" width="40" height="40" alt="" /> | **Vegetation and fuel map** | 10–20 m | Sentinel-1 and Sentinel-2 | Next |
 
-The data set is not published yet. The code below rebuilds the layers marked as built or first version from open sources.
+Version 0.1 of the data set is packed (`chehili release`) but not published yet. The code below rebuilds the layers marked as built or first version from open sources.
 
 **Ten governorates:** Jendouba, Béja, Le Kef, Siliana, Bizerte, Kasserine, Zaghouan, Kairouan, Nabeul and Ben Arous.
 
@@ -105,6 +105,7 @@ $run effis-burned                             # EFFIS outlines, checked against 
 $run progressions
 $run burn-scars                               # Sentinel-2, 20 m
 $run burn-scars --sensor landsat              # Landsat 8/9, 30 m
+$run release                                  # public data set with data card and checksums
 ```
 
 </details>

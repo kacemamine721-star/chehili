@@ -1025,6 +1025,63 @@ def export(version: str | None = None) -> None:
     log.info("deliverables in %s", out)
 
 
+@app.command("fuel-train")
+def fuel_train() -> None:
+    """Vegetation classifier for the fuel map, tested on whole 10 km squares (D-039). Needs the private labels.
+
+    Writes data/<region>/fuel/points.parquet (private), outputs/tables/<region>_fuel_{scores,classes,confusion}.csv.
+    """
+    import geopandas as gpd
+    import pandas as pd
+    from sklearn import metrics as mt
+
+    from chehili.data import gee
+    from chehili.fuel import labels as lb
+    from chehili.fuel import model as fm
+
+    cfg, grid, sub = load_config("fuel"), _grid(), _region()["data_subdir"]
+    lab, val, path = cfg["labels"], cfg["validation"], _data("fuel", "points.parquet")
+    if not path.exists():
+        govs = [g.lower().replace(" ", "_") for g in _region()["boundaries"]["points"]]
+        stands = lb.read_stands(_shared(lab["root"]), govs, lab["crs"], grid.crs)
+        log.info("stands (ha):\n%s", (stands.area.groupby(stands["veg"]).sum() / 1e4).round().to_string())
+        burned = gpd.read_parquet(_interim("effis_burnt_areas.parquet")).to_crs(grid.crs).geometry
+        p = lb.candidates(stands, burned, lab["inside_m"], lab["spacing_m"], lab["seed"])
+        p = p.groupby("veg").head(2 * lab["per_class"]).reset_index(drop=True)  # spare points for the check below
+        gee.init()
+        p = p.join(fm.sample(fm.feature_image(cfg, cfg["year"]), p.geometry))
+        p["x"], p["y"] = p.geometry.x, p.geometry.y
+        path.parent.mkdir(parents=True, exist_ok=True)
+        p.to_parquet(path)
+    p = pd.DataFrame(gpd.read_parquet(path).drop(columns="geometry"))
+    n0 = p.groupby("veg").size()
+    full = p[[*fm.EMBEDDING, *fm.SITE]].notna().all(axis=1)
+    same = pd.Series([w in lab["still"][lb.GROUP[v]] for v, w in zip(p["veg"], p["worldcover"], strict=True)], p.index)
+    log.info("points, with data, still the same cover:\n%s", pd.DataFrame(
+        {"n": n0, "data": full.groupby(p["veg"]).sum(), "same": (full & same).groupby(p["veg"]).sum()}).to_string())
+    p = p[full & same].groupby("veg").head(lab["per_class"]).reset_index(drop=True)
+    pred = fm.cross_validate(p, val["folds"], val["block_m"], lab["seed"])
+    tab = get_settings().outputs_dir / "tables"
+    broad = p["veg"].map(lb.BROAD)
+    scores = pd.DataFrame([{"model": k, "points": len(p), "balanced_accuracy": mt.balanced_accuracy_score(p["veg"], v),
+                            "macro_f1": mt.f1_score(p["veg"], v, average="macro"),
+                            "balanced_accuracy_4_groups": mt.balanced_accuracy_score(broad, pd.Series(v).map(lb.BROAD))}
+                           for k, v in pred.items()])
+    scores.to_csv(tab / f"{sub}_fuel_scores.csv", index=False)
+    rows = []
+    for k, v in pred.items():
+        a = mt.precision_recall_fscore_support(p["veg"], v, labels=lb.CLASSES, zero_division=0)
+        rows.append(pd.DataFrame({"model": k, "veg": lb.CLASSES, "precision": a[0], "recall": a[1], "f1": a[2],
+                                  "points": a[3]}))
+    pd.concat(rows).to_csv(tab / f"{sub}_fuel_classes.csv", index=False)
+    best = scores.sort_values("macro_f1")["model"].iloc[-1]
+    cm = pd.DataFrame(mt.confusion_matrix(p["veg"], pred[best], labels=lb.CLASSES), lb.CLASSES, lb.CLASSES)
+    cm.to_csv(tab / f"{sub}_fuel_confusion.csv", index_label=f"label (rows), {best} (columns)")
+    log.info("scores:\n%s\n\n%s\n\n%s", scores.round(3).to_string(index=False),
+             pd.concat(rows).pivot(index="veg", columns="model", values="f1").round(2).loc[lb.CLASSES].to_string(),
+             cm.to_string())
+
+
 @app.command()
 def release() -> None:
     """Public data set -> data/<region>/release/chehili-data-<version>/ (D-038). Nothing is uploaded."""

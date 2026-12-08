@@ -1,0 +1,16 @@
+# Vegetation map for fuels, version 1 (D-039). Rules fixed before the first result. The labels are private (D-036).
+labels:
+  root: raw/carte_agricole
+  crs: EPSG:22332
+  inside_m: 50                   # a label point lies at least this far inside its stand
+  spacing_m: 200                 # at most one point per square of this size and class
+  per_class: 1500
+  seed: 42
+  # what ESA WorldCover 2021 must still show at the point (10 tree, 20 shrub, 30 grass, 60 bare)
+  still: {forest: [10], open_scrub: [10, 20, 30, 60], steppe: [20, 30, 60]}
+year: 2024                       # satellite year of the training features
+embedding: GOOGLE/SATELLITE_EMBEDDING/V1/ANNUAL    # AlphaEarth, 10 m, 64 bands, 2017-2025, CC BY 4.0 (checked 2026-12-08)
+worldcover: ESA/WorldCover/v200/2021
+canopy_height: users/nlang/ETH_GlobalCanopyHeight_2020_10m_v1
+dem: COPERNICUS/DEM/GLO30_2024_1
+validation: {block_m: 10000, folds: 5}

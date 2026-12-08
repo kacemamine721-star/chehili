@@ -1,0 +1,33 @@
+"""Vegetation labels: codes, points well inside unburned stands, map squares (synthetic only)."""
+
+from __future__ import annotations
+
+import geopandas as gpd
+import numpy as np
+import pandas as pd
+from shapely.geometry import box
+
+from chehili.fuel import labels as lb
+from chehili.fuel import model as fm
+
+
+def test_codes_become_classes():
+    d = pd.DataFrame({"FOR_TYP": [1, 4, 5, 6, 1], "FOR_COM": [5, 5, 0, 0, 7]})
+    assert lb.classify_for(d).fillna("-").tolist() == ["cork_oak", "scrub_with_trees", "scrub", "-", "-"]
+    s = pd.DataFrame({"CLASSE": ["11", "14", "15", "22", "40"], "COMPO_U_PH": ["H", "H", None, "31", None]})
+    assert lb.classify_sifop(s).fillna("-").tolist() == ["aleppo_pine", "scrub_with_trees", "scrub", "steppe", "-"]
+
+
+def test_points_are_inside_unburned_and_spread():
+    stands = gpd.GeoDataFrame({"veg": ["scrub", "cork_oak"], "governorate": "a"},
+                              geometry=[box(0, 0, 2000, 2000), box(2000, 0, 2080, 2000)], crs=32632)
+    burned = box(0, 0, 1000, 2000)
+    p = lb.candidates(stands, [burned], 50, 200, 1)
+    assert set(p["veg"]) == {"scrub"}  # the second stand is too narrow
+    assert p.geometry.x.between(1000, 1950).all() and p.geometry.y.between(50, 1950).all()
+    assert not pd.DataFrame({"i": p.geometry.x // 200, "j": p.geometry.y // 200}).duplicated().any()
+
+
+def test_blocks_group_by_square():
+    b = fm.blocks(np.array([0.0, 9999, 10001, 5]), np.array([0.0, 5, 5, 10001]), 10000)
+    assert b[0] == b[1] and len(set(b)) == 3
