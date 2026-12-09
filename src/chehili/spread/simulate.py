@@ -8,7 +8,9 @@ ForeFire facts that shape this module (checked on 2026-12-09, D-051):
 - one ForeFire instance per process: a second instance in the same process keeps the first one's state, so every fire
   runs in a fresh process;
 - arrays are given as [1, 1, rows from south to north, columns from west to east];
-- model RothermelAndrews2018 (upslope only); the model reads `windReductionFactor` but does not apply it, so the
+- model RothermelAndrews2018 (upslope only) has one dead fuel class: published fuel models with live fuel are given
+  as an equivalent one-class fuel (`fuel_table`, D-055; the model "Rothermel" ignores its live fuel columns); the
+  model reads `windReductionFactor` but does not apply it, so the
   10 m wind is reduced to mid-flame height here, before it is given to ForeFire;
 - moisture is a column of the fuel table, not a layer: the table holds the fuel at moisture steps and the fuel layer is
   replaced every hour (tested: the spread rate follows the new layer);
@@ -29,6 +31,12 @@ from chehili.spread.progression import pixel_boxes
 
 log = logging.getLogger(__name__)
 FFMC_M = 147.27723  # FFMC moisture scale of the hourly FFMC (Van Wagner 1977)
+# ForeFire RothermelAndrews2018 table (Andrews 2018 units: t/ac, ft, %, 1/ft, BTU/lb, lb/ft3)
+ANDREWS_HEADER = ("Index;fl1h_tac;fd_ft;Dme_pc;SAVcar_ftinv;H_BTUlb;fuelDens_lbft3;totMineral_r;effectMineral_r;"
+                  "mdOnDry1h_r")
+HEAT_BTU_LB, FT, T_AC_PER_KG_M2 = 8000.0, 0.3048, 4.4609
+PARTICLE_DENSITY = 512.0  # kg/m3 (32 lb/ft3)
+SAVR_10H, SAVR_100H = 109 / 30.48, 30 / 30.48  # 1/cm (Scott & Burgan 2005: 109 and 30 /ft)
 
 
 def ffmc_moisture(ffmc):
@@ -76,20 +84,46 @@ def seen_by_pass(dets: pd.DataFrame, outline) -> list:
     return out
 
 
-def fuel_table(fuel_index: int, step: float) -> tuple[str, np.ndarray]:
-    """ForeFire's Rothermel-Andrews table (Andrews 2018, shrubs SH1-SH9) reduced to one fuel, repeated at dead fuel
-    moistures 0, step, 2 step, ... up to its moisture of extinction (index i + 1 = moisture i * step; at and above the
-    extinction the fuel does not burn). Returns (table, moistures)."""
-    import pyforefire
+def fuel_table(fuel_code: str, live: tuple[float, float], step: float) -> tuple[str, np.ndarray]:
+    """One Scott & Burgan (2005) fuel model as ForeFire RothermelAndrews2018 rows, one per dead fuel moisture
+    0, step, 2 step, ... up to the model's dead moisture of extinction (index i + 1 = moisture i * step). `live`:
+    (herbaceous, woody) live fuel moisture as fractions. Returns (table, moistures).
 
-    rows = pyforefire.RothermelAndrews2018FuelTable().split("\n")
-    head = rows[0].split(";")
-    if head[0] != "Index" or head[-1] != "mdOnDry1h_r":
-        raise ValueError(f"unexpected ForeFire fuel table header: {rows[0]}")
-    row = next(r.split(";") for r in rows[1:] if r.split(";")[0] == str(fuel_index))
-    extinction = float(row[head.index("Dme_pc")]) / 100.0
-    moist = np.arange(0.0, extinction + step / 2, step)
-    lines = [rows[0], *[";".join([str(i + 1), *row[1:-1], f"{m:.4f}"]) for i, m in enumerate(moist)]]
+    ForeFire's table holds a single dead fuel class: its own shrub rows have neither the 10 h nor the live fuel of the
+    published models and spread 3.5 to 5 times faster (D-055). Each row is therefore an equivalent one-class fuel: total
+    load, depth and characteristic surface-area-to-volume ratio of the full model, so that the packing ratio and the
+    Rothermel (1972) wind and slope factors are the same at every wind and slope; the heat content then scales the
+    no-wind rate to that of the full model at the row's dead moisture and the given live moisture (pyrothermel, the
+    BehavePlus core; dynamic models cure their herbs there). Checked against pyrothermel within 5 % (tests).
+    The row's own moisture is 0 and its extinction 100 %: the moisture acts only through the heat content.
+    """
+    import copy
+
+    import pyrothermel as pr
+
+    full = pr.FuelModel.from_existing(fuel_code)
+    loads = np.array([full.fuel_load_one_hour, full.fuel_load_ten_hour, full.fuel_load_hundred_hour,
+                      full.fuel_load_live_herbaceous, full.fuel_load_live_woody])
+    savr = np.array([full.savr_one_hour, SAVR_10H, SAVR_100H, full.savr_live_herbaceous, full.savr_live_woody])
+    sigma = float(pr.calculate_characteristic_savr(savr[loads > 0], loads[loads > 0], PARTICLE_DENSITY))
+    one = copy.copy(full)
+    one.fuel_load_one_hour, one.savr_one_hour = float(loads.sum()), sigma
+    one.fuel_load_ten_hour = one.fuel_load_hundred_hour = 0.0
+    one.fuel_load_live_herbaceous = one.fuel_load_live_woody = 0.0
+    one.is_dynamic = False
+
+    def no_wind_rate(model, dead: float, herb: float, woody: float) -> float:
+        ms = pr.MoistureScenario(dead, dead + 0.01, dead + 0.02, herb, woody)
+        run = pr.PyrothermelRun(model, ms, 0.0, wind_input_mode="direct_midflame")
+        return run.run_surface_fire_in_direction_of_max_spread()["spread_rate"]
+
+    reference = no_wind_rate(one, 0.0, 1.0, 1.0)
+    moist = np.arange(0.0, full.moisture_of_extinction_dead + step / 2, step)
+    lines = [ANDREWS_HEADER]
+    for i, m in enumerate(moist):
+        heat = HEAT_BTU_LB * no_wind_rate(full, float(m), *live) / reference
+        lines.append(f"{i + 1};{loads.sum() * T_AC_PER_KG_M2:.4f};{full.fuel_bed_depth / FT:.4f};100;"
+                     f"{sigma * FT * 100:.2f};{heat:.3f};32;0.0555;0.010;0.0")
     return "\n".join(lines), moist
 
 

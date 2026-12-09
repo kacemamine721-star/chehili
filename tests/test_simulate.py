@@ -22,10 +22,14 @@ def test_moisture_and_code_are_the_same_scale():
 
 
 def test_fuel_table_steps_stop_at_the_moisture_of_extinction():
-    pytest.importorskip("pyforefire")
-    table, moist = sim.fuel_table(5, 0.005)  # SH5: extinction 15 %
+    pytest.importorskip("pyrothermel")
+    table, moist = sim.fuel_table("SH5", (0.6, 0.9), 0.005)  # SH5: dead extinction 15 %
     assert moist[0] == 0 and moist[-1] == pytest.approx(0.15) and len(table.split("\n")) == len(moist) + 1
     assert sim.moisture_index(0.071, moist) == 15  # 0.070 is the 15th step
+    heat = [float(r.split(";")[5]) for r in table.split("\n")[1:]]
+    assert all(np.diff(heat) < 0) and heat[-1] == pytest.approx(0.0, abs=1e-6)  # wetter burns less, none at extinction
+    wetter_live, _ = sim.fuel_table("SH5", (0.9, 1.2), 0.005)
+    assert float(wetter_live.split("\n")[10].split(";")[5]) < heat[9]
 
 
 def test_hourly_rain_from_accumulated_totals_restarts_at_one_utc():
@@ -36,3 +40,45 @@ def test_hourly_rain_from_accumulated_totals_restarts_at_one_utc():
     np.testing.assert_allclose(sim.hourly_rain(t, tp_m), [np.nan, 2.0, 3.0, 1.0, 3.0])
     with pytest.raises(ValueError):
         sim.hourly_rain(t[1:3], np.array([0.012, 0.005]))  # a total that falls is an error, not dry weather
+
+
+def _scene(n=81):
+    """Vegetated background (TOA reflectance of bands 1-7) with a hot pixel, a bright soil pixel and a water pixel."""
+    rng = np.random.default_rng(0)
+    base = {"1": 0.10, "2": 0.08, "3": 0.07, "4": 0.06, "5": 0.30, "6": 0.20, "7": 0.10}
+    b = {k: v + rng.normal(0, 0.005, (n, n)) for k, v in base.items()}
+    for k, v in {"4": 0.06, "5": 0.25, "6": 0.60, "7": 0.90}.items():
+        b[k][40, 40] = v  # flaming fire
+    for k, v in {"4": 0.30, "5": 0.35, "6": 0.45, "7": 0.35}.items():
+        b[k][10, 10] = v  # bright bare soil
+    for k, v in {"1": 0.10, "2": 0.08, "3": 0.07, "4": 0.05, "5": 0.03, "6": 0.02, "7": 0.01}.items():
+        b[k][70, 70] = v  # water
+    return b
+
+
+def test_landsat_rules_find_the_fire_and_not_soil_or_water():
+    from chehili.spread import active_fire as af
+
+    b = _scene()
+    m = af.landsat_votes(b, b, np.zeros((81, 81), bool))
+    for name in ("schroeder", "murphy", "kumar_roy", "vote2"):
+        assert m[name][40, 40], name
+        assert not m[name][10, 10] and not m[name][70, 70], name
+        assert m[name].sum() == 1, name  # nothing else on a plain vegetated background
+
+
+def test_landsat_reflectance_uses_the_level1_scaling_and_the_sun():
+    from chehili.spread import active_fire as af
+
+    dn = {"7": np.array([[0.0, 20000.0]])}
+    raw, ref = af.landsat_reflectance(dn, {"7": 2e-5}, {"7": -0.1}, 30.0)
+    assert np.isnan(raw["7"][0, 0]) and raw["7"][0, 1] == pytest.approx(0.3)
+    assert ref["7"][0, 1] == pytest.approx(0.6)  # / sin(30 degrees)
+
+
+def test_sentinel2_mediterranean_rule():
+    from chehili.spread import active_fire as af
+
+    b4, b11, b12 = (np.array([v]) for v in
+                    ([0.10, 0.30, 0.05, 0.05], [0.60, 0.45, 0.30, 0.20], [0.80, 0.40, 0.50, 1.20]))
+    np.testing.assert_array_equal(af.hu_mediterranean(b4, b11, b12)[0], [True, False, False, True])

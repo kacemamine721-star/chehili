@@ -620,9 +620,10 @@ def progressions() -> None:
 
 @app.command("forefire")
 def forefire_runs() -> None:
-    """ForeFire reference runs with one fuel everywhere (PLAN 4.5, D-051, D-052) on configs/spread.yaml
-    `forefire.fires` (a list of EFFIS ids, or "A" for every tier A calibration fire). Needs `progressions` and
-    `weather`; fetches GEM-15 terrain, the land cover of the year before and hourly ERA5-Land for each fire domain only.
+    """ForeFire reference runs with one fuel everywhere (PLAN 4.5, D-051, D-052, D-055), once per live fuel moisture
+    scenario of configs/spread.yaml, on `forefire.fires` (a list of EFFIS ids, or "A" for every tier A calibration
+    fire). Needs `progressions` and `weather`; fetches GEM-15 terrain, the land cover of the year before and hourly
+    ERA5-Land for each fire domain only.
 
     Writes outputs/tables/forefire_passes.csv, outputs/metrics/forefire.json, data/spread/forefire/fronts.gpkg and
     outputs/figures/forefire_<effis_id>.png.
@@ -652,7 +653,9 @@ def forefire_runs() -> None:
     weather = wx.load(_data("weather"))
     land_cells = np.argwhere(np.isfinite(weather["ffmc"]).all(axis=0))
     gee.init()
-    table_text, moistures = sim.fuel_table(cfg["fuel_index"], cfg["moisture_step"])
+    tables = {name: sim.fuel_table(cfg["fuel"], tuple(live), cfg["moisture_step"])
+              for name, live in cfg["live_moisture"].items()}
+    main_live = next(iter(tables))
     params = {k: cfg[k] for k in ("model", "spatialIncrement", "minimalPropagativeFrontDepth", "perimeterResolution",
                                   "relax", "minSpeed", "wind_cell_m")}
     rows, shapes, info = [], [], []
@@ -686,45 +689,54 @@ def forefire_runs() -> None:
             moisture = sim.ffmc_moisture(ffmc)
             k = cfg["wind_adjustment"]
             hours = {"t": (hw["time"] - t0).dt.total_seconds().to_numpy(), "u": hw["u10"].to_numpy() * k,
-                     "v": hw["v10"].to_numpy() * k,
-                     "fuel": np.array([sim.moisture_index(m, moistures) for m in moisture])}
-            case = {"params": params, "fuel_table": table_text, "west": w, "south": s, "res": res, "altitude": alt,
-                    "burnable": burnable, "start_nodes": sim.front_nodes(seen[0], cfg["perimeterResolution"]),
-                    "hours": hours, "times": [(t - t0).total_seconds() for t in passes["time"].iloc[1:]]}
+                     "v": hw["v10"].to_numpy() * k}
+            # share of the EFFIS outline on land the land-cover map calls unburnable (cell centres)
+            yy, xx = np.mgrid[0:ny, 0:nx]
+            inside = shapely.contains_xy(fire.geometry, w + (xx + 0.5) * res, s + (yy + 0.5) * res)
             during = (hw["time"] >= t0).to_numpy()
             log.info("fire %s: %d x %d cells, %.1f %% burnable cells with SRTM terrain, %.0f %% unburnable (land cover "
                      "%d), weather cell (%.2f, %.2f), dead moisture %.3f-%.3f, wind 10 m mean %.1f m/s", fid, nx, ny,
                      100 * (from_srtm & burnable).sum() / max(burnable.sum(), 1), 100 * (~burnable).mean(), lc_year,
                      wlon, wlat, moisture[during].min(), moisture[during].max(),
                      float(np.hypot(hw["u10"], hw["v10"])[during].mean()))
-            try:
-                out = ex.submit(sim.run_fire, case).result()
-            except Exception as e:  # one failed fire is reported, not hidden, and does not stop the others
-                log.error("fire %s failed: %s", fid, e)
-                info.append({"effis_id": fid, "error": str(e)})
-                continue
             # fronts stop half a wind cell before the domain edge (see chehili.spread.simulate)
             cell = sim.wind_cell(nx * res, ny * res, cfg["wind_cell_m"])
             inner = shapely.box(w, s, w + nx * res, s + ny * res).buffer(
                 -(cell / 2 + 2 * cfg["perimeterResolution"]), join_style="mitre")
-            for k_pass, o in enumerate(out, start=1):
-                simulated, observed = shapely.from_wkt(o["wkt"]), seen[k_pass]
-                rows.append({"effis_id": fid, "overpass": k_pass, "time_utc": passes["time"].iloc[k_pass],
-                             "hours": o["t"] / 3600, "satellite": passes["satellite"].iloc[k_pass],
-                             "observed_ha": observed.area / 1e4, "simulated_ha": simulated.area / 1e4,
-                             "reached_edge": not inner.contains(simulated),  # then simulated_ha is a lower bound
-                             **sim.overlap(simulated, observed)})
-                shapes += [{"effis_id": fid, "overpass": k_pass, "kind": "simulated", "geometry": simulated},
-                           {"effis_id": fid, "overpass": k_pass, "kind": "observed", "geometry": observed}]
-            last = shapely.from_wkt(out[-1]["wkt"])
-            rows.append({"effis_id": fid, "overpass": "effis_outline", "time_utc": passes["time"].iloc[-1],
-                         "hours": out[-1]["t"] / 3600, "observed_ha": fire.geometry.area / 1e4,
-                         "simulated_ha": last.area / 1e4, "reached_edge": not inner.contains(last),
-                         **sim.overlap(last, fire.geometry)})
+            failed = []
+            for live, (table_text, moistures) in tables.items():
+                case = {"params": params, "fuel_table": table_text, "west": w, "south": s, "res": res,
+                        "altitude": alt, "burnable": burnable,
+                        "start_nodes": sim.front_nodes(seen[0], cfg["perimeterResolution"]),
+                        "hours": {**hours, "fuel": np.array([sim.moisture_index(m, moistures) for m in moisture])},
+                        "times": [(t - t0).total_seconds() for t in passes["time"].iloc[1:]]}
+                try:
+                    out = ex.submit(sim.run_fire, case).result()
+                except Exception as e:  # one failed run is reported, not hidden, and does not stop the others
+                    log.error("fire %s (live moisture %s) failed: %s", fid, live, e)
+                    failed.append({"live_moisture": live, "error": str(e)})
+                    continue
+                for k_pass, o in enumerate(out, start=1):
+                    simulated, observed = shapely.from_wkt(o["wkt"]), seen[k_pass]
+                    rows.append({"effis_id": fid, "live_moisture": live, "overpass": k_pass,
+                                 "time_utc": passes["time"].iloc[k_pass], "hours": o["t"] / 3600,
+                                 "satellite": passes["satellite"].iloc[k_pass],
+                                 "observed_ha": observed.area / 1e4, "simulated_ha": simulated.area / 1e4,
+                                 "reached_edge": not inner.contains(simulated),  # then simulated_ha is a lower bound
+                                 **sim.overlap(simulated, observed)})
+                    if live == main_live:
+                        shapes += [{"effis_id": fid, "overpass": k_pass, "kind": "simulated", "geometry": simulated},
+                                   {"effis_id": fid, "overpass": k_pass, "kind": "observed", "geometry": observed}]
+                last = shapely.from_wkt(out[-1]["wkt"])
+                rows.append({"effis_id": fid, "live_moisture": live, "overpass": "effis_outline",
+                             "time_utc": passes["time"].iloc[-1], "hours": out[-1]["t"] / 3600,
+                             "observed_ha": fire.geometry.area / 1e4, "simulated_ha": last.area / 1e4,
+                             "reached_edge": not inner.contains(last), **sim.overlap(last, fire.geometry)})
             shapes += [{"effis_id": fid, "overpass": 0, "kind": "start", "geometry": seen[0].convex_hull},
                        {"effis_id": fid, "overpass": -1, "kind": "effis_outline", "geometry": fire.geometry}]
-            info.append({"effis_id": fid, "first_pass_utc": str(t0), "domain_cells": [nx, ny],
+            info.append({"effis_id": fid, "first_pass_utc": str(t0), "domain_cells": [nx, ny], "failed": failed,
                          "unburnable_share": float((~burnable).mean()), "landcover_year": lc_year,
+                         "outline_unburnable_share": float((inside & ~burnable).sum() / max(inside.sum(), 1)),
                          "burnable_with_srtm_terrain": float((from_srtm & burnable).sum() / max(burnable.sum(), 1)),
                          "weather_cell_lonlat": [wlon, wlat], "ffmc_start": ffmc0,
                          "dead_moisture_min": float(moisture[during].min()),
@@ -741,8 +753,121 @@ def forefire_runs() -> None:
     gdf = gpd.GeoDataFrame(shapes, crs=fires.crs)
     gdf.to_file(out_dir / "fronts.gpkg", driver="GPKG")
     for fid in gdf["effis_id"].unique():
-        plot_fire(gdf[gdf["effis_id"] == fid], table[table["effis_id"] == fid], rep / "figures" / f"forefire_{fid}.png")
+        main = table[(table["effis_id"] == fid) & (table["live_moisture"] == main_live)]
+        plot_fire(gdf[gdf["effis_id"] == fid], main, rep / "figures" / f"forefire_{fid}.png")
     log.info("forefire:\n%s", table.round(3).to_string(index=False))
+
+
+@app.command("fire-fronts")
+def fire_fronts(fire: str | None = None) -> None:
+    """Active fire pixels at 30 m (Landsat 8/9) and 20 m (Sentinel-2) in every scene taken over a tier A fire, from a
+    day before its first VIIRS detection to a day after its last (D-057, `chehili.spread.active_fire`).
+
+    Writes outputs/tables/fire_fronts.csv (one row per fire, scene and algorithm) and data/spread/fire_fronts.gpkg
+    (fire pixels as polygons, EPSG:32632).
+    """
+    import ee
+    import geopandas as gpd
+    import numpy as np
+    import pandas as pd
+    import rasterio.features
+    import shapely
+    from rasterio.transform import from_origin
+
+    from chehili.data import gee
+    from chehili.spread import active_fire as af
+
+    cfg = load_config("spread")["fire_fronts"]
+    fires = gpd.read_parquet(_interim("progression_fires.parquet"))
+    fires = fires[fires["tier"] == "A"].sort_values("first_seen_utc")
+    if fire:  # one EFFIS id, for a quick look
+        fires = fires[fires["effis_id"].astype(str) == fire]
+    dets = pd.read_parquet(_interim("progression_detections.parquet"))
+    last_seen = dets.groupby(dets["effis_id"].astype(str))["acq_datetime"].max()
+    gee.init()
+    pad = pd.Timedelta(hours=cfg["pad_hours"])
+
+    def fetch(img, bands, west, north, nx, ny, res):
+        arr = ee.data.computePixels({
+            "expression": img.select(bands), "fileFormat": "NUMPY_NDARRAY",
+            "grid": {"dimensions": {"width": nx, "height": ny},
+                     "affineTransform": {"scaleX": res, "shearX": 0, "translateX": west, "shearY": 0,
+                                         "scaleY": -res, "translateY": north}, "crsCode": "EPSG:32632"}})
+        return {b: np.asarray(arr[b]).astype("float64") for b in bands}
+
+    rows, shapes = [], []
+    for _, f in fires.iterrows():
+        fid = str(f["effis_id"])
+        t0, t1 = f["first_seen_utc"] - pad, last_seen[fid] + pad
+        x0, y0, x1, y1 = f.geometry.buffer(cfg["margin_m"]).bounds
+        region = ee.Geometry.Rectangle([x0, y0, x1, y1], "EPSG:32632", False)
+        when = (t0.strftime("%Y-%m-%dT%H:%M"), t1.strftime("%Y-%m-%dT%H:%M"))
+        scenes = []
+        for cid in cfg["landsat"]:
+            col = ee.ImageCollection(cid).filterBounds(region).filterDate(*when)
+            scenes += [("landsat", cid, i) for i in col.aggregate_array("system:index").getInfo()]
+        for cid in cfg["sentinel2"]:
+            col = ee.ImageCollection(cid).filterBounds(region).filterDate(*when)
+            # tiles of one pass are joined: same datatake time
+            for t in sorted(set(col.aggregate_array("system:time_start").getInfo())):
+                scenes.append(("sentinel2", cid, t))
+        for sensor, cid, key in scenes:
+            res = cfg["resolution_m"][sensor]
+            west, north = np.floor(x0 / res) * res, np.ceil(y1 / res) * res
+            nx, ny = int(np.ceil((x1 - west) / res)), int(np.ceil((north - y0) / res))
+            if sensor == "landsat":
+                img = ee.Image(f"{cid}/{key}")
+                meta = img.toDictionary().getInfo()
+                when_ms = img.get("system:time_start").getInfo()
+                dn = fetch(img, [f"B{k}" for k in range(1, 8)] + ["QA_RADSAT"], west, north, nx, ny, res)
+                raw, ref = af.landsat_reflectance({str(k): dn[f"B{k}"] for k in range(1, 8)},
+                                                  {str(k): meta[f"REFLECTANCE_MULT_BAND_{k}"] for k in range(1, 8)},
+                                                  {str(k): meta[f"REFLECTANCE_ADD_BAND_{k}"] for k in range(1, 8)},
+                                                  meta["SUN_ELEVATION"])
+                qa = dn["QA_RADSAT"].astype(int)
+                masks = af.landsat_votes(raw, ref, ((qa >> 5) & 1).astype(bool) | ((qa >> 6) & 1).astype(bool))
+                nodata = np.isnan(raw["7"])
+                scene_id = meta.get("LANDSAT_PRODUCT_ID", key)
+            else:
+                col = ee.ImageCollection(cid).filterBounds(region).filter(ee.Filter.eq("system:time_start", key))
+                img, when_ms = col.mosaic(), key
+                b = fetch(img, ["B4", "B11", "B12"], west, north, nx, ny, res)
+                nodata = (b["B12"] == 0) | np.isnan(b["B12"])
+                masks = {"hu2021": af.hu_mediterranean(*(np.where(nodata, np.nan, b[k] / 10000.0)
+                                                         for k in ("B4", "B11", "B12")))}
+                scene_id = ",".join(col.aggregate_array("PRODUCT_ID").getInfo())
+            t = pd.Timestamp(when_ms, unit="ms", tz="UTC")
+            transform = from_origin(west, north, res, res)
+            yy, xx = np.mgrid[0:ny, 0:nx]
+            inside = shapely.contains_xy(f.geometry, west + (xx + 0.5) * res, north - (yy + 0.5) * res)
+            near = shapely.contains_xy(f.geometry.buffer(1000), west + (xx + 0.5) * res,
+                                       north - (yy + 0.5) * res)
+            for name, found in masks.items():
+                m = found & ~nodata
+                hours = (t - f["first_seen_utc"]).total_seconds() / 3600
+                rows.append({"effis_id": fid, "role": f["role"], "sensor": sensor, "scene": scene_id,
+                             "time_utc": t, "hours_after_first_pass": hours,
+                             "algorithm": name, "fire_px": int(m.sum()), "fire_ha": float(m.sum() * res * res / 1e4),
+                             "inside_outline_px": int((m & inside).sum()), "within_1km_px": int((m & near).sum()),
+                             "nodata_share": float(nodata.mean()), "domain_px": nx * ny})
+                if m.any():
+                    geoms = [shapely.geometry.shape(g) for g, v in rasterio.features.shapes(
+                        m.astype("uint8"), mask=m, transform=transform) if v == 1]
+                    shapes.append({"effis_id": fid, "sensor": sensor, "scene": scene_id, "time_utc": str(t),
+                                   "algorithm": name, "geometry": shapely.union_all(geoms)})
+            log.info("fire %s: %s %s, fire pixels %s", fid, sensor, t.strftime("%Y-%m-%d %H:%M"),
+                     {k: int((v & ~nodata).sum()) for k, v in masks.items()})
+    rep = get_settings().outputs_dir / "tables"
+    rep.mkdir(parents=True, exist_ok=True)
+    table = pd.DataFrame(rows)
+    table.round(4).to_csv(rep / "fire_fronts.csv", index=False)
+    out = _data("spread", "fire_fronts.gpkg")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    if shapes:
+        gpd.GeoDataFrame(shapes, crs="EPSG:32632").to_file(out, driver="GPKG")
+    flagged = table[table["algorithm"].isin(["vote2", "hu2021"]) & (table["within_1km_px"] > 0)]
+    log.info("%d scenes over %d fires; %d scenes with fire pixels within 1 km of the outline", table["scene"].nunique(),
+             table["effis_id"].nunique(), flagged["scene"].nunique())
 
 
 @app.command("burn-scars")
@@ -1029,6 +1154,106 @@ def fuel_map() -> None:
         dst.build_overviews([2, 4, 8, 16, 32], Resampling.mode)
     part.replace(path)
     log.info("wrote %s", path)
+
+
+@app.command("fuel-years")
+def fuel_years() -> None:
+    """Vegetation of the year before each tier A fire from 2018 (D-056), and the same map of 2024 for the checks.
+
+    Writes data/fuel/years/vegetation_<effis_id>_<year>_20m.tif (private; bands: classes of the year before, classes of
+    2024, certainty %; 200 = no vegetation in GLC_FCS30D of the year before) and outputs/tables/fuel_years.csv.
+    """
+    import geopandas as gpd
+    import numpy as np
+    import pandas as pd
+    import rasterio
+    import shapely
+    from rasterio.transform import from_origin
+
+    from chehili.data import gee
+    from chehili.fuel import embeddings as em
+    from chehili.fuel import labels as lb
+    from chehili.fuel import model as fm
+    from chehili.spread import simulate as sim
+
+    cfg, scfg, ds = load_config("fuel"), load_config("spread")["forefire"], load_config("datasets")["ee"]
+    fires = gpd.read_parquet(_interim("progression_fires.parquet"))
+    fires = fires[(fires["tier"] == "A") & (fires["first_seen_utc"].dt.year >= 2018)].sort_values("first_seen_utc")
+    dets = pd.read_parquet(_interim("progression_detections.parquet"))
+    every = gpd.read_parquet(_interim("effis_burnt_areas.parquet")).to_crs(fires.crs)
+    train, test = _fuel_points()
+    cols, clf = fm.models(cfg["labels"]["seed"])["embedding_linear"]
+    clf.fit(train[cols].to_numpy(), train["veg"])
+    w, b = fm.linear_weights(clf)
+    b = b + fm.area_shift(clf.classes_, test["veg"], cfg["area_weight"])
+    codes = np.array([lb.CLASSES.index(c) + 1 for c in clf.classes_])
+    broad_names = sorted(set(lb.BROAD.values()))
+    broad = np.zeros(256, int)  # class code -> broad group number (0: none)
+    for k, c in enumerate(lb.CLASSES, 1):
+        broad[k] = broad_names.index(lb.BROAD[c]) + 1
+    index = pd.read_parquet(_data("fuel", "embeddings_2024", "index.parquet"))
+    out_dir = _data("fuel", "years")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    gee.init()
+    cell, m = em.CELL, scfg["margin_m"]
+
+    def classes(year, west, north, nx, ny):
+        root = _data("fuel", f"embeddings_{year}")
+        i0, j0 = em.block_of(west, north - ny * cell)
+        i1, j1 = em.block_of(west + (nx - 1) * cell, north - cell)
+        blocks = [(i, j) for i in range(int(i0), int(i1) + 1) for j in range(int(j0), int(j1) + 1)]
+        em.download(root, index[index["year"] == year], fires.crs, blocks, workers=6)
+        a = em.window(root, west, north, nx, ny)
+        good = a[0] != em.NODATA
+        best, sure = fm.classify(em.decode(a[:, good].T), w, b)
+        cls, cert = np.zeros((ny, nx), "uint8"), np.zeros((ny, nx), "uint8")
+        cls[good], cert[good] = codes[best], np.round(sure)
+        return cls, cert
+
+    rows = []
+    for _, fire in fires.iterrows():
+        fid, year = str(fire["effis_id"]), fire["first_seen_utc"].year
+        seen = sim.seen_by_pass(dets[dets["effis_id"].astype(str) == fid], fire.geometry)
+        x0, y0, x1, y1 = shapely.union_all([fire.geometry, *seen]).bounds
+        west = em.ORIGIN + np.floor((x0 - m - em.ORIGIN) / cell) * cell
+        north = np.ceil((y1 + m) / cell) * cell
+        nx, ny = int(np.ceil((x1 + m - west) / cell)), int(np.ceil((north - (y0 - m)) / cell))
+        before, cert = classes(year - 1, west, north, nx, ny)
+        now, _ = classes(2024, west, north, nx, ny)
+        lc_year = min(year - 1, 2022)
+        lc = sim.landcover(west, north - ny * cell, nx, ny, cell, ds[scfg["landcover"]], lc_year)[::-1]  # north-up
+        bare = (lc == 0) | np.isin(lc, scfg["unburnable_classes"])
+        before[bare], now[bare] = 200, 200
+        path = out_dir / f"vegetation_{fid}_{year - 1}_20m.tif"
+        with rasterio.open(path, "w", driver="GTiff", width=nx, height=ny, count=3, dtype="uint8", nodata=0,
+                           crs=fires.crs, transform=from_origin(west, north, cell, cell), compress="deflate") as d:
+            d.write(np.stack([before, now, cert]))
+            d.descriptions = (f"vegetation_{year - 1}", "vegetation_2024", "certainty_pct")
+        yy, xx = np.mgrid[0:ny, 0:nx]
+        cx, cy = west + (xx + 0.5) * cell, north - (yy + 0.5) * cell
+        near = every[every.intersects(shapely.box(west, north - ny * cell, west + nx * cell, north))]
+        burned_any = shapely.contains_xy(shapely.union_all(near.geometry.to_numpy()), cx, cy) if len(near) else (
+            np.zeros_like(cx, bool))
+        own = shapely.contains_xy(fire.geometry, cx, cy)
+        veg = (before >= 1) & (before <= 12) & (now >= 1) & (now <= 12)
+        same = broad[before] == broad[now]
+        stable = veg & ~burned_any
+        row = {"effis_id": fid, "role": fire["role"], "fire_year": year, "map_year": year - 1,
+               "landcover_year": lc_year, "domain_px": nx * ny, "no_embedding_share": float((before == 0).mean()),
+               "stable_px": int(stable.sum()), "stable_same_group": float(same[stable].mean())}
+        if fire["role"] == "calibration" and year <= 2023:  # 2024 map after the fire; test fires are not looked at
+            inside = veg & own
+            row |= {"inside_px": int(inside.sum()), "inside_changed_group": float((~same[inside]).mean()),
+                    "outside_changed_group": float((~same[stable]).mean())}
+            for k, g in enumerate(broad_names, 1):
+                row[f"before_{g}_share"] = float((broad[before[own]] == k).mean())
+        rows.append(row)
+        log.info("fire %s (%d): map %d, %d x %d px, same group on stable land %.2f", fid, year, year - 1, nx, ny,
+                 row["stable_same_group"])
+    rep = get_settings().outputs_dir / "tables"
+    rep.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(rows).round(4).to_csv(rep / "fuel_years.csv", index=False)
+    log.info("wrote %s", rep / "fuel_years.csv")
 
 
 def _fuel_layer():

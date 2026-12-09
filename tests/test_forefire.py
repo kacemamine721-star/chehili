@@ -17,7 +17,7 @@ from chehili.spread import simulate as sim  # noqa: E402
 
 W, S, RES, N = 500000.0, 4000000.0, 40.0, 100  # 4 x 4 km domain, 40 m cells
 WIND_CELL = 250.0
-TABLE, MOIST = sim.fuel_table(5, 0.005)  # SH5 at moisture steps
+TABLE, MOIST = sim.fuel_table("SH5", (0.6, 0.9), 0.005)  # SH5 at moisture steps, live moisture of scenario L2
 
 
 def _case(hours: float, u: float = 0.0, v: float = 0.0, altitude=None, burnable=None, fuel=None, times=None):
@@ -76,6 +76,23 @@ def test_moisture_changes_the_rate_hour_by_hour():
     cases = [_case(2, u=0.3, fuel=[f1, f2, f2]) for f1, f2 in ((wet, wet), (wet, dry), (dry, dry))]
     (a_wet,), (a_swap,), (a_dry,) = _run(*cases)
     assert a_wet.area < a_swap.area < a_dry.area
+
+
+@pytest.mark.parametrize(("wind", "dead", "live"),
+                         [(1.0, 0.06, (0.6, 0.9)), (3.0, 0.10, (0.9, 1.2)), (2.0, 0.04, (0.3, 0.6))])
+def test_spread_rate_matches_the_published_fuel_model(wind, dead, live):
+    """Head fire rate on flat ground against pyrothermel (BehavePlus core) with the full SH5 (10 h and live fuel)."""
+    import pyrothermel as pr
+
+    table, moist = sim.fuel_table("SH5", live, 0.005)
+    c = _case(1, u=wind, fuel=[sim.moisture_index(dead, moist)] * 2, times=[600.0, 1200.0])
+    c["fuel_table"] = table
+    (a, b), = _run(c)
+    forefire = (b.bounds[2] - a.bounds[2]) / 10.0  # m/min
+    ms = pr.MoistureScenario(dead, dead + 0.01, dead + 0.02, *live)
+    run = pr.PyrothermelRun(pr.FuelModel.from_existing("SH5"), ms, wind * 3.6, wind_input_mode="direct_midflame")
+    reference = run.run_surface_fire_in_direction_of_max_spread()["spread_rate"] * 1000 / 60
+    assert forefire == pytest.approx(reference, rel=0.08)
 
 
 def test_fronts_stop_half_a_wind_cell_before_the_domain_edge():

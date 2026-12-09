@@ -2,7 +2,21 @@
   "config": {
     "fires": "A",
     "model": "RothermelAndrews2018",
-    "fuel_index": 5,
+    "fuel": "SH5",
+    "live_moisture": {
+      "L2": [
+        0.6,
+        0.9
+      ],
+      "L1": [
+        0.3,
+        0.6
+      ],
+      "L3": [
+        0.9,
+        1.2
+      ]
+    },
     "terrain": "gem15",
     "resolution_m": 15,
     "landcover": "glc_fcs30d",
@@ -33,8 +47,10 @@
         581,
         547
       ],
+      "failed": [],
       "unburnable_share": 0.017796964824563336,
       "landcover_year": 2011,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.0003107470422968371,
       "weather_cell_lonlat": [
         8.8,
@@ -52,8 +68,10 @@
         717,
         603
       ],
+      "failed": [],
       "unburnable_share": 0.002264363908028431,
       "landcover_year": 2013,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.00011590923842993982,
       "weather_cell_lonlat": [
         9.1,
@@ -71,8 +89,10 @@
         585,
         568
       ],
+      "failed": [],
       "unburnable_share": 0.002895148669796557,
       "landcover_year": 2014,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.005369463778001799,
       "weather_cell_lonlat": [
         9.3,
@@ -90,8 +110,10 @@
         629,
         595
       ],
+      "failed": [],
       "unburnable_share": 0.002562424015711213,
       "landcover_year": 2014,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 7.500750075007501e-05,
       "weather_cell_lonlat": [
         8.8,
@@ -109,8 +131,10 @@
         619,
         535
       ],
+      "failed": [],
       "unburnable_share": 0.001567194600878716,
       "landcover_year": 2015,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 1.814629543378719e-05,
       "weather_cell_lonlat": [
         8.5,
@@ -128,8 +152,10 @@
         655,
         532
       ],
+      "failed": [],
       "unburnable_share": 0.001386098834873443,
       "landcover_year": 2015,
+      "outline_unburnable_share": 0.00577374532072838,
       "burnable_with_srtm_terrain": 2.2990025202815128e-05,
       "weather_cell_lonlat": [
         8.4,
@@ -147,8 +173,10 @@
         656,
         704
       ],
+      "failed": [],
       "unburnable_share": 0.004285182233924612,
       "landcover_year": 2016,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.0044428013787254405,
       "weather_cell_lonlat": [
         9.2,
@@ -166,8 +194,10 @@
         577,
         563
       ],
+      "failed": [],
       "unburnable_share": 0.001945507324896645,
       "landcover_year": 2016,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.00028375881734259866,
       "weather_cell_lonlat": [
         9.6,
@@ -185,8 +215,10 @@
         573,
         500
       ],
+      "failed": [],
       "unburnable_share": 0.0006771378708551484,
       "landcover_year": 2016,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.0005588426368989822,
       "weather_cell_lonlat": [
         8.2,
@@ -204,8 +236,10 @@
         689,
         553
       ],
+      "failed": [],
       "unburnable_share": 0.008766013065033844,
       "landcover_year": 2016,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.0004024603033809313,
       "weather_cell_lonlat": [
         8.6,
@@ -223,8 +257,10 @@
         771,
         602
       ],
+      "failed": [],
       "unburnable_share": 0.02054328201283228,
       "landcover_year": 2016,
+      "outline_unburnable_share": 0.00013377926421404682,
       "burnable_with_srtm_terrain": 0.0009920656743076987,
       "weather_cell_lonlat": [
         8.5,
@@ -242,8 +278,10 @@
         573,
         564
       ],
+      "failed": [],
       "unburnable_share": 0.03369103758989021,
       "landcover_year": 2016,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.002824352192235273,
       "weather_cell_lonlat": [
         8.4,
@@ -261,8 +299,10 @@
         612,
         630
       ],
+      "failed": [],
       "unburnable_share": 0.003937130407718643,
       "landcover_year": 2016,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 2.3434936803787087e-05,
       "weather_cell_lonlat": [
         8.9,
@@ -280,8 +320,10 @@
         830,
         560
       ],
+      "failed": [],
       "unburnable_share": 0.0003722030981067126,
       "landcover_year": 2016,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.0013451650463705295,
       "weather_cell_lonlat": [
         8.8,
@@ -299,8 +341,10 @@
         590,
         577
       ],
+      "failed": [],
       "unburnable_share": 0.0016449784096583733,
       "landcover_year": 2016,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.0003295377644393445,
       "weather_cell_lonlat": [
         8.5,
@@ -318,8 +362,10 @@
         555,
         566
       ],
+      "failed": [],
       "unburnable_share": 5.730111737178875e-05,
       "landcover_year": 2016,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 2.2285044824775877e-05,
       "weather_cell_lonlat": [
         8.9,
@@ -337,8 +383,10 @@
         896,
         762
       ],
+      "failed": [],
       "unburnable_share": 0.006892693100862392,
       "landcover_year": 2018,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.0011075944699917115,
       "weather_cell_lonlat": [
         8.7,
@@ -356,8 +404,10 @@
         845,
         639
       ],
+      "failed": [],
       "unburnable_share": 0.0006741302515950404,
       "landcover_year": 2019,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.001328784208780354,
       "weather_cell_lonlat": [
         8.8,
@@ -375,8 +425,10 @@
         642,
         797
       ],
+      "failed": [],
       "unburnable_share": 0.0021341713669250344,
       "landcover_year": 2019,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.0006698238480792508,
       "weather_cell_lonlat": [
         8.2,
@@ -394,8 +446,10 @@
         559,
         629
       ],
+      "failed": [],
       "unburnable_share": 0.018972671503451256,
       "landcover_year": 2019,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 6.37792079781991e-05,
       "weather_cell_lonlat": [
         8.3,
@@ -413,8 +467,10 @@
         573,
         699
       ],
+      "failed": [],
       "unburnable_share": 0.0123637108110065,
       "landcover_year": 2019,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.0007280540984642608,
       "weather_cell_lonlat": [
         8.2,
@@ -432,8 +488,10 @@
         520,
         592
       ],
+      "failed": [],
       "unburnable_share": 0.06370517151767152,
       "landcover_year": 2019,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.000312251716517075,
       "weather_cell_lonlat": [
         8.3,
@@ -451,8 +509,10 @@
         665,
         603
       ],
+      "failed": [],
       "unburnable_share": 0.01430441776081996,
       "landcover_year": 2019,
+      "outline_unburnable_share": 0.00179265013444876,
       "burnable_with_srtm_terrain": 1.517992000182159e-05,
       "weather_cell_lonlat": [
         8.3,
@@ -470,8 +530,10 @@
         765,
         807
       ],
+      "failed": [],
       "unburnable_share": 0.013433113848596027,
       "landcover_year": 2019,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.00013955886264452552,
       "weather_cell_lonlat": [
         9.1,
@@ -489,8 +551,10 @@
         824,
         714
       ],
+      "failed": [],
       "unburnable_share": 0.0009994288977727014,
       "landcover_year": 2019,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.0003079551100131349,
       "weather_cell_lonlat": [
         8.9,
@@ -508,8 +572,10 @@
         527,
         521
       ],
+      "failed": [],
       "unburnable_share": 0.007520932959896856,
       "landcover_year": 2019,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.0024733763421919837,
       "weather_cell_lonlat": [
         8.8,
@@ -527,8 +593,10 @@
         541,
         553
       ],
+      "failed": [],
       "unburnable_share": 0.004699621957863845,
       "landcover_year": 2019,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.00015112487280323204,
       "weather_cell_lonlat": [
         9.2,
@@ -546,8 +614,10 @@
         583,
         682
       ],
+      "failed": [],
       "unburnable_share": 0.0010865027187718496,
       "landcover_year": 2019,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 1.510672904067235e-05,
       "weather_cell_lonlat": [
         8.5,
@@ -565,8 +635,10 @@
         791,
         702
       ],
+      "failed": [],
       "unburnable_share": 0.0042861104808007465,
       "landcover_year": 2020,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.004053159511088764,
       "weather_cell_lonlat": [
         9.3,
@@ -584,8 +656,10 @@
         570,
         566
       ],
+      "failed": [],
       "unburnable_share": 0.0002727667224598599,
       "landcover_year": 2020,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.0020556099859858866,
       "weather_cell_lonlat": [
         8.8,
@@ -603,8 +677,10 @@
         572,
         572
       ],
+      "failed": [],
       "unburnable_share": 0.007961880776566092,
       "landcover_year": 2020,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.00027728226410211383,
       "weather_cell_lonlat": [
         9.1,
@@ -622,8 +698,10 @@
         641,
         632
       ],
+      "failed": [],
       "unburnable_share": 0.0046801872074883,
       "landcover_year": 2020,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.003539046069600413,
       "weather_cell_lonlat": [
         9.2,
@@ -641,8 +719,10 @@
         756,
         702
       ],
+      "failed": [],
       "unburnable_share": 0.0072864378419933975,
       "landcover_year": 2020,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 7.782175023014359e-05,
       "weather_cell_lonlat": [
         8.8,
@@ -660,8 +740,10 @@
         598,
         624
       ],
+      "failed": [],
       "unburnable_share": 0.004866649515478947,
       "landcover_year": 2020,
+      "outline_unburnable_share": 4.3907793633369924e-05,
       "burnable_with_srtm_terrain": 0.0008455953637675852,
       "weather_cell_lonlat": [
         9.7,
@@ -679,8 +761,10 @@
         680,
         691
       ],
+      "failed": [],
       "unburnable_share": 0.004496892823699668,
       "landcover_year": 2020,
+      "outline_unburnable_share": 0.004014779041689698,
       "burnable_with_srtm_terrain": 5.130759544816116e-05,
       "weather_cell_lonlat": [
         8.4,
@@ -698,8 +782,10 @@
         868,
         1086
       ],
+      "failed": [],
       "unburnable_share": 0.0018501073571471004,
       "landcover_year": 2020,
+      "outline_unburnable_share": 0.001979243320053795,
       "burnable_with_srtm_terrain": 3.826107658167039e-05,
       "weather_cell_lonlat": [
         8.4,
@@ -717,8 +803,10 @@
         613,
         581
       ],
+      "failed": [],
       "unburnable_share": 0.000527863025160535,
       "landcover_year": 2020,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.001438343657382046,
       "weather_cell_lonlat": [
         8.9,
@@ -736,8 +824,10 @@
         786,
         634
       ],
+      "failed": [],
       "unburnable_share": 0.0010976794214206018,
       "landcover_year": 2020,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.0013901807435859833,
       "weather_cell_lonlat": [
         8.9,
@@ -755,8 +845,10 @@
         593,
         526
       ],
+      "failed": [],
       "unburnable_share": 0.01088747683686097,
       "landcover_year": 2020,
+      "outline_unburnable_share": 0.0008706134476292526,
       "burnable_with_srtm_terrain": 9.723779827694622e-06,
       "weather_cell_lonlat": [
         9.6,
@@ -774,8 +866,10 @@
         691,
         851
       ],
+      "failed": [],
       "unburnable_share": 0.003256575646936183,
       "landcover_year": 2020,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.00010236706783183138,
       "weather_cell_lonlat": [
         9.2,
@@ -793,8 +887,10 @@
         640,
         617
       ],
+      "failed": [],
       "unburnable_share": 0.012831746353322529,
       "landcover_year": 2020,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.00026422925864452956,
       "weather_cell_lonlat": [
         8.6,
@@ -812,8 +908,10 @@
         680,
         1163
       ],
+      "failed": [],
       "unburnable_share": 0.010058924687673866,
       "landcover_year": 2020,
+      "outline_unburnable_share": 2.446762525385161e-05,
       "burnable_with_srtm_terrain": 0.000478997553919158,
       "weather_cell_lonlat": [
         8.2,
@@ -831,8 +929,10 @@
         796,
         755
       ],
+      "failed": [],
       "unburnable_share": 0.016097041498885155,
       "landcover_year": 2020,
+      "outline_unburnable_share": 0.0029212909809924734,
       "burnable_with_srtm_terrain": 0.0006950715872999767,
       "weather_cell_lonlat": [
         8.7,
@@ -850,8 +950,10 @@
         545,
         591
       ],
+      "failed": [],
       "unburnable_share": 0.027066548689051367,
       "landcover_year": 2020,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.00289746854427734,
       "weather_cell_lonlat": [
         8.8,
@@ -869,8 +971,10 @@
         849,
         1084
       ],
+      "failed": [],
       "unburnable_share": 0.004180085970471012,
       "landcover_year": 2020,
+      "outline_unburnable_share": 0.00012296341838303104,
       "burnable_with_srtm_terrain": 0.0002444163414147123,
       "weather_cell_lonlat": [
         9.8,
@@ -888,8 +992,10 @@
         657,
         715
       ],
+      "failed": [],
       "unburnable_share": 0.007088801609349555,
       "landcover_year": 2020,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.00013935788176019725,
       "weather_cell_lonlat": [
         9.8,
@@ -907,8 +1013,10 @@
         515,
         562
       ],
+      "failed": [],
       "unburnable_share": 0.01686418132190858,
       "landcover_year": 2021,
+      "outline_unburnable_share": 0.0001039717196922437,
       "burnable_with_srtm_terrain": 0.0003690049868388221,
       "weather_cell_lonlat": [
         10.2,
@@ -926,8 +1034,10 @@
         806,
         820
       ],
+      "failed": [],
       "unburnable_share": 0.003526901894329117,
       "landcover_year": 2021,
+      "outline_unburnable_share": 0.00016733367729700335,
       "burnable_with_srtm_terrain": 0.00017157893618022772,
       "weather_cell_lonlat": [
         9.6,
@@ -945,8 +1055,10 @@
         650,
         659
       ],
+      "failed": [],
       "unburnable_share": 0.003837982957861562,
       "landcover_year": 2021,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.000853046359788707,
       "weather_cell_lonlat": [
         10.3,
@@ -964,8 +1076,10 @@
         587,
         562
       ],
+      "failed": [],
       "unburnable_share": 0.013786246491297205,
       "landcover_year": 2021,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.0008206647691995599,
       "weather_cell_lonlat": [
         8.2,
@@ -983,8 +1097,10 @@
         564,
         572
       ],
+      "failed": [],
       "unburnable_share": 0.006636537221643605,
       "landcover_year": 2021,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.00492406394418146,
       "weather_cell_lonlat": [
         9.4,
@@ -1002,8 +1118,10 @@
         565,
         632
       ],
+      "failed": [],
       "unburnable_share": 0.08237929875658116,
       "landcover_year": 2021,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.003885077396357244,
       "weather_cell_lonlat": [
         8.8,
@@ -1021,8 +1139,10 @@
         750,
         715
       ],
+      "failed": [],
       "unburnable_share": 0.40632540792540794,
       "landcover_year": 2022,
+      "outline_unburnable_share": 0.012962183399985968,
       "burnable_with_srtm_terrain": 0.009102959561248658,
       "weather_cell_lonlat": [
         8.7,
@@ -1040,8 +1160,10 @@
         832,
         832
       ],
+      "failed": [],
       "unburnable_share": 0.006801266642011835,
       "landcover_year": 2022,
+      "outline_unburnable_share": 0.0,
       "burnable_with_srtm_terrain": 0.00021672222900994304,
       "weather_cell_lonlat": [
         9.0,

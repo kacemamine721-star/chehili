@@ -103,3 +103,29 @@ def at_points(root: Path, x: np.ndarray, y: np.ndarray) -> np.ndarray:
             r = ((s.transform.f - y[k]) // CELL).astype(int).clip(0, BLOCK - 1)
         out[k] = decode(a[:, r, c]).T
     return out
+
+
+def window(root: Path, west: float, north: float, width: int, height: int) -> np.ndarray:
+    """Stored values (64 x height x width, int8, north-up) of the 20 m pixels of a window whose north-west corner is
+    (west, north), in metres on the block grid (multiples of CELL from ORIGIN); NODATA where no block was downloaded."""
+    if (west - ORIGIN) % CELL or north % CELL:
+        raise ValueError("the window is not on the 20 m grid of the blocks")
+    out = np.full((64, height, width), NODATA, "int8")
+    east, south = west + width * CELL, north - height * CELL
+    i0, j0 = block_of(west, south)
+    i1, j1 = block_of(east - CELL, north - CELL)
+    for i in range(int(i0), int(i1) + 1):
+        for j in range(int(j0), int(j1) + 1):
+            p = path_of(root, i, j)
+            if not p.exists():
+                log.warning("embeddings: no block %s", (i, j))
+                continue
+            bx, btop = ORIGIN + i * SIDE, (j + 1) * SIDE
+            c0, c1 = max(west, bx), min(east, bx + SIDE)
+            r0, r1 = min(north, btop), max(south, btop - SIDE)  # north and south edges of the overlap
+            with rasterio.open(p) as s:
+                a = s.read(window=((int((btop - r0) // CELL), int((btop - r1) // CELL)),
+                                   (int((c0 - bx) // CELL), int((c1 - bx) // CELL))))
+            out[:, int((north - r0) // CELL):int((north - r1) // CELL),
+                int((c0 - west) // CELL):int((c1 - west) // CELL)] = a
+    return out

@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     firms_map_key: str | None = Field(
         default=None, validation_alias=AliasChoices("CHEHILI_FIRMS_MAP_KEY", "FIRMS_MAP_KEY")
     )
+    lsasaf_user: str | None = None  # LSA SAF data server login (CHEHILI_LSASAF_USER / _PASSWORD), MTG fire pixels
+    lsasaf_password: str | None = None
     data_dir: Path = ROOT / "data"
     outputs_dir: Path = ROOT / "outputs"
     release_dir: Path = ROOT / "release"

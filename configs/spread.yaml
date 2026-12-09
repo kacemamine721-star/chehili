@@ -56,7 +56,11 @@ progression:
 forefire:
   fires: A                         # EFFIS ids, or "A" = every tier A calibration fire (2026 test fires never here)
   model: RothermelAndrews2018      # ForeFire 2.6: slope acts upslope only (the "Farsite" model squares it)
-  fuel_index: 5                    # SH5 high load dry climate shrub (Scott & Burgan 2005; values of Andrews 2018 p. 33)
+  fuel: SH5                        # high load dry climate shrub (Scott & Burgan 2005), as an equivalent one-class fuel (D-055)
+  live_moisture:                   # (herbaceous, woody), Scott & Burgan 2005 scenarios; every fire runs with each, first = main
+    L2: [0.6, 0.9]                 # moderate
+    L1: [0.3, 0.6]                 # low (cured)
+    L3: [0.9, 1.2]                 # high
   terrain: gem15                   # datasets.yaml ee: GEM-15 terrain at 15 m (D-006); its gaps from SRTM (ee.dem)
   resolution_m: 15
   landcover: glc_fcs30d            # datasets.yaml ee: map of the year before the fire (2022 for later fires)
@@ -71,3 +75,10 @@ forefire:
   relax: 0.5
   minSpeed: 0
   wind_cell_m: 250                 # smallest wind layer cell (larger for big domains, < 64 cells); fronts stop half a cell before the edge
+
+fire_fronts:                       # active fire pixels in Landsat 8/9 and Sentinel-2 scenes during tier A fires (D-057)
+  pad_hours: 24                    # scenes from a day before the first VIIRS detection to a day after the last
+  margin_m: 3000                   # around the EFFIS outline; the Schroeder window is 61 pixels (1.8 km)
+  resolution_m: {landsat: 30, sentinel2: 20}
+  landsat: [LANDSAT/LC08/C02/T1, LANDSAT/LC08/C02/T2, LANDSAT/LC09/C02/T1, LANDSAT/LC09/C02/T2]   # Level-1 numbers
+  sentinel2: [COPERNICUS/S2_HARMONIZED]   # Level-1C TOA reflectance x 10000

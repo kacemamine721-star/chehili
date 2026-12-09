@@ -102,3 +102,31 @@ def test_new_order_keeps_the_turns():
     p = page.reorder([[i, []] for i in range(24)], 12, 2)
     ids = [q[0] for q in p]
     assert sorted(ids) == list(range(24)) and ids != sorted(ids) and {i // 12 for i in ids[:12]} in ({0}, {1})
+
+
+def test_embedding_window_joins_blocks_north_up(tmp_path):
+    """A window across four blocks returns each block's pixels where they are on the ground (synthetic blocks)."""
+    import rasterio
+    from rasterio.transform import from_origin
+
+    from chehili.fuel import embeddings as em
+
+    for i in (10, 11):
+        for j in (200, 201):
+            a = np.zeros((64, em.BLOCK, em.BLOCK), "int8")
+            a[0] = i - 10 + 2 * (j - 200)  # block code in band 0
+            a[1] = np.arange(em.BLOCK, dtype=int)[:, None] % 100  # row number in band 1 (row 0 = north)
+            with rasterio.open(em.path_of(tmp_path, i, j), "w", driver="GTiff", width=em.BLOCK, height=em.BLOCK,
+                               count=64, dtype="int8", crs="EPSG:32632", nodata=em.NODATA,
+                               transform=from_origin(em.ORIGIN + i * em.SIDE, (j + 1) * em.SIDE, em.CELL,
+                                                     em.CELL)) as d:
+                d.write(a)
+    west, north = em.ORIGIN + 11 * em.SIDE - 5 * em.CELL, 201 * em.SIDE + 3 * em.CELL  # 5 px W, 3 px N of a corner
+    w = em.window(tmp_path, west, north, 10, 8)
+    assert w.shape == (64, 8, 10)
+    np.testing.assert_array_equal(w[0, :3, :5], 2)  # north-west: block (10, 201)
+    np.testing.assert_array_equal(w[0, :3, 5:], 3)  # north-east: block (11, 201)
+    np.testing.assert_array_equal(w[0, 3:, :5], 0)  # south-west: block (10, 200)
+    np.testing.assert_array_equal(w[0, 3:, 5:], 1)  # south-east: block (11, 200)
+    assert w[1, 2, 0] == (em.BLOCK - 1) % 100 and w[1, 3, 0] == 0  # last row of the north block, first of the south one
+    assert (em.window(tmp_path, west + 20 * em.SIDE, north, 4, 4) == em.NODATA).all()  # no block: missing, not zero
