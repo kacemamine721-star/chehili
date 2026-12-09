@@ -870,6 +870,103 @@ def fire_fronts(fire: str | None = None) -> None:
              table["effis_id"].nunique(), flagged["scene"].nunique())
 
 
+@app.command("mtg-fires")
+def mtg_fires() -> None:
+    """MTG FCI fire pixels every 10 minutes (LSA SAF LSA-509 MTFRPPIXEL, CC BY 4.0 by EUMETSAT) for the 2026 test fires
+    (D-058), from a day before the first VIIRS detection to a day after the last.
+
+    Keeps the pixels of the region of the tier A fires per day in data/raw/mtg_frp/YYYY-MM-DD.parquet (files missing on
+    the server are listed, never filled); writes outputs/tables/mtg_fires.csv (per fire and time step) and
+    outputs/metrics/mtg_fires.json (first MTG and first VIIRS detection per fire, missing time steps).
+    """
+    import gzip
+    import io
+    import json
+    from concurrent.futures import ThreadPoolExecutor
+
+    import geopandas as gpd
+    import numpy as np
+    import pandas as pd
+    import requests
+    import shapely
+
+    cfg, st = load_config("spread")["mtg"], get_settings()
+    auth = (st.require("lsasaf_user"), st.require("lsasaf_password"))
+    fires = gpd.read_parquet(_interim("progression_fires.parquet"))
+    tier_a = fires[fires["tier"] == "A"]
+    fires = tier_a[tier_a["role"] == "test"].sort_values("first_seen_utc")
+    dets = pd.read_parquet(_interim("progression_detections.parquet"))
+    last_seen = dets.groupby(dets["effis_id"].astype(str))["acq_datetime"].max()
+    lon0, lat0, lon1, lat1 = tier_a.to_crs(4326).total_bounds + np.array([-1, -1, 1, 1]) * cfg["region_margin_deg"]
+    pad = pd.Timedelta(hours=cfg["pad_hours"])
+    windows = {str(f["effis_id"]): (f["first_seen_utc"] - pad, last_seen[str(f["effis_id"])] + pad)
+               for _, f in fires.iterrows()}
+    days = sorted({d for a, b in windows.values() for d in pd.date_range(a.floor("D"), b.floor("D"))})
+    cache = _data("raw", "mtg_frp")
+    cache.mkdir(parents=True, exist_ok=True)
+
+    def one(t):
+        url = f"{cfg['url']}{t:%Y/%m/%d}/LSA-509_MTG_MTFRPPIXEL-ListProduct_MTG-FD_{t:%Y%m%d%H%M}.csv.gz"
+        for k in range(4):
+            try:
+                r = requests.get(url, auth=auth, timeout=120)
+            except requests.RequestException:
+                continue
+            if r.status_code == 404:
+                return t, None
+            if r.ok:
+                d = pd.read_csv(io.BytesIO(gzip.decompress(r.content)))
+                return t, d[d["LONGITUDE"].between(lon0, lon1) & d["LATITUDE"].between(lat0, lat1)]
+            if r.status_code in (401, 403):
+                raise RuntimeError(f"LSA SAF refused the login ({r.status_code})")
+            log.warning("%s: HTTP %s, try %d", url, r.status_code, k + 1)
+        raise RuntimeError(f"could not read {url}")
+
+    missing = []
+    for day in days:
+        path = cache / f"{day:%Y-%m-%d}.parquet"
+        if path.exists():
+            continue
+        steps = pd.date_range(day, day + pd.Timedelta(hours=23, minutes=50), freq="10min")
+        with ThreadPoolExecutor(cfg["workers"]) as ex:
+            got = list(ex.map(one, steps))
+        lost = [f"{t:%Y-%m-%d %H:%M}" for t, d in got if d is None]
+        frame = pd.concat([d.assign(slot_utc=t) for t, d in got if d is not None], ignore_index=True)
+        frame.to_parquet(path)
+        (cache / f"{day:%Y-%m-%d}.missing.json").write_text(json.dumps(lost), encoding="utf-8")
+        log.info("MTG %s: %d time steps, %d missing, %d pixels in the region", f"{day:%Y-%m-%d}", len(steps), len(lost),
+                 len(frame))
+    for day in days:
+        missing += json.loads((cache / f"{day:%Y-%m-%d}.missing.json").read_text(encoding="utf-8"))
+    px = pd.concat([pd.read_parquet(cache / f"{d:%Y-%m-%d}.parquet") for d in days], ignore_index=True)
+    px["time_utc"] = pd.to_datetime(px["ACQTIME"].astype("int64").astype(str), format="%Y%m%d%H%M%S", utc=True)
+    pts = gpd.GeoDataFrame(px, geometry=gpd.points_from_xy(px["LONGITUDE_PARALLAX"], px["LATITUDE_PARALLAX"]),
+                           crs=4326).to_crs(fires.crs)
+    rows, info = [], []
+    for _, f in fires.iterrows():
+        fid = str(f["effis_id"])
+        a, b = windows[fid]
+        near = pts[(pts["time_utc"] >= a) & (pts["time_utc"] <= b)
+                   & shapely.contains(f.geometry.buffer(cfg["buffer_m"]), pts.geometry.to_numpy())]
+        for t, g in near.groupby("slot_utc"):
+            rows.append({"effis_id": fid, "slot_utc": t, "pixels": len(g), "frp_mw": float(g["FRP"].sum()),
+                         "confidence_mean": float(g["FIRE_CONFIDENCE"].mean()),
+                         "hours_after_first_viirs": (t - f["first_seen_utc"]).total_seconds() / 3600})
+        lost = [m for m in missing if a <= pd.Timestamp(m, tz="UTC") <= b]
+        info.append({"effis_id": fid, "first_viirs_utc": str(f["first_seen_utc"]),
+                     "first_mtg_utc": str(near["time_utc"].min()) if len(near) else None,
+                     "mtg_steps_with_fire": int(near["slot_utc"].nunique()),
+                     "steps_in_window": int((b - a) / pd.Timedelta(minutes=10)), "steps_missing": len(lost)})
+        log.info("fire %s: first VIIRS %s, first MTG %s, %d steps with fire", fid, f["first_seen_utc"],
+                 info[-1]["first_mtg_utc"], info[-1]["mtg_steps_with_fire"])
+    rep = st.outputs_dir
+    (rep / "tables").mkdir(parents=True, exist_ok=True)
+    (rep / "metrics").mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(rows).round(4).to_csv(rep / "tables" / "mtg_fires.csv", index=False)
+    (rep / "metrics" / "mtg_fires.json").write_text(json.dumps({"config": cfg, "fires": info}, indent=2),
+                                                    encoding="utf-8")
+
+
 @app.command("burn-scars")
 def burn_scars(sensor: str = "s2", tiers: str = "A,B,C,S", workers: int = 4, limit: int = 0) -> None:
     """Burn scars at 20 m (s2) or 30 m (landsat) of the Tunisian wildland fires of EFFIS >= 30 ha (D-029, D-035).

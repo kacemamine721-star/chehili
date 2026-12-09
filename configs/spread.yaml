@@ -82,3 +82,10 @@ fire_fronts:                       # active fire pixels in Landsat 8/9 and Senti
   resolution_m: {landsat: 30, sentinel2: 20}
   landsat: [LANDSAT/LC08/C02/T1, LANDSAT/LC08/C02/T2, LANDSAT/LC09/C02/T1, LANDSAT/LC09/C02/T2]   # Level-1 numbers
   sentinel2: [COPERNICUS/S2_HARMONIZED]   # Level-1C TOA reflectance x 10000
+
+mtg:                               # MTG FCI fire pixels every 10 minutes for the 2026 test fires (D-058)
+  url: https://datalsasaf.lsasvcs.ipma.pt/PRODUCTS/MTG/MTFRPPixel/NATIVE/
+  pad_hours: 24                    # from a day before the first VIIRS detection to a day after the last
+  buffer_m: 2000                   # pixels within 2 km of the EFFIS outline (FCI pixels are about 1.1 km here)
+  region_margin_deg: 0.5           # pixels kept on disk: box of the tier A outlines plus this margin
+  workers: 6
