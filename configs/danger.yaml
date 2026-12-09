@@ -25,3 +25,11 @@ daily:
   # or is above 0.
   drop_groups:
     satellite_vegetation: [ndvi, ndvi_anom, nbr]
+  # Model benchmark (D-049, `chehili daily-benchmark`), parameters fixed before the run, nothing tuned on test years.
+  # Rule: a candidate replaces xgb only if the 95 % interval of (candidate - xgb) on capture_top5 is entirely above 0.
+  # Also run: xgb_windows (xgb + 30-90 day weather memory) and xgb_weekday (xgb + day of the week).
+  benchmark:
+    logistic: {C: 1.0, max_iter: 2000}
+    rf: {n_estimators: 300, min_samples_leaf: 20, max_features: sqrt}
+    hgb: {max_iter: 400, learning_rate: 0.04, max_depth: 5, l2_regularization: 5.0, early_stopping: false}
+    mlp: {hidden_layer_sizes: [64, 32], alpha: 0.001, max_iter: 200, early_stopping: true}

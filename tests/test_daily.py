@@ -31,6 +31,11 @@ def test_rolling_uses_past_days_only():
     np.testing.assert_allclose(dd.rolling(a, 3, "sum")[:, 0], [np.nan, np.nan, 6, 9, 12])
 
 
+def test_days_since_counts_from_the_last_event():
+    e = np.array([False, True, False, False, True, False])
+    np.testing.assert_allclose(dd.days_since(e), [np.nan, 0, 1, 2, 0, 1])
+
+
 def test_when_auc_is_half_for_a_score_that_does_not_change():
     fire, group = np.array([True, False, False, False, True]), np.array([0, 0, 0, 1, 1])
     np.testing.assert_allclose(dd.when_auc(np.ones(5), fire, group), [0.5, 0.5])

@@ -21,8 +21,11 @@ import numpy as np
 import pandas as pd
 from scipy.spatial import cKDTree
 from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
+from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
+from sklearn.neural_network import MLPClassifier
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import SplineTransformer, StandardScaler
 
@@ -39,6 +42,8 @@ STATIC = ["elevation", "slope", "northness", "eastness", "tpi", "frac_tree", "fr
           "dist_road_m", "pop_log"]
 MONTHLY = ["ndvi", "ndvi_anom", "nbr"]  # of the month before; needs the past-only vegetation of D-028
 REFERENCES = ["climatology", "fwi"]
+# longer weather memory, only for the model benchmark (D-049): what a sequence model would learn from past weather
+WINDOWS = ["t2m_30d", "rh_30d", "fwi_30d", "wind_max_7d", "rain_90d", "days_since_rain"]
 HISTORY_FLOOR = 1e-3  # fires per year in the kernel: keeps the logarithm finite where nothing burned yet
 
 
@@ -54,6 +59,13 @@ def rolling(a: np.ndarray, n: int, how: str) -> np.ndarray:
     out[n - 1 :] = c[n - 1 :] - np.concatenate([np.zeros((1, *a.shape[1:])), c[:-n]])
     out[:, ~np.isfinite(a).all(axis=0)] = np.nan
     return out / n if how == "mean" else out
+
+
+def days_since(event: np.ndarray) -> np.ndarray:
+    """Days since the last True along axis 0, the day itself counting 0 (NaN until a first True)."""
+    t = np.arange(len(event), dtype="float64").reshape(-1, *[1] * (event.ndim - 1))
+    last = np.maximum.accumulate(np.where(event, t, -1.0), axis=0)
+    return np.where(last >= 0, t - last, np.nan)
 
 
 @dataclass
@@ -107,7 +119,11 @@ class Daily:
         v = dict(wx)
         v["fwi_7d"], v["t2m_7d"] = rolling(wx["fwi"], 7, "mean"), rolling(wx["t2m_c"], 7, "mean")
         v["rain_30d"] = rolling(wx["rain24_mm"], 30, "sum")
-        self.wx = {k: v[k][:, la, lo].astype("float32") for k in WEATHER}
+        for k, n in (("t2m", "t2m_c"), ("rh", "rh_pct"), ("fwi", "fwi")):
+            v[f"{k}_30d"] = rolling(wx[n], 30, "mean")
+        v["wind_max_7d"], v["rain_90d"] = rolling(wx["wind_max_kmh"], 7, "mean"), rolling(wx["rain24_mm"], 90, "sum")
+        v["days_since_rain"] = days_since(wx["rain24_mm"] >= 1.0)  # days since the last day with 1 mm of rain
+        self.wx = {k: v[k][:, la, lo].astype("float32") for k in WEATHER + WINDOWS}
         self.monthly = {}
         for y in years:
             for m in season:  # vegetation of the month before
@@ -117,7 +133,8 @@ class Daily:
     def frame(self, block: np.ndarray, day: np.ndarray) -> pd.DataFrame:
         """`day` is a position in `self.days`."""
         d = self.days[day]
-        df = pd.DataFrame({"block": block, "day": day, "year": d.year, "month": d.month, "doy": d.dayofyear})
+        df = pd.DataFrame({"block": block, "day": day, "year": d.year, "month": d.month, "doy": d.dayofyear,
+                           "weekday": d.dayofweek})  # 0 = Monday
         for k, a in self.wx.items():
             df[k] = a[day, self.cell[block]]
         df["forest_cells"] = self.b.cells[block]
@@ -166,8 +183,25 @@ def additive_model() -> object:
     )
 
 
-def run(data: Daily, fires: pd.DataFrame, season: list[int], cfg: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """(scores per test year x scorer x metric, expected vs observed fires per year). `fires` from fire_block_days."""
+def benchmark_models(cfg: dict) -> dict[str, object]:
+    """Candidate models of the benchmark (D-049), parameters fixed in configs/danger.yaml before the run.
+    Logistic regression and the neural network need no missing value: medians of the training years fill them."""
+    b, seed = cfg["benchmark"], cfg["seed"]
+    return {
+        "logistic": make_pipeline(SimpleImputer(strategy="median"), StandardScaler(),
+                                  LogisticRegression(**b["logistic"], random_state=seed)),
+        "rf": RandomForestClassifier(**b["rf"], random_state=seed, n_jobs=4),
+        "hgb": HistGradientBoostingClassifier(**b["hgb"], random_state=seed),
+        "mlp": make_pipeline(SimpleImputer(strategy="median"), StandardScaler(),
+                             MLPClassifier(**{**b["mlp"], "hidden_layer_sizes": tuple(b["mlp"]["hidden_layer_sizes"])},
+                                           random_state=seed)),
+    }
+
+
+def run(data: Daily, fires: pd.DataFrame, season: list[int], cfg: dict,
+        bench: bool = False) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """(scores per test year x scorer x metric, expected vs observed fires per year). `fires` from fire_block_days.
+    With `bench`, the scorers are the references, XGBoost and the candidates of the benchmark (D-049)."""
     from xgboost import XGBClassifier
 
     rng, frac = np.random.default_rng(cfg["seed"]), cfg["nonfire_fraction"]
@@ -234,11 +268,17 @@ def run(data: Daily, fires: pd.DataFrame, season: list[int], cfg: dict) -> tuple
             "xgb_no_history": fitted(XGBClassifier(**cfg["xgb"], random_state=cfg["seed"], n_jobs=4), tree),
             "xgb": fitted(XGBClassifier(**cfg["xgb"], random_state=cfg["seed"], n_jobs=4), [*tree, "log_history"]),
         }
+        if bench:  # same samples and years; the candidates use the predictors of the full XGBoost
+            full = [*tree, "log_history"]
+            scorers = {k: scorers[k] for k in ("climatology", "fwi", "xgb")}
+            scorers |= {k: fitted(m, full) for k, m in benchmark_models(cfg).items()}
+            for k, extra in (("xgb_windows", WINDOWS), ("xgb_weekday", ["weekday"])):
+                scorers[k] = fitted(XGBClassifier(**cfg["xgb"], random_state=cfg["seed"], n_jobs=4), [*full, *extra])
         runs = [("full", name, fn) for name, fn in scorers.items()]
         # ablation (same parameters): XGBoost without each named group of predictors, compared with the full XGBoost
         runs += [(f"no_{g}", "xgb", fitted(XGBClassifier(**cfg["xgb"], random_state=cfg["seed"], n_jobs=4),
                                            [c for c in [*tree, "log_history"] if c not in gone]))
-                 for g, gone in cfg.get("drop_groups", {}).items()]
+                 for g, gone in cfg.get("drop_groups", {}).items() if not bench]
         y, w, day = (te[k].to_numpy() for k in ("label", "w", "day"))
         for variant, name, fn in runs:
             p, pc = np.asarray(fn(te), float), np.asarray(fn(co), float)
@@ -254,7 +294,7 @@ def run(data: Daily, fires: pd.DataFrame, season: list[int], cfg: dict) -> tuple
             }
             rows += [{"test_year": ty, "n_fire": int(y.sum()), "n_big": int(big.sum()), "variant": variant,
                       "scorer": name, "metric": k, "value": float(v)} for k, v in ms.items()]
-            if variant == "full" and name in ("additive", "xgb", "xgb_no_history"):
+            if variant == "full" and name in ("additive", "xgb", "xgb_no_history") and not bench:
                 calib.append({"test_year": ty, "scorer": name, "observed": int(y.sum()),
                               "expected": float((p * w).sum())})
         log.info("daily %d (%d fires, %d big): %s", ty, int(y.sum()), int(big.sum()),

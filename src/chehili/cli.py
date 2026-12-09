@@ -1127,12 +1127,8 @@ def weather(workers: int = 6) -> None:
     wx.download(_grid().lonlat_bbox(0), load_config("danger")["weather"], _data("weather"), workers)
 
 
-@app.command("daily-danger")
-def daily_danger() -> None:
-    """Daily danger baselines on 1 km blocks in forward chaining (D-027). Needs `weather`, `events`, `cube`.
-
-    Writes outputs/metrics/daily.json and tables/daily{,_years}.csv.
-    """
+def _daily_scores(bench: bool) -> None:
+    """Shared body of `daily-danger` and `daily-benchmark`."""
     import json
 
     import pandas as pd
@@ -1142,6 +1138,7 @@ def daily_danger() -> None:
     from chehili.models.forward import summarise
 
     cfg, grid, rep = load_config("danger")["daily"], _grid(), get_settings().outputs_dir
+    name, refs = ("daily_benchmark", [*dd.REFERENCES, "xgb"]) if bench else ("daily", dd.REFERENCES)
     season = load_config("datasets")["labels"]["season_months"]
     mask, _, _ = _fire_and_hotspots()
     ev = pd.read_parquet(_interim("events.parquet"))
@@ -1155,23 +1152,40 @@ def daily_danger() -> None:
     years = range(cfg["years"][0], cfg["years"][1] + 1)
     data = dd.Daily(grid, blocks, wx.load(_data("weather")), _data("cube"), years, season)
     fires = dd.fire_block_days(ev, blocks, grid, data.days, cfg)
-    rows, calib = dd.run(data, fires, season, cfg)
+    rows, calib = dd.run(data, fires, season, cfg, bench)
     big = rows["metric"].str.endswith("_big")
     summ = pd.concat([
-        summarise(rows[~big], cfg["bootstrap"], cfg["seed"], dd.REFERENCES),
-        summarise(rows[big & (rows["n_big"] > 0)], cfg["bootstrap"], cfg["seed"], dd.REFERENCES, "n_big"),
+        summarise(rows[~big], cfg["bootstrap"], cfg["seed"], refs),
+        summarise(rows[big & (rows["n_big"] > 0)], cfg["bootstrap"], cfg["seed"], refs, "n_big"),
     ], ignore_index=True)
     for d in ("metrics", "tables"):
         (rep / d).mkdir(parents=True, exist_ok=True)
-    rows.to_csv(rep / "tables" / "daily_years.csv", index=False)
-    summ.to_csv(rep / "tables" / "daily.csv", index=False)
+    rows.to_csv(rep / "tables" / f"{name}_years.csv", index=False)
+    summ.to_csv(rep / "tables" / f"{name}.csv", index=False)
     n = rows.groupby("test_year")[["n_fire", "n_big"]].first()
     res = {"blocks": len(blocks.cells), "farthest_weather_cell_km": data.max_weather_km,
            "fires_per_year": n.to_dict(), "summary": json.loads(summ.to_json(orient="records")),
            "expected_vs_observed": calib.to_dict(orient="records")}
-    (rep / "metrics" / "daily.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
+    (rep / "metrics" / f"{name}.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
     cols = ["metric", "scorer", "mean", "lo", "hi", *[c for c in summ if c.startswith("vs_")]]
-    log.info("daily danger:\n%s", summ[cols].round(3).to_string(index=False))
+    log.info("%s:\n%s", name, summ[cols].round(3).to_string(index=False))
+
+
+@app.command("daily-danger")
+def daily_danger() -> None:
+    """Daily danger baselines on 1 km blocks in forward chaining (D-027). Needs `weather`, `events`, `cube`.
+
+    Writes outputs/metrics/daily.json and tables/daily{,_years}.csv.
+    """
+    _daily_scores(bench=False)
+
+
+@app.command("daily-benchmark")
+def daily_benchmark() -> None:
+    """Model benchmark of the daily danger (D-049): other model families and longer weather memory against XGBoost,
+    same samples and forward chaining. Writes outputs/metrics/daily_benchmark.json, tables/daily_benchmark{,_years}.csv.
+    """
+    _daily_scores(bench=True)
 
 
 @app.command("fire-weather")
