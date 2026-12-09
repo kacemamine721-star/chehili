@@ -5,10 +5,20 @@
     ],
     "model": "RothermelAndrews2018",
     "fuel_index": 5,
-    "wind_dataset": "ECMWF/ERA5_LAND/HOURLY",
+    "terrain": "gem15",
+    "resolution_m": 15,
+    "landcover": "glc_fcs30d",
+    "unburnable_classes": [
+      190,
+      200,
+      201,
+      202,
+      210,
+      220
+    ],
+    "wind_dataset": "era5_hourly",
     "wind_adjustment": 0.4,
-    "dead_moisture": "ffmc",
-    "resolution_m": 30,
+    "moisture_step": 0.005,
     "margin_m": 3000,
     "spatialIncrement": 2,
     "minimalPropagativeFrontDepth": 20,
@@ -22,18 +32,20 @@
       "effis_id": "217484",
       "first_pass_utc": "2023-07-24 11:41:00+00:00",
       "domain_cells": [
-        375,
-        358
+        750,
+        715
       ],
-      "sea_cells": 0,
+      "unburnable_share": 0.40632540792540794,
+      "landcover_year": 2022,
+      "burnable_with_srtm_terrain": 0.009102959561248658,
       "weather_cell_lonlat": [
         8.7,
         36.9
       ],
-      "ffmc": 97.28667013932444,
-      "dead_moisture": 0.03486279509640189,
-      "wind_hours": 40,
-      "wind_10m_mean_ms": 3.857136450262337
+      "ffmc_start": 97.28667013932444,
+      "dead_moisture_min": 0.032351101655459916,
+      "dead_moisture_max": 0.17055599713842282,
+      "wind_10m_mean_ms": 3.8477100773226063
     }
   ]
 }

@@ -52,15 +52,18 @@ progression:
     B: {growth_steps: 2, seen_share: 0.3}
   test_years: [2026]           # never used for calibration (plan B5)
 
-# ForeFire reference runs (PLAN 4.5, D-051): one fuel everywhere, fixed before the first run, nothing tuned yet.
+# ForeFire reference runs (PLAN 4.5, D-051, D-052): one fuel everywhere, fixed before the runs, nothing tuned.
 forefire:
-  fires: [217484]                  # first run: Tabarka (Jendouba) 2023-07-24, tier A, calibration
+  fires: A                         # EFFIS ids, or "A" = every tier A calibration fire (2026 test fires never here)
   model: RothermelAndrews2018      # ForeFire 2.6: slope acts upslope only (the "Farsite" model squares it)
   fuel_index: 5                    # SH5 high load dry climate shrub (Scott & Burgan 2005; values of Andrews 2018 p. 33)
-  wind_dataset: ECMWF/ERA5_LAND/HOURLY   # hourly 10 m wind at the fire centre, uniform over the domain (no terrain wind yet)
+  terrain: gem15                   # datasets.yaml ee: GEM-15 terrain at 15 m (D-006); its gaps from SRTM (ee.dem)
+  resolution_m: 15
+  landcover: glc_fcs30d            # datasets.yaml ee: map of the year before the fire (2022 for later fires)
+  unburnable_classes: [190, 200, 201, 202, 210, 220]   # built-up, bare, water, ice; farmland burns (summer stubble)
+  wind_dataset: era5_hourly        # datasets.yaml ee: hourly 10 m wind at the nearest land cell, uniform over the domain
   wind_adjustment: 0.4             # 10 m -> mid-flame (Andrews 2012; GSA range 0.1-0.5); applied here, not by ForeFire
-  dead_moisture: ffmc              # 1-h dead moisture from the FFMC of the first day (Van Wagner 1987), whole run
-  resolution_m: 30                 # SRTM (datasets.yaml ee.dem); sea cells: 0 m, unburnable
+  moisture_step: 0.005             # dead fuel moisture hour by hour (hourly FFMC from the last noon), in steps of 0.5 %
   margin_m: 3000
   spatialIncrement: 2
   minimalPropagativeFrontDepth: 20

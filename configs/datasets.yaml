@@ -59,6 +59,8 @@ ee:
   glc_fcs30d: projects/sat-io/open-datasets/GLC-FCS30D/annual   # 30 m, bands b1..b23 = 2000..2022 (checked 2026-12-08)
   worldpop: WorldPop/GP/100m/R2025A/v1/pop   # GP/100m/pop is deprecated in the catalog
   dem: USGS/SRTMGL1_003
+  gem15: projects/climate-and-sustainability/assets/gem-15_v1_1   # Google GEM-15, band dtm, 15 m, tiles (D-006; checked 2026-12-09)
+  era5_hourly: ECMWF/ERA5_LAND/HOURLY   # checked 2026-12-08 (danger.yaml weather)
   burned: MODIS/061/MCD64A1
   burned_viirs: NASA/VIIRS/002/VNP64A1
 

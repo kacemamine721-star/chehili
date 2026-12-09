@@ -620,8 +620,9 @@ def progressions() -> None:
 
 @app.command("forefire")
 def forefire_runs() -> None:
-    """ForeFire reference runs with one fuel everywhere on the fires of configs/spread.yaml `forefire.fires` (PLAN 4.5,
-    D-051). Needs `progressions` and `weather`; fetches SRTM and hourly ERA5-Land wind for each fire domain only.
+    """ForeFire reference runs with one fuel everywhere (PLAN 4.5, D-051, D-052) on configs/spread.yaml
+    `forefire.fires` (a list of EFFIS ids, or "A" for every tier A calibration fire). Needs `progressions` and
+    `weather`; fetches GEM-15 terrain, the land cover of the year before and hourly ERA5-Land for each fire domain only.
 
     Writes outputs/tables/forefire_passes.csv, outputs/metrics/forefire.json, data/spread/forefire/fronts.gpkg and
     outputs/figures/forefire_<effis_id>.png.
@@ -638,51 +639,70 @@ def forefire_runs() -> None:
     from chehili.danger import weather as wx
     from chehili.data import gee
     from chehili.spread import simulate as sim
+    from chehili.viz.figures import plot_fire
 
     cfg, rep = load_config("spread")["forefire"], get_settings().outputs_dir
+    ds, noon_utc = load_config("datasets")["ee"], load_config("danger")["weather"]["noon_utc"]
     fires = gpd.read_parquet(_interim("progression_fires.parquet"))
+    if cfg["fires"] == "A":
+        fires = fires[(fires["tier"] == "A") & (fires["role"] == "calibration")]
+    else:
+        fires = fires[fires["effis_id"].astype(str).isin(map(str, cfg["fires"]))]
     dets = pd.read_parquet(_interim("progression_detections.parquet"))
     weather = wx.load(_data("weather"))
     land_cells = np.argwhere(np.isfinite(weather["ffmc"]).all(axis=0))
     gee.init()
-    dem_id = load_config("datasets")["ee"]["dem"]
-    params = {k: cfg[k] for k in ("model", "fuel_index", "spatialIncrement", "minimalPropagativeFrontDepth",
-                                  "perimeterResolution", "relax", "minSpeed", "wind_cell_m")}
+    table_text, moistures = sim.fuel_table(cfg["fuel_index"], cfg["moisture_step"])
+    params = {k: cfg[k] for k in ("model", "spatialIncrement", "minimalPropagativeFrontDepth", "perimeterResolution",
+                                  "relax", "minSpeed", "wind_cell_m")}
     rows, shapes, info = [], [], []
     with ProcessPoolExecutor(1, mp_context=get_context("spawn"), max_tasks_per_child=1) as ex:
-        for fid in map(str, cfg["fires"]):
-            fire = fires[fires["effis_id"].astype(str) == fid]
-            if len(fire) != 1:
-                raise ValueError(f"fire {fid} not in progression_fires")
-            fire, d = fire.iloc[0], dets[dets["effis_id"].astype(str) == fid]
+        for _, fire in fires.sort_values("first_seen_utc").iterrows():
+            fid = str(fire["effis_id"])
+            d = dets[dets["effis_id"].astype(str) == fid]
             seen = sim.seen_by_pass(d, fire.geometry)
             passes = d.groupby("overpass").agg(time=("acq_datetime", "min"), satellite=("satellite", "first"))
-            t0 = passes["time"].iloc[0]
-            res = cfg["resolution_m"]
+            t0, res = passes["time"].iloc[0], cfg["resolution_m"]
             b = shapely.union_all([fire.geometry, *seen]).bounds
             w, s = np.floor((b[0] - cfg["margin_m"]) / res) * res, np.floor((b[1] - cfg["margin_m"]) / res) * res
             nx, ny = int(np.ceil((b[2] + cfg["margin_m"] - w) / res)), int(np.ceil((b[3] + cfg["margin_m"] - s) / res))
-            alt, land = sim.dem(w, s, nx, ny, res, dem_id)
+            alt, from_srtm = sim.terrain(w, s, nx, ny, res, ds[cfg["terrain"]], ds["dem"])
+            lc_year = min(t0.year - 1, 2022)  # the map of the year before the fire; GLC_FCS30D ends in 2022
+            lc = sim.landcover(w, s, nx, ny, res, ds[cfg["landcover"]], lc_year)
+            burnable = (lc > 0) & ~np.isin(lc, cfg["unburnable_classes"])  # 0: no land-cover value (open sea)
+            # nearest land cell of the ERA5-Land grid (no value over the sea), for the hourly weather and the FFMC
             lon, lat = gpd.GeoSeries([fire.geometry.centroid], crs=fires.crs).to_crs(4326).iloc[0].coords[0]
-            # nearest land cell of the ERA5-Land grid (no value over the sea), for the wind and the FFMC
             i, j = land_cells[np.argmin(np.hypot(weather["lat"][land_cells[:, 0]] - lat,
                                                  weather["lon"][land_cells[:, 1]] - lon))]
             wlon, wlat = float(weather["lon"][j]), float(weather["lat"][i])
-            wind = sim.hourly_wind(wlon, wlat, t0, passes["time"].iloc[-1], cfg["wind_dataset"])
-            day = weather["days"].get_loc(t0.tz_convert(None).normalize())
-            ffmc = float(weather["ffmc"][day, i, j])
+            # hourly FFMC from the last noon before the first pass, started from that day's daily FFMC
+            noon = t0.floor("D") + pd.Timedelta(hours=noon_utc)
+            noon = noon if noon <= t0 else noon - pd.Timedelta(days=1)
+            ffmc0 = float(weather["ffmc"][weather["days"].get_loc(noon.tz_convert(None).normalize()), i, j])
+            hw = sim.hourly_weather(wlon, wlat, noon, passes["time"].iloc[-1], ds[cfg["wind_dataset"]])
+            after = hw.iloc[1:]
+            ffmc = np.r_[ffmc0, sim.hourly_ffmc(ffmc0, after["t2m_c"], after["rh_pct"],
+                                               np.hypot(after["u10"], after["v10"]) * 3.6, after["rain_mm"])]
             moisture = sim.ffmc_moisture(ffmc)
             k = cfg["wind_adjustment"]
-            case = {"params": params, "fuel_table": sim.fuel_table(cfg, moisture), "west": w, "south": s, "res": res,
-                    "altitude": alt, "land": land,
-                    "start_nodes": sim.front_nodes(seen[0], cfg["perimeterResolution"]),
-                    "wind": {"t": ((wind["time"] - t0).dt.total_seconds()).to_numpy(),
-                             "u": wind["u10"].to_numpy() * k, "v": wind["v10"].to_numpy() * k},
-                    "times": [(t - t0).total_seconds() for t in passes["time"].iloc[1:]]}
-            log.info("fire %s: domain %d x %d cells (%d sea), weather cell (%.2f, %.2f), FFMC %.1f -> dead moisture "
-                     "%.3f, wind 10 m %.1f m/s mean", fid, nx, ny, int((~land).sum()), wlon, wlat, ffmc, moisture,
-                     float(np.hypot(wind["u10"], wind["v10"]).mean()))
-            out = ex.submit(sim.run_fire, case).result()
+            hours = {"t": (hw["time"] - t0).dt.total_seconds().to_numpy(), "u": hw["u10"].to_numpy() * k,
+                     "v": hw["v10"].to_numpy() * k,
+                     "fuel": np.array([sim.moisture_index(m, moistures) for m in moisture])}
+            case = {"params": params, "fuel_table": table_text, "west": w, "south": s, "res": res, "altitude": alt,
+                    "burnable": burnable, "start_nodes": sim.front_nodes(seen[0], cfg["perimeterResolution"]),
+                    "hours": hours, "times": [(t - t0).total_seconds() for t in passes["time"].iloc[1:]]}
+            during = (hw["time"] >= t0).to_numpy()
+            log.info("fire %s: %d x %d cells, %.1f %% burnable cells with SRTM terrain, %.0f %% unburnable (land cover "
+                     "%d), weather cell (%.2f, %.2f), dead moisture %.3f-%.3f, wind 10 m mean %.1f m/s", fid, nx, ny,
+                     100 * (from_srtm & burnable).sum() / max(burnable.sum(), 1), 100 * (~burnable).mean(), lc_year,
+                     wlon, wlat, moisture[during].min(), moisture[during].max(),
+                     float(np.hypot(hw["u10"], hw["v10"])[during].mean()))
+            try:
+                out = ex.submit(sim.run_fire, case).result()
+            except Exception as e:  # one failed fire is reported, not hidden, and does not stop the others
+                log.error("fire %s failed: %s", fid, e)
+                info.append({"effis_id": fid, "error": str(e)})
+                continue
             # fronts stop half a wind cell before the domain edge (see chehili.spread.simulate)
             inner = shapely.box(w, s, w + nx * res, s + ny * res).buffer(
                 -(cfg["wind_cell_m"] / 2 + 2 * cfg["perimeterResolution"]), join_style="mitre")
@@ -703,10 +723,12 @@ def forefire_runs() -> None:
             shapes += [{"effis_id": fid, "overpass": 0, "kind": "start", "geometry": seen[0].convex_hull},
                        {"effis_id": fid, "overpass": -1, "kind": "effis_outline", "geometry": fire.geometry}]
             info.append({"effis_id": fid, "first_pass_utc": str(t0), "domain_cells": [nx, ny],
-                         "sea_cells": int((~land).sum()),
-                         "weather_cell_lonlat": [wlon, wlat], "ffmc": ffmc, "dead_moisture": moisture,
-                         "wind_hours": len(wind),
-                         "wind_10m_mean_ms": float(np.hypot(wind["u10"], wind["v10"]).mean())})
+                         "unburnable_share": float((~burnable).mean()), "landcover_year": lc_year,
+                         "burnable_with_srtm_terrain": float((from_srtm & burnable).sum() / max(burnable.sum(), 1)),
+                         "weather_cell_lonlat": [wlon, wlat], "ffmc_start": ffmc0,
+                         "dead_moisture_min": float(moisture[during].min()),
+                         "dead_moisture_max": float(moisture[during].max()),
+                         "wind_10m_mean_ms": float(np.hypot(hw["u10"], hw["v10"])[during].mean())})
     table = pd.DataFrame(rows)
     for d in ("tables", "metrics", "figures"):
         (rep / d).mkdir(parents=True, exist_ok=True)
@@ -717,8 +739,6 @@ def forefire_runs() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     gdf = gpd.GeoDataFrame(shapes, crs=fires.crs)
     gdf.to_file(out_dir / "fronts.gpkg", driver="GPKG")
-    from chehili.viz.figures import plot_fire
-
     for fid in gdf["effis_id"].unique():
         plot_fire(gdf[gdf["effis_id"] == fid], table[table["effis_id"] == fid], rep / "figures" / f"forefire_{fid}.png")
     log.info("forefire:\n%s", table.round(3).to_string(index=False))
