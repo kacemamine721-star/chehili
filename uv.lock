@@ -187,6 +187,7 @@ science = [
     { name = "xgboost-cpu", version = "3.4.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
 spread = [
+    { name = "forefire" },
     { name = "pyrothermel" },
     { name = "salib" },
 ]
@@ -194,6 +195,7 @@ spread = [
 [package.metadata]
 requires-dist = [
     { name = "earthengine-api", marker = "extra == 'science'", specifier = ">=1.4" },
+    { name = "forefire", marker = "extra == 'spread'", specifier = "==2.6.0" },
     { name = "geopandas", marker = "extra == 'science'", specifier = ">=1.0" },
     { name = "matplotlib", marker = "extra == 'science'", specifier = ">=3.8" },
     { name = "matplotlib-scalebar", marker = "extra == 'science'", specifier = ">=0.8" },
@@ -494,6 +496,25 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/37/a4/c64ac8a6259a43b00e1690898d25df897cc6ccdd61b3336c49048ed7e5bc/fonttools-4.69.1-cp312-cp312-win_amd64.whl", hash = "sha256:fc373eed76df520e33cdc37709f0e86c2b519a54faa0e84e7d9f772ce88d063a", size = 2969315, upload-time = "2026-11-25T17:02:45.826Z" },
     { url = "https://files.pythonhosted.org/packages/37/42/7d41bff435615b5e930896913ffd026b78898cf8294985e13a6122539f76/fonttools-4.69.1-cp312-cp312-win_arm64.whl", hash = "sha256:56dae8593a36baead9c3aedf8e4f06a3f0a508dfe12eeaeca47bd4f1fa26e1ba", size = 2923284, upload-time = "2026-11-25T17:02:47.454Z" },
     { url = "https://files.pythonhosted.org/packages/43/ef/3575cacafe63d7d78b639e815bb3637cd0a66c6365efc5aed636a92cdb12/fonttools-4.69.1-py3-none-any.whl", hash = "sha256:20e9dfac71694d9eeae48bb53c877bdf43b914794d69a769940728a1929cc835", size = 1301769, upload-time = "2026-11-25T17:04:19.256Z" },
+]
+
+[[package]]
+name = "forefire"
+version = "2.6.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "matplotlib" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/3f/f2/acb4fad1104f3f12fc52e8d542a6345adcc15aaa72523b2d03fec66379f7/forefire-2.6.0.tar.gz", hash = "sha256:be104ec151b1f780db28d239250bb702515a79d752599165c45295359d82593a", size = 543623, upload-time = "2026-10-28T20:22:03.968Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e0/48/74ec253a9137f465eca0507a5b4ff4cf50dbe85a4fd1400057d158176838/forefire-2.6.0-cp311-cp311-macosx_14_0_arm64.whl", hash = "sha256:fd4f37afa3d50fb23246d1b1950ab30051dd62aab753f4a6280434f3deb87afc", size = 3011443, upload-time = "2026-10-28T20:21:39.451Z" },
+    { url = "https://files.pythonhosted.org/packages/b0/d9/be4811b0838ec1e8c3703aad4ca3e9801e6504aa3f9a007fc2c43854d00f/forefire-2.6.0-cp311-cp311-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:ef5a9d8b3227a1dc3fff193ebc9fd5843f80acea42eb38949b5b4ffe80905b28", size = 3917505, upload-time = "2026-10-28T20:21:40.949Z" },
+    { url = "https://files.pythonhosted.org/packages/e3/a8/4a26610886807a14733c043537e78f185f281c53a03b7c352ff6a320c243/forefire-2.6.0-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:3ced8e370c23c11b76f3e727cd73cff19b1fe1964886d9029806b8be7626cc13", size = 4133916, upload-time = "2026-10-28T20:21:43.122Z" },
+    { url = "https://files.pythonhosted.org/packages/b8/98/4a5029a1737f44d08731b1af2753bc512cc36c868c1e22cc7efaa6bdd430/forefire-2.6.0-cp312-cp312-macosx_14_0_arm64.whl", hash = "sha256:41e9681e29bc81b8d90c3e5cf1aa652b7324adcd0c41196e291a6645bde84329", size = 3012641, upload-time = "2026-10-28T20:21:44.791Z" },
+    { url = "https://files.pythonhosted.org/packages/93/fb/c97925c1cc2c34b90d144236dd3647b818487253103c1e9582cb6733b854/forefire-2.6.0-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:079fbec417fbc50d2aae207f600a2f6a79f997e207c00b3b5b69df17f4a0065d", size = 3918413, upload-time = "2026-10-28T20:21:46.231Z" },
+    { url = "https://files.pythonhosted.org/packages/68/75/b093ed5dd5e64fba317ba014dd6683e1fbeabe3c6ef1afa28375592c28db/forefire-2.6.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:a9fe049be76da1c282e57bf5972ca7f3142258cac4fdb8dba26182e024532813", size = 4136284, upload-time = "2026-10-28T20:21:47.703Z" },
 ]
 
 [[package]]

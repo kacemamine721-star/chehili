@@ -33,6 +33,7 @@ science = [
 spread = [
     "pyrothermel>=0.1.5",   # BehavePlus surface-fire core (Rothermel 1972, Albini 1976), manylinux wheels
     "SALib>=1.6",           # Morris and Sobol global sensitivity analysis
+    "forefire==2.6.0",      # ForeFire spread simulator (GPL-3.0-or-later, used as a library, not redistributed; D-050)
 ]
 dev = [
     "pytest>=8",
