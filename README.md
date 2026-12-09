@@ -9,6 +9,7 @@
   <img src="https://img.shields.io/badge/Runtime-Docker-14211C?style=flat-square&logo=docker&logoColor=EDBE45" alt="Docker" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/Code-MIT-14211C?style=flat-square" alt="Code licence: MIT" /></a>
   <a href="LICENSE-CC-BY-4.0"><img src="https://img.shields.io/badge/Data-CC_BY_4.0-14211C?style=flat-square" alt="Data licence: CC BY 4.0" /></a>
+  <a href="https://doi.org/10.5281/zenodo.25020849"><img src="https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25020849-14211C?style=flat-square" alt="DOI 10.5281/zenodo.25020849" /></a>
   <img src="https://img.shields.io/badge/Status-Research-EDBE45?style=flat-square" alt="Status: research" />
 </p>
 
@@ -27,6 +28,9 @@
 The goal is an open fire data set and an honest baseline that researchers, students, forest services and developers can use to protect Tunisian forests. A model is kept only if it beats two simple references: fire history and the Fire Weather Index. Fire spread comes next: the ForeFire simulator is first tested on well-observed Tunisian fires, and our own engine, simulations and a platform are built only after that test.
 
 ## The data
+
+**Download:** data set 0.1 on Zenodo, [doi.org/10.5281/zenodo.25020849](https://doi.org/10.5281/zenodo.25020849), built by the code of tag [`data-v0.1`](https://github.com/kacemamine721-star/chehili/tree/data-v0.1).
+Cite as: Kacem, A. (2026). *Chehili: open wildfire data for Tunisian forests* (Version 0.1) [Data set]. Zenodo. https://doi.org/10.5281/zenodo.25020849
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/brand/readme-scars-dark.png" />
