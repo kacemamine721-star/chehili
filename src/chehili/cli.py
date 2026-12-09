@@ -587,7 +587,7 @@ def _governorates_of(geometry) -> list[str | None]:
 def progressions() -> None:
     """Past fires seen often enough by VIIRS to test a spread model (D-021). Needs `effis-burned`.
 
-    Writes data/interim/progression_{fires,steps}.parquet, outputs/tables/progression_{fires,steps}.csv and
+    Writes data/interim/progression_{fires,steps,detections}.parquet, outputs/tables/progression_{fires,steps}.csv and
     outputs/metrics/progression.json.
     """
     import json
@@ -602,10 +602,11 @@ def progressions() -> None:
     hot["x"], hot["y"] = grid.to_xy(hot["longitude"].to_numpy(), hot["latitude"].to_numpy())
     ba = gpd.read_parquet(_interim("effis_burnt_areas.parquet"))
     ba = ba[ba["checkable"]]  # inside the S-NPP record
-    fires, steps = pg.build(ba, hot, cfg, cfg["test_years"])
+    fires, steps, dets = pg.build(ba, hot, cfg, cfg["test_years"])
     fires["governorate"] = _governorates_of(fires.geometry)
     fires.to_parquet(_data("interim", "progression_fires.parquet"))
     steps.to_parquet(_data("interim", "progression_steps.parquet"))
+    dets.to_parquet(_data("interim", "progression_detections.parquet"))
     for d in ("tables", "metrics"):
         (rep / d).mkdir(parents=True, exist_ok=True)
     fires.drop(columns="geometry").round(3).to_csv(rep / "tables" / "progression_fires.csv", index=False)
@@ -1022,6 +1023,8 @@ def release() -> None:
     fires = gpd.read_parquet(_interim("progression_fires.parquet"))
     fires.to_file(out / "progression_fires.gpkg", driver="GPKG")
     pd.read_parquet(_interim("progression_steps.parquet")).to_csv(out / "progression_steps.csv", index=False)
+    rl.progression_detections(pd.read_parquet(_interim("progression_detections.parquet"))).to_parquet(
+        out / "progression_detections.parquet", index=False)
     scars = {}
     for k in load_config("scars")["sensors"]:
         scars[k] = gpd.read_file(_data("scars", f"scars_{k}.gpkg"))
@@ -1054,7 +1057,8 @@ def release() -> None:
             ("daily", "daily_years", "forward", "forward_years")}, private, compress=True)
 
     rl.dictionary({"fire_events": rl.EVENTS, "detections": rl.DETECTIONS, "progression_fires": rl.PROGRESSION_FIRES,
-                   "progression_steps": rl.PROGRESSION_STEPS, "burn_scars": rl.SCARS, "fire_weather_daily": rl.WEATHER,
+                   "progression_steps": rl.PROGRESSION_STEPS, "progression_detections": rl.PROGRESSION_DETECTIONS,
+                   "burn_scars": rl.SCARS, "fire_weather_daily": rl.WEATHER,
                    "static_250m": rl.STATIC, "monthly_predictors_250m": rl.MONTHLY, "monthly_samples": rl.SAMPLES}
                   ).to_csv(out / "DICTIONARY.csv", index=False)
     missing = [set(fires.columns) - set(rl.PROGRESSION_FIRES) - {"geometry"},

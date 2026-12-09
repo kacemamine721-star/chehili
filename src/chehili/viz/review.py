@@ -186,10 +186,21 @@ def build(rel: Path, out: Path) -> list[dict]:
     check("Fire growth", "Passes are in time order",
           all(pd.to_datetime(x, utc=True).is_monotonic_increasing for _, x in st.groupby("effis_id")["time_utc"]))
     check("Fire growth", "Every fire was seen by VIIRS", (f["n_overpasses"] > 0).all(), f"{int((f['n_overpasses'] == 0).sum())} have an outline only")
+    pd_ = pd.read_parquet(rel / "progression_detections.parquet")
+    pd_["effis_id"] = pd_["effis_id"].astype(str)  # text in parquet, read as a number from the CSV
+    st["effis_id"] = st["effis_id"].astype(str)
+    per = pd_.groupby(["effis_id", "overpass"]).agg(n=("time_utc", "size"), sat=("satellite", "first"))
+    both = st.set_index(["effis_id", "overpass"])[["n_detections", "satellite"]].join(per, how="outer")
+    check("Fire growth", "The detections add up to the passes of every fire",
+          both["n"].eq(both["n_detections"]).all() and both["sat"].eq(both["satellite"]).all(),
+          f"{int((both['n'] != both['n_detections']).sum())} passes differ")
     st["time_utc"] = pd.to_datetime(st["time_utc"], utc=True, format="ISO8601")
+    pd_["time_utc"] = pd.to_datetime(pd_["time_utc"], utc=True)
     _js(out / "d/growth.js", "GROWTH", {
         **_rows(pd.DataFrame(f.drop(columns="geometry"))), "shape": _geo(f.geometry, 20),
-        "steps": {str(k): _rows(x[["time_utc", "satellite", "n_detections", "seen_ha", "new_ha"]]) for k, x in st.groupby("effis_id")}})
+        "steps": {str(k): _rows(x[["time_utc", "satellite", "n_detections", "seen_ha", "new_ha"]]) for k, x in st.groupby("effis_id")},
+        "points": {str(k): _rows(x[["time_utc", "satellite", "longitude", "latitude", "frp_mw"]].round({"longitude": 5, "latitude": 5, "frp_mw": 1}))
+                   for k, x in pd_.groupby("effis_id")}})
 
     # --- weather
     z = zipfile.ZipFile(rel / "fire_weather_daily.zip")
@@ -281,7 +292,7 @@ def build(rel: Path, out: Path) -> list[dict]:
 
     tables = {"fire_events.parquet": ev, "detections.parquet": det, "burn_scars_s2.gpkg": gpd.read_file(rel / "burn_scars_s2.gpkg"),
               "burn_scars_landsat.gpkg": gpd.read_file(rel / "burn_scars_landsat.gpkg"), "progression_fires.gpkg": f,
-              "progression_steps.csv": st, "fire_weather_daily.zip": w, "monthly_samples.parquet": s}
+              "progression_steps.csv": st, "progression_detections.parquet": pd_, "fire_weather_daily.zip": w, "monthly_samples.parquet": s}
     tables = {k: {"rows": len(v), "head": _rows(pd.DataFrame(v.drop(columns="geometry", errors="ignore")).head(6))} for k, v in tables.items()}
     dic = pd.read_csv(rel / "DICTIONARY.csv")
     meaning = dict(zip(dic["column"], dic["meaning"], strict=True))

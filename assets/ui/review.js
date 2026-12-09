@@ -241,6 +241,7 @@ const VIEWS = {
   },
 
   "Fire growth"() {
+    const SAT = { N: "Suomi-NPP", N20: "NOAA-20", N21: "NOAA-21" };
     const box = el("div", { class: "stack" });
     let list = [];
     const refresh = () => { list = GROWTH.effis_id.map((_, i) => i).filter((i) => S.tier === "all" || GROWTH.tier[i] === S.tier).sort((a, b) => GROWTH.area_ha[b] - GROWTH.area_ha[a]); S.growth = 0; draw(); };
@@ -250,12 +251,11 @@ const VIEWS = {
       const f = pick(GROWTH, list[S.growth]), st = GROWTH.steps[f.effis_id];
       const b = L.geoJSON(f.shape, { style: OUTLINE, interactive: false }).addTo(layer).getBounds().pad(0.15);
       map.fitBounds(b);
-      const a = utc(f.fire_date) - 3 * 864e5, z = utc(f.final_date) + 4 * 864e5;
-      let n = 0;
-      DETECTIONS.time_utc.forEach((t, k) => {
-        const d = utc(t);
-        if (d >= a && d < z && b.contains([DETECTIONS.latitude[k], DETECTIONS.longitude[k]])) { n++; dot(k).addTo(layer); }
-      });
+      const P = GROWTH.points[f.effis_id], n = P ? P.time_utc.length : 0;
+      for (let k = 0; k < n; k++) {
+        L.circle([P.latitude[k], P.longitude[k]], { radius: 187, color: "#fff", weight: 1, fillColor: FIRE, fillOpacity: 0.4 })
+          .bindTooltip(`${P.time_utc[k]} UTC, ${SAT[P.satellite[k]] || P.satellite[k]}, ${P.frp_mw[k]} MW`).addTo(layer);
+      }
       box.replaceChildren(pager(S.growth, list.length, go), el("h2", {}, `${f.governorate || (f.country === "DZ" ? "Algeria" : "Outside the ten governorates")}, ${f.fire_date.slice(0, 10)}`));
       if (st && st.time_utc.length > 1) {
         const T = st.time_utc.map(utc);
@@ -265,7 +265,7 @@ const VIEWS = {
     };
     side.append(el("h1", {}, "Fire growth"), select("Quality", [["A", "A"], ["B", "B"], ["C", "C"], ["all", "All"]], S.tier, (v) => { S.tier = v; refresh(); }), box,
       key([[OUTLINE.color, "EFFIS outline", "line"], [FIRE, "VIIRS detection", "dot"]]), basePick(),
-      small("The quality letters are explained in the Files view. The map shows only Suomi-NPP detections inside the ten governorates; the curve can use more satellites."));
+      small("The quality letters are explained in the Files view. The map shows the detections behind the curve: every VIIRS satellite, in Tunisia and Algeria."));
     refresh();
   },
 

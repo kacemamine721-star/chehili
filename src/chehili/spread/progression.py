@@ -36,13 +36,18 @@ def pixel_boxes(x: np.ndarray, y: np.ndarray, scan_km: np.ndarray, track_km: np.
     return shapely.box(x - hx, y - hy, x + hx, y + hy)
 
 
+def with_overpass(hot: pd.DataFrame, gap_min: float) -> pd.DataFrame:
+    """Copy of `hot` with the pass number of each detection (0 = first pass of this fire)."""
+    h = hot.reset_index(drop=True)
+    return h.assign(overpass=overpass_id(h["acq_datetime"], h["satellite"], gap_min))
+
+
 def progression(perimeter, hot: pd.DataFrame, gap_min: float) -> pd.DataFrame:
     """One row per overpass: time (UTC), satellite, detections, FRP and the cumulative detected area inside the
     perimeter (ha). `hot` needs x, y, scan, track, frp, satellite, acq_datetime."""
     import shapely
 
-    h = hot.reset_index(drop=True)
-    h["overpass"] = overpass_id(h["acq_datetime"], h["satellite"], gap_min)
+    h = with_overpass(hot, gap_min)
     seen, rows, area = None, [], 0.0
     for k, g in h.groupby("overpass"):
         u = shapely.union_all(pixel_boxes(g["x"], g["y"], g["scan"], g["track"]))
@@ -72,7 +77,9 @@ def quality(steps: pd.DataFrame, perimeter_ha: float, cfg: dict) -> dict:
 
 
 def build(ba, hot: pd.DataFrame, cfg: dict, test_years: list[int]) -> tuple:
-    """(fires GeoDataFrame, steps DataFrame) for the perimeters of `ba` that pass the size / wildland rule.
+    """(fires GeoDataFrame, steps DataFrame, detections DataFrame) for the perimeters of `ba` that pass the size /
+    wildland rule. `detections` holds the rows of `hot` behind each fire's steps, with `effis_id` and `overpass`, so the
+    steps can be redrawn from them; a detection near two fires appears once per fire.
 
     The role is set by the year alone (test years are never used for calibration)."""
     import geopandas as gpd
@@ -83,7 +90,7 @@ def build(ba, hot: pd.DataFrame, cfg: dict, test_years: list[int]) -> tuple:
     pts = gpd.GeoSeries(gpd.points_from_xy(hot["x"], hot["y"]), crs=ba.crs)
     day = pd.to_datetime(hot["acq_datetime"], utc=True).dt.tz_localize(None).dt.normalize()
     tree = pts.sindex
-    fires, steps = [], []
+    fires, steps, dets = [], [], []
     for r in ba.itertuples():
         near = tree.query(r.geometry.buffer(cfg["buffer_m"]), predicate="intersects")
         d = day.iloc[near]
@@ -100,7 +107,9 @@ def build(ba, hot: pd.DataFrame, cfg: dict, test_years: list[int]) -> tuple:
         s = progression(r.geometry, h, cfg["overpass_gap_min"])
         fires.append({**row, **quality(s, r.geometry.area / 1e4, cfg)})
         steps.append(s.assign(effis_id=r.effis_id))
+        dets.append(with_overpass(h, cfg["overpass_gap_min"]).assign(effis_id=r.effis_id))
     if not fires:
         raise ValueError("no perimeter passes the progression rule")
     out = gpd.GeoDataFrame(fires, crs=ba.crs)
-    return out.sort_values("fire_date", ignore_index=True), pd.concat(steps, ignore_index=True)
+    return (out.sort_values("fire_date", ignore_index=True), pd.concat(steps, ignore_index=True),
+            pd.concat(dets, ignore_index=True))

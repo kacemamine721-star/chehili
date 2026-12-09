@@ -88,6 +88,20 @@ PROGRESSION_STEPS = {
     "new_ha": "Part of it that is new in this pass (ha).",
     "effis_id": "Fire number in EFFIS.",
 }
+PROGRESSION_DETECTIONS = {
+    "effis_id": "Fire number in EFFIS, as in `progression_fires`. A detection near two fires is listed for each.",
+    "overpass": "Pass number in the fire, as in `progression_steps`.",
+    "time_utc": "Overpass time (UTC).",
+    "satellite": "FIRMS satellite code: N = Suomi-NPP, N20 = NOAA-20, N21 = NOAA-21.",
+    "longitude": "Pixel centre, WGS 84.",
+    "latitude": "Pixel centre, WGS 84.",
+    "frp_mw": "Fire radiative power (MW).",
+    "scan_km": "Pixel size across the track (km).",
+    "track_km": "Pixel size along the track (km).",
+    "confidence": "n = nominal, h = high. Low confidence is removed.",
+    "daynight": "D = day, N = night.",
+    "source": "FIRMS product (SP = standard, NRT = near real time).",
+}
 SCARS = {
     "effis_id": "Fire number in EFFIS; the same number names the raster in burn_severity_*.zip.",
     "fire_date": "Start date in EFFIS.",
@@ -180,6 +194,7 @@ Version {version}. Ten governorates: {governorates}. Grid: EPSG:32632, 250 m.
 | `burn_scars_s2.gpkg`, `burn_severity_s2.zip` | {n_s2} burn scars at 20 m since 2016 ({ok_s2} without a warning) |
 | `burn_scars_landsat.gpkg`, `burn_severity_landsat.zip` | {n_ls} burn scars at 30 m since 2013 ({ok_ls} without a warning) |
 | `progression_fires.gpkg`, `progression_steps.csv` | {n_prog} large fires with the area seen at each satellite pass; {n_a} in tier A |
+| `progression_detections.parquet` | The detections behind each pass: every VIIRS satellite (Suomi-NPP, NOAA-20, NOAA-21), Tunisia and Algeria |
 | `fire_weather_daily.zip` | Daily noon weather and Fire Weather Index, about 9 km, {wx0} to {wx1} |
 | `static_250m.tif` | Forest mask, terrain, land cover of 2011, population |
 | `monthly_predictors_250m.zip` | {n_cubes} monthly rasters: weather, drought, vegetation (April to September) |
@@ -270,6 +285,12 @@ def detections(hot: pd.DataFrame, events: pd.Series) -> pd.DataFrame:
     d = hot[hot["event"].isin(events)].rename(
         columns={"acq_datetime": "time_utc", "frp": "frp_mw", "scan": "scan_km", "track": "track_km"})
     return d[list(DETECTIONS)].sort_values(["event", "time_utc"])
+
+
+def progression_detections(dets: pd.DataFrame) -> pd.DataFrame:
+    """Detections behind the fire-growth steps, every VIIRS satellite, Tunisia and Algeria."""
+    d = dets.rename(columns={"acq_datetime": "time_utc", "frp": "frp_mw", "scan": "scan_km", "track": "track_km"})
+    return d[list(PROGRESSION_DETECTIONS)].sort_values(["effis_id", "time_utc", "satellite"], ignore_index=True)
 
 
 def weather_year(wx: dict, year: int) -> pd.DataFrame:

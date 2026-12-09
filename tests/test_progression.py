@@ -46,7 +46,18 @@ def test_role_follows_the_year_and_small_or_farmland_fires_are_left_out():
          for i, (y, a, w) in enumerate([(2025, 300, 90), (2026, 300, 90), (2026, 100, 90), (2026, 300, 10)])],
         crs="EPSG:32632")
     hot = _hot([(500, 500, "2026-07-22 12:00", "N")])
-    fires, steps = pg.build(ba, hot, CFG, [2026])
+    fires, steps, dets = pg.build(ba, hot, CFG, [2026])
     assert fires.set_index("effis_id")["role"].to_dict() == {"0": "calibration", "1": "test"}
     assert fires.set_index("effis_id")["n_overpasses"].to_dict() == {"0": 0, "1": 1}  # other year not matched
     assert len(steps) == 1
+    assert dets[["effis_id", "overpass"]].values.tolist() == [["1", 0]]  # the detection behind the step
+
+
+def test_detections_redraw_the_steps():
+    per = box(0, 0, 3000, 1000)
+    hot = _hot([(500, 500, "2026-07-22 12:00", "N"), (1500, 500, "2026-07-22 12:10", "N20"),
+                (2500, 500, "2026-07-23 01:00", "N"), (2500, 500, "2026-07-23 01:05", "N")])
+    s = pg.progression(per, hot, 30)
+    d = pg.with_overpass(hot, 30)
+    assert d.groupby("overpass").size().tolist() == s["n_detections"].tolist()
+    assert d.groupby("overpass")["satellite"].first().tolist() == s["satellite"].tolist()
