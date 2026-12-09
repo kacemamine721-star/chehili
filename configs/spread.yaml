@@ -51,3 +51,20 @@ progression:
     A: {growth_steps: 4, seen_share: 0.6}
     B: {growth_steps: 2, seen_share: 0.3}
   test_years: [2026]           # never used for calibration (plan B5)
+
+# ForeFire reference runs (PLAN 4.5, D-051): one fuel everywhere, fixed before the first run, nothing tuned yet.
+forefire:
+  fires: [217484]                  # first run: Tabarka (Jendouba) 2023-07-24, tier A, calibration
+  model: RothermelAndrews2018      # ForeFire 2.6: slope acts upslope only (the "Farsite" model squares it)
+  fuel_index: 5                    # SH5 high load dry climate shrub (Scott & Burgan 2005; values of Andrews 2018 p. 33)
+  wind_dataset: ECMWF/ERA5_LAND/HOURLY   # hourly 10 m wind at the fire centre, uniform over the domain (no terrain wind yet)
+  wind_adjustment: 0.4             # 10 m -> mid-flame (Andrews 2012; GSA range 0.1-0.5); applied here, not by ForeFire
+  dead_moisture: ffmc              # 1-h dead moisture from the FFMC of the first day (Van Wagner 1987), whole run
+  resolution_m: 30                 # SRTM (datasets.yaml ee.dem); sea cells: 0 m, unburnable
+  margin_m: 3000
+  spatialIncrement: 2
+  minimalPropagativeFrontDepth: 20
+  perimeterResolution: 20
+  relax: 0.5
+  minSpeed: 0
+  wind_cell_m: 250                 # wind layer cells: a front stops half a cell before the domain edge

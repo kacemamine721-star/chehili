@@ -1,0 +1,39 @@
+{
+  "config": {
+    "fires": [
+      217484
+    ],
+    "model": "RothermelAndrews2018",
+    "fuel_index": 5,
+    "wind_dataset": "ECMWF/ERA5_LAND/HOURLY",
+    "wind_adjustment": 0.4,
+    "dead_moisture": "ffmc",
+    "resolution_m": 30,
+    "margin_m": 3000,
+    "spatialIncrement": 2,
+    "minimalPropagativeFrontDepth": 20,
+    "perimeterResolution": 20,
+    "relax": 0.5,
+    "minSpeed": 0,
+    "wind_cell_m": 250
+  },
+  "fires": [
+    {
+      "effis_id": "217484",
+      "first_pass_utc": "2023-07-24 11:41:00+00:00",
+      "domain_cells": [
+        375,
+        358
+      ],
+      "sea_cells": 0,
+      "weather_cell_lonlat": [
+        8.7,
+        36.9
+      ],
+      "ffmc": 97.28667013932444,
+      "dead_moisture": 0.03486279509640189,
+      "wind_hours": 40,
+      "wind_10m_mean_ms": 3.857136450262337
+    }
+  ]
+}

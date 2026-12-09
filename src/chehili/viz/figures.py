@@ -189,3 +189,49 @@ def fig_forward(rows: pd.DataFrame, summ: pd.DataFrame, out: Path) -> Path:
         ax.grid(alpha=0.25)
     fig.tight_layout()
     return _save(fig, out)
+
+
+def plot_fire(shapes, table: pd.DataFrame, out: Path) -> Path:
+    """One panel per satellite pass: area seen (filled), ForeFire's area (outline), EFFIS outline (black) and the
+    start shape (grey). `shapes` and `table` come from `chehili forefire`."""
+    from matplotlib_scalebar.scalebar import ScaleBar
+
+    passes = table[table["overpass"] != "effis_outline"].reset_index(drop=True)
+    n = len(passes)
+    cols = min(n, 3)
+    rows = int(np.ceil(n / cols))
+    fig, axes = plt.subplots(rows, cols, figsize=(4.6 * cols, 4.6 * rows), squeeze=False)
+    outline = shapes[shapes["kind"] == "effis_outline"]
+    start = shapes[shapes["kind"] == "start"]
+    x0, y0, x1, y1 = shapes.total_bounds
+    pad = 0.05 * max(x1 - x0, y1 - y0)
+    for ax, (_, r) in zip(axes.flat, passes.iterrows(), strict=False):
+        k = int(r["overpass"])
+        obs = shapes[(shapes["kind"] == "observed") & (shapes["overpass"] == k)]
+        simu = shapes[(shapes["kind"] == "simulated") & (shapes["overpass"] == k)]
+        obs.plot(ax=ax, color=OKABE[0], alpha=0.45, linewidth=0)
+        start.plot(ax=ax, color="0.6", alpha=0.8, linewidth=0)
+        outline.boundary.plot(ax=ax, color="black", linewidth=1)
+        simu.boundary.plot(ax=ax, color=OKABE[5], linewidth=1.8)
+        ax.set_title(f"pass {k}, +{r['hours']:.1f} h ({r['satellite']})\nJaccard {r['jaccard']:.2f}, "
+                     f"area ratio {r['area_ratio']:.2f}", fontsize=12)
+        ax.set_xlim(x0 - pad, x1 + pad)
+        ax.set_ylim(y0 - pad, y1 + pad)
+        ax.set_aspect("equal")
+        ax.set_xticks([])
+        ax.set_yticks([])
+        ax.set_xlabel("")
+        ax.set_ylabel("")
+        if r.get("reached_edge"):
+            ax.text(0.02, 0.02, "reached the domain edge", transform=ax.transAxes, fontsize=12, color=OKABE[5])
+    for ax in axes.flat[n:]:
+        ax.set_visible(False)
+    axes.flat[0].add_artist(ScaleBar(1.0, units="m", location="lower left", box_alpha=0.8,
+                                     font_properties={"size": 12}))
+    handles = [mpl.patches.Patch(color=OKABE[0], alpha=0.45, label="Seen by VIIRS up to this pass"),
+               mpl.lines.Line2D([], [], color=OKABE[5], linewidth=1.8, label="ForeFire, one fuel (SH5)"),
+               mpl.lines.Line2D([], [], color="black", linewidth=1, label="EFFIS final outline"),
+               mpl.patches.Patch(color="0.6", label="Start: first pass")]
+    fig.legend(handles=handles, loc="lower center", ncol=4, frameon=False, bbox_to_anchor=(0.5, -0.02))
+    fig.suptitle(f"ForeFire reference run, fire {shapes['effis_id'].iloc[0]} (north up)", fontsize=13)
+    return _save(fig, out)
