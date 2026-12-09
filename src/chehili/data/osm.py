@@ -1,4 +1,5 @@
-"""Distance predictors computed locally on the grid: roads (OpenStreetMap), cropland and built-up (WorldCover)."""
+"""Distance predictors computed locally on the grid: roads (OpenStreetMap), cropland and built-up (land-cover fractions
+of the static layers, i.e. GLC_FCS30D 2011 when the region sets `forest.landcover_year`, D-025)."""
 
 from __future__ import annotations
 

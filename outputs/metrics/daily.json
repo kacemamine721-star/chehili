@@ -42,7 +42,10 @@
       "vs_climatology_hi": 0.1516296372,
       "vs_fwi": 0.1383108935,
       "vs_fwi_lo": 0.1089839376,
-      "vs_fwi_hi": 0.1763848915
+      "vs_fwi_hi": 0.1763848915,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "capture_top1",
@@ -58,7 +61,10 @@
       "vs_climatology_hi": 0.0946375485,
       "vs_fwi": 0.0905752754,
       "vs_fwi_lo": 0.0580875556,
-      "vs_fwi_hi": 0.125804683
+      "vs_fwi_hi": 0.125804683,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "capture_top1",
@@ -74,7 +80,10 @@
       "vs_climatology_hi": 0.0833333333,
       "vs_fwi": 0.0758873929,
       "vs_fwi_lo": 0.0438386702,
-      "vs_fwi_hi": 0.1044023661
+      "vs_fwi_hi": 0.1044023661,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "capture_top1",
@@ -90,7 +99,10 @@
       "vs_climatology_hi": 0.0318627451,
       "vs_fwi": 0.0440636475,
       "vs_fwi_lo": 0.0095137106,
-      "vs_fwi_hi": 0.0774218555
+      "vs_fwi_hi": 0.0774218555,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "capture_top1",
@@ -106,7 +118,10 @@
       "vs_climatology_hi": null,
       "vs_fwi": null,
       "vs_fwi_lo": null,
-      "vs_fwi_hi": null
+      "vs_fwi_hi": null,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "capture_top1",
@@ -122,7 +137,29 @@
       "vs_climatology_hi": null,
       "vs_fwi": null,
       "vs_fwi_lo": null,
-      "vs_fwi_hi": null
+      "vs_fwi_hi": null,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
+    },
+    {
+      "metric": "capture_top1",
+      "variant": "no_satellite_vegetation",
+      "scorer": "xgb",
+      "mean": 0.1799265606,
+      "lo": 0.1512479987,
+      "hi": 0.2115408416,
+      "worst_year": 0.0526315789,
+      "best_year": 0.3513513514,
+      "vs_climatology": null,
+      "vs_climatology_lo": null,
+      "vs_climatology_hi": null,
+      "vs_fwi": null,
+      "vs_fwi_lo": null,
+      "vs_fwi_hi": null,
+      "vs_full_model": -0.0097919217,
+      "vs_full_model_lo": -0.0264933238,
+      "vs_full_model_hi": 0.0044026625
     },
     {
       "metric": "capture_top5",
@@ -138,7 +175,10 @@
       "vs_climatology_hi": 0.2092281694,
       "vs_fwi": 0.2888616891,
       "vs_fwi_lo": 0.205156232,
-      "vs_fwi_hi": 0.3535640393
+      "vs_fwi_hi": 0.3535640393,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "capture_top5",
@@ -154,7 +194,10 @@
       "vs_climatology_hi": 0.1412303901,
       "vs_fwi": 0.2484700122,
       "vs_fwi_lo": 0.1842357303,
-      "vs_fwi_hi": 0.297669732
+      "vs_fwi_hi": 0.297669732,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "capture_top5",
@@ -170,7 +213,10 @@
       "vs_climatology_hi": 0.0765821505,
       "vs_fwi": 0.2068543452,
       "vs_fwi_lo": 0.1495034444,
-      "vs_fwi_hi": 0.2576890478
+      "vs_fwi_hi": 0.2576890478,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "capture_top5",
@@ -186,7 +232,10 @@
       "vs_climatology_hi": 0.0516282133,
       "vs_fwi": 0.1909424725,
       "vs_fwi_lo": 0.1304347826,
-      "vs_fwi_hi": 0.2519487857
+      "vs_fwi_hi": 0.2519487857,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "capture_top5",
@@ -202,7 +251,10 @@
       "vs_climatology_hi": null,
       "vs_fwi": null,
       "vs_fwi_lo": null,
-      "vs_fwi_hi": null
+      "vs_fwi_hi": null,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "capture_top5",
@@ -218,7 +270,29 @@
       "vs_climatology_hi": null,
       "vs_fwi": null,
       "vs_fwi_lo": null,
-      "vs_fwi_hi": null
+      "vs_fwi_hi": null,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
+    },
+    {
+      "metric": "capture_top5",
+      "variant": "no_satellite_vegetation",
+      "scorer": "xgb",
+      "mean": 0.4602203182,
+      "lo": 0.4186679089,
+      "hi": 0.4974025263,
+      "worst_year": 0.28,
+      "best_year": 0.5491803279,
+      "vs_climatology": null,
+      "vs_climatology_lo": null,
+      "vs_climatology_hi": null,
+      "vs_fwi": null,
+      "vs_fwi_lo": null,
+      "vs_fwi_hi": null,
+      "vs_full_model": 0.0048959608,
+      "vs_full_model_lo": -0.0369900253,
+      "vs_full_model_hi": 0.0464327914
     },
     {
       "metric": "roc_auc",
@@ -234,7 +308,10 @@
       "vs_climatology_hi": 0.0723633465,
       "vs_fwi": 0.1381573954,
       "vs_fwi_lo": 0.1007962443,
-      "vs_fwi_hi": 0.1790597022
+      "vs_fwi_hi": 0.1790597022,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "roc_auc",
@@ -250,7 +327,10 @@
       "vs_climatology_hi": 0.0621893253,
       "vs_fwi": 0.1270805599,
       "vs_fwi_lo": 0.0890681967,
-      "vs_fwi_hi": 0.1684650583
+      "vs_fwi_hi": 0.1684650583,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "roc_auc",
@@ -266,7 +346,10 @@
       "vs_climatology_hi": 0.0313567633,
       "vs_fwi": 0.1079922417,
       "vs_fwi_lo": 0.0854429382,
-      "vs_fwi_hi": 0.1322316961
+      "vs_fwi_hi": 0.1322316961,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "roc_auc",
@@ -282,7 +365,10 @@
       "vs_climatology_hi": 0.0244675444,
       "vs_fwi": 0.1062187167,
       "vs_fwi_lo": 0.080221013,
-      "vs_fwi_hi": 0.1327137679
+      "vs_fwi_hi": 0.1327137679,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "roc_auc",
@@ -298,7 +384,10 @@
       "vs_climatology_hi": null,
       "vs_fwi": null,
       "vs_fwi_lo": null,
-      "vs_fwi_hi": null
+      "vs_fwi_hi": null,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "roc_auc",
@@ -314,7 +403,29 @@
       "vs_climatology_hi": null,
       "vs_fwi": null,
       "vs_fwi_lo": null,
-      "vs_fwi_hi": null
+      "vs_fwi_hi": null,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
+    },
+    {
+      "metric": "roc_auc",
+      "variant": "no_satellite_vegetation",
+      "scorer": "xgb",
+      "mean": 0.8623073116,
+      "lo": 0.8385557153,
+      "hi": 0.8766964034,
+      "worst_year": 0.6829946029,
+      "best_year": 0.8932584015,
+      "vs_climatology": null,
+      "vs_climatology_lo": null,
+      "vs_climatology_hi": null,
+      "vs_fwi": null,
+      "vs_fwi_lo": null,
+      "vs_fwi_hi": null,
+      "vs_full_model": 0.001515047,
+      "vs_full_model_lo": -0.0049497399,
+      "vs_full_model_hi": 0.0078242677
     },
     {
       "metric": "when_auc",
@@ -330,7 +441,10 @@
       "vs_climatology_hi": 0.2130165249,
       "vs_fwi": 0.0,
       "vs_fwi_lo": 0.0,
-      "vs_fwi_hi": 0.0
+      "vs_fwi_hi": 0.0,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "when_auc",
@@ -346,7 +460,10 @@
       "vs_climatology_hi": null,
       "vs_fwi": null,
       "vs_fwi_lo": null,
-      "vs_fwi_hi": null
+      "vs_fwi_hi": null,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "when_auc",
@@ -362,7 +479,10 @@
       "vs_climatology_hi": 0.2030634808,
       "vs_fwi": -0.0074334906,
       "vs_fwi_lo": -0.0202144045,
-      "vs_fwi_hi": 0.0024327944
+      "vs_fwi_hi": 0.0024327944,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "when_auc",
@@ -378,7 +498,10 @@
       "vs_climatology_hi": 0.1947423772,
       "vs_fwi": -0.0131167489,
       "vs_fwi_lo": -0.0275047278,
-      "vs_fwi_hi": -0.0003523485
+      "vs_fwi_hi": -0.0003523485,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "when_auc",
@@ -394,7 +517,10 @@
       "vs_climatology_hi": 0.1921445706,
       "vs_fwi": -0.0178615812,
       "vs_fwi_lo": -0.0296598593,
-      "vs_fwi_hi": -0.0073492613
+      "vs_fwi_hi": -0.0073492613,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "when_auc",
@@ -410,7 +536,29 @@
       "vs_climatology_hi": null,
       "vs_fwi": null,
       "vs_fwi_lo": null,
-      "vs_fwi_hi": null
+      "vs_fwi_hi": null,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
+    },
+    {
+      "metric": "when_auc",
+      "variant": "no_satellite_vegetation",
+      "scorer": "xgb",
+      "mean": 0.6682473805,
+      "lo": 0.6446803989,
+      "hi": 0.6914052161,
+      "worst_year": 0.6073103448,
+      "best_year": 0.7263175326,
+      "vs_climatology": null,
+      "vs_climatology_lo": null,
+      "vs_climatology_hi": null,
+      "vs_fwi": null,
+      "vs_fwi_lo": null,
+      "vs_fwi_hi": null,
+      "vs_full_model": -9.87388e-05,
+      "vs_full_model_lo": -0.0054512737,
+      "vs_full_model_hi": 0.004640751
     },
     {
       "metric": "where_auc",
@@ -426,7 +574,10 @@
       "vs_climatology_hi": 0.0390484442,
       "vs_fwi": 0.2534137321,
       "vs_fwi_lo": 0.2091203526,
-      "vs_fwi_hi": 0.3022891303
+      "vs_fwi_hi": 0.3022891303,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "where_auc",
@@ -442,7 +593,10 @@
       "vs_climatology_hi": 0.0075959512,
       "vs_fwi": 0.2355924947,
       "vs_fwi_lo": 0.1925702288,
-      "vs_fwi_hi": 0.2812911822
+      "vs_fwi_hi": 0.2812911822,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "where_auc",
@@ -458,7 +612,10 @@
       "vs_climatology_hi": 0.0210067114,
       "vs_fwi": 0.2338507952,
       "vs_fwi_lo": 0.1889446671,
-      "vs_fwi_hi": 0.2822538751
+      "vs_fwi_hi": 0.2822538751,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "where_auc",
@@ -474,7 +631,10 @@
       "vs_climatology_hi": null,
       "vs_fwi": null,
       "vs_fwi_lo": null,
-      "vs_fwi_hi": null
+      "vs_fwi_hi": null,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "where_auc",
@@ -490,7 +650,10 @@
       "vs_climatology_hi": 0.0065520405,
       "vs_fwi": 0.2231981364,
       "vs_fwi_lo": 0.1876398646,
-      "vs_fwi_hi": 0.2606796739
+      "vs_fwi_hi": 0.2606796739,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "where_auc",
@@ -506,7 +669,29 @@
       "vs_climatology_hi": null,
       "vs_fwi": null,
       "vs_fwi_lo": null,
-      "vs_fwi_hi": null
+      "vs_fwi_hi": null,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
+    },
+    {
+      "metric": "where_auc",
+      "variant": "no_satellite_vegetation",
+      "scorer": "xgb",
+      "mean": 0.7931745419,
+      "lo": 0.7681259657,
+      "hi": 0.8124945941,
+      "worst_year": 0.6615843488,
+      "best_year": 0.8283128498,
+      "vs_climatology": null,
+      "vs_climatology_lo": null,
+      "vs_climatology_hi": null,
+      "vs_fwi": null,
+      "vs_fwi_lo": null,
+      "vs_fwi_hi": null,
+      "vs_full_model": 0.0003803759,
+      "vs_full_model_lo": -0.0091396855,
+      "vs_full_model_hi": 0.0091410029
     },
     {
       "metric": "roc_auc_big",
@@ -522,7 +707,10 @@
       "vs_climatology_hi": 0.0686524392,
       "vs_fwi": 0.091755506,
       "vs_fwi_lo": 0.0780059468,
-      "vs_fwi_hi": 0.113806167
+      "vs_fwi_hi": 0.113806167,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "roc_auc_big",
@@ -538,7 +726,10 @@
       "vs_climatology_hi": 0.0721022872,
       "vs_fwi": 0.0874190829,
       "vs_fwi_lo": 0.0561241567,
-      "vs_fwi_hi": 0.132821883
+      "vs_fwi_hi": 0.132821883,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "roc_auc_big",
@@ -554,7 +745,10 @@
       "vs_climatology_hi": 0.0681496341,
       "vs_fwi": 0.0782415795,
       "vs_fwi_lo": 0.044734441,
-      "vs_fwi_hi": 0.1266078947
+      "vs_fwi_hi": 0.1266078947,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "roc_auc_big",
@@ -570,7 +764,10 @@
       "vs_climatology_hi": 0.0333780529,
       "vs_fwi": 0.0671877736,
       "vs_fwi_lo": 0.0502929346,
-      "vs_fwi_hi": 0.0975096055
+      "vs_fwi_hi": 0.0975096055,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "roc_auc_big",
@@ -586,7 +783,10 @@
       "vs_climatology_hi": null,
       "vs_fwi": null,
       "vs_fwi_lo": null,
-      "vs_fwi_hi": null
+      "vs_fwi_hi": null,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "roc_auc_big",
@@ -602,7 +802,29 @@
       "vs_climatology_hi": null,
       "vs_fwi": null,
       "vs_fwi_lo": null,
-      "vs_fwi_hi": null
+      "vs_fwi_hi": null,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
+    },
+    {
+      "metric": "roc_auc_big",
+      "variant": "no_satellite_vegetation",
+      "scorer": "xgb",
+      "mean": 0.9291661058,
+      "lo": 0.9134894165,
+      "hi": 0.9448792613,
+      "worst_year": 0.8840504756,
+      "best_year": 0.988267587,
+      "vs_climatology": null,
+      "vs_climatology_lo": null,
+      "vs_climatology_hi": null,
+      "vs_fwi": null,
+      "vs_fwi_lo": null,
+      "vs_fwi_hi": null,
+      "vs_full_model": 0.004673942,
+      "vs_full_model_lo": -0.0061412554,
+      "vs_full_model_hi": 0.0134575248
     },
     {
       "metric": "when_auc_big",
@@ -618,7 +840,10 @@
       "vs_climatology_hi": 0.2983492091,
       "vs_fwi": 0.0,
       "vs_fwi_lo": 0.0,
-      "vs_fwi_hi": 0.0
+      "vs_fwi_hi": 0.0,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "when_auc_big",
@@ -634,7 +859,10 @@
       "vs_climatology_hi": null,
       "vs_fwi": null,
       "vs_fwi_lo": null,
-      "vs_fwi_hi": null
+      "vs_fwi_hi": null,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "when_auc_big",
@@ -650,7 +878,10 @@
       "vs_climatology_hi": 0.3001300425,
       "vs_fwi": -0.0105161523,
       "vs_fwi_lo": -0.0470845442,
-      "vs_fwi_hi": 0.0340485191
+      "vs_fwi_hi": 0.0340485191,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "when_auc_big",
@@ -666,7 +897,10 @@
       "vs_climatology_hi": 0.2877075909,
       "vs_fwi": -0.0123642807,
       "vs_fwi_lo": -0.0335167853,
-      "vs_fwi_hi": 0.0060928695
+      "vs_fwi_hi": 0.0060928695,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "when_auc_big",
@@ -682,7 +916,10 @@
       "vs_climatology_hi": 0.3061802895,
       "vs_fwi": -0.0161552059,
       "vs_fwi_lo": -0.0551831293,
-      "vs_fwi_hi": 0.0371491793
+      "vs_fwi_hi": 0.0371491793,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
     },
     {
       "metric": "when_auc_big",
@@ -698,7 +935,29 @@
       "vs_climatology_hi": null,
       "vs_fwi": null,
       "vs_fwi_lo": null,
-      "vs_fwi_hi": null
+      "vs_fwi_hi": null,
+      "vs_full_model": null,
+      "vs_full_model_lo": null,
+      "vs_full_model_hi": null
+    },
+    {
+      "metric": "when_auc_big",
+      "variant": "no_satellite_vegetation",
+      "scorer": "xgb",
+      "mean": 0.7459460139,
+      "lo": 0.6933660583,
+      "hi": 0.8042786821,
+      "worst_year": 0.6,
+      "best_year": 0.8583333333,
+      "vs_climatology": null,
+      "vs_climatology_lo": null,
+      "vs_climatology_hi": null,
+      "vs_fwi": null,
+      "vs_fwi_lo": null,
+      "vs_fwi_hi": null,
+      "vs_full_model": 2.9741e-05,
+      "vs_full_model_lo": -0.0062840678,
+      "vs_full_model_hi": 0.0055559642
     }
   ],
   "expected_vs_observed": [

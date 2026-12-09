@@ -20,3 +20,8 @@ daily:
   seed: 42
   # fixed before the first run; nothing is tuned on the test years
   xgb: {n_estimators: 400, max_depth: 5, learning_rate: 0.04, subsample: 0.8, colsample_bytree: 0.7, min_child_weight: 5, reg_lambda: 5}
+  # Ablation (2026-12-09, docs/january.md): XGBoost without the vegetation layers made from MODIS Terra, which stopped
+  # on 2026-12-01. Rule fixed before the run: dropped if the 95 % interval of (without - with) on capture_top5 includes 0
+  # or is above 0.
+  drop_groups:
+    satellite_vegetation: [ndvi, ndvi_anom, nbr]

@@ -52,3 +52,7 @@ forward:
   drop_groups:
     fire_history: [past_fires]
     late_population: [pop_log]   # WorldPop 2020 is the only layer left that is later than the first test years
+    # MODIS Terra layers (Terra stopped on 2026-12-01; its data stay valid). Ablation of 2026-12-09 (docs/january.md),
+    # rule fixed before the run: dropped if the 95 % interval of (without - with) on capture_top10 includes 0 or is above 0
+    # for rf and xgb. lst_day and ndvi are already removed by screening in every year.
+    satellite_vegetation: [lst_day, ndvi, ndvi_anom, nbr]

@@ -234,8 +234,13 @@ def run(data: Daily, fires: pd.DataFrame, season: list[int], cfg: dict) -> tuple
             "xgb_no_history": fitted(XGBClassifier(**cfg["xgb"], random_state=cfg["seed"], n_jobs=4), tree),
             "xgb": fitted(XGBClassifier(**cfg["xgb"], random_state=cfg["seed"], n_jobs=4), [*tree, "log_history"]),
         }
+        runs = [("full", name, fn) for name, fn in scorers.items()]
+        # ablation (same parameters): XGBoost without each named group of predictors, compared with the full XGBoost
+        runs += [(f"no_{g}", "xgb", fitted(XGBClassifier(**cfg["xgb"], random_state=cfg["seed"], n_jobs=4),
+                                           [c for c in [*tree, "log_history"] if c not in gone]))
+                 for g, gone in cfg.get("drop_groups", {}).items()]
         y, w, day = (te[k].to_numpy() for k in ("label", "w", "day"))
-        for name, fn in scorers.items():
+        for variant, name, fn in runs:
             p, pc = np.asarray(fn(te), float), np.asarray(fn(co), float)
             per = when_auc(pc, co["is_fire"].to_numpy(), co["group"].to_numpy())
             big = fires["n_hotspots"].to_numpy()[np.sort(co["group"].unique())] >= cfg["big_fire_hotspots"]
@@ -247,11 +252,12 @@ def run(data: Daily, fires: pd.DataFrame, season: list[int], cfg: dict) -> tuple
                 "roc_auc_big": roc_auc_score(y[keep], p[keep], sample_weight=w[keep]) if big.any() else np.nan,
                 "when_auc_big": per[big].mean() if big.any() else np.nan,
             }
-            rows += [{"test_year": ty, "n_fire": int(y.sum()), "n_big": int(big.sum()), "variant": "full",
+            rows += [{"test_year": ty, "n_fire": int(y.sum()), "n_big": int(big.sum()), "variant": variant,
                       "scorer": name, "metric": k, "value": float(v)} for k, v in ms.items()]
-            if name in ("additive", "xgb", "xgb_no_history"):
+            if variant == "full" and name in ("additive", "xgb", "xgb_no_history"):
                 calib.append({"test_year": ty, "scorer": name, "observed": int(y.sum()),
                               "expected": float((p * w).sum())})
         log.info("daily %d (%d fires, %d big): %s", ty, int(y.sum()), int(big.sum()),
-                 {r["scorer"]: round(r["value"], 3) for r in rows if r["test_year"] == ty and r["metric"] == "roc_auc"})
+                 {f"{r['scorer']}/{r['variant']}": round(r["value"], 3) for r in rows
+                  if r["test_year"] == ty and r["metric"] == "roc_auc"})
     return pd.DataFrame(rows), pd.DataFrame(calib)
