@@ -1,8 +1,6 @@
 {
   "config": {
-    "fires": [
-      217484
-    ],
+    "fires": "A",
     "model": "RothermelAndrews2018",
     "fuel_index": 5,
     "terrain": "gem15",
@@ -29,6 +27,994 @@
   },
   "fires": [
     {
+      "effis_id": "6801",
+      "first_pass_utc": "2012-08-07 02:04:00+00:00",
+      "domain_cells": [
+        581,
+        547
+      ],
+      "unburnable_share": 0.017796964824563336,
+      "landcover_year": 2011,
+      "burnable_with_srtm_terrain": 0.0003107470422968371,
+      "weather_cell_lonlat": [
+        8.8,
+        36.3
+      ],
+      "ffmc_start": 99.24618570021127,
+      "dead_moisture_min": 0.061981008020064225,
+      "dead_moisture_max": 0.31151822871972934,
+      "wind_10m_mean_ms": 1.1158948261173662
+    },
+    {
+      "effis_id": "10516",
+      "first_pass_utc": "2014-07-19 11:22:00+00:00",
+      "domain_cells": [
+        717,
+        603
+      ],
+      "unburnable_share": 0.002264363908028431,
+      "landcover_year": 2013,
+      "burnable_with_srtm_terrain": 0.00011590923842993982,
+      "weather_cell_lonlat": [
+        9.1,
+        37.1
+      ],
+      "ffmc_start": 95.6778696262403,
+      "dead_moisture_min": 0.04801686808601868,
+      "dead_moisture_max": 0.2115883614667383,
+      "wind_10m_mean_ms": 4.043232309207207
+    },
+    {
+      "effis_id": "10661",
+      "first_pass_utc": "2015-07-05 00:17:00+00:00",
+      "domain_cells": [
+        585,
+        568
+      ],
+      "unburnable_share": 0.002895148669796557,
+      "landcover_year": 2014,
+      "burnable_with_srtm_terrain": 0.005369463778001799,
+      "weather_cell_lonlat": [
+        9.3,
+        35.4
+      ],
+      "ffmc_start": 95.44688449494426,
+      "dead_moisture_min": 0.046078310485955995,
+      "dead_moisture_max": 0.12102677780223331,
+      "wind_10m_mean_ms": 1.6579744459882781
+    },
+    {
+      "effis_id": "9282",
+      "first_pass_utc": "2015-07-31 02:10:00+00:00",
+      "domain_cells": [
+        629,
+        595
+      ],
+      "unburnable_share": 0.002562424015711213,
+      "landcover_year": 2014,
+      "burnable_with_srtm_terrain": 7.500750075007501e-05,
+      "weather_cell_lonlat": [
+        8.8,
+        35.3
+      ],
+      "ffmc_start": 98.1219587441033,
+      "dead_moisture_min": 0.03160252223128356,
+      "dead_moisture_max": 0.08402406815406806,
+      "wind_10m_mean_ms": 2.0411384927935465
+    },
+    {
+      "effis_id": "68",
+      "first_pass_utc": "2016-07-05 12:12:00+00:00",
+      "domain_cells": [
+        619,
+        535
+      ],
+      "unburnable_share": 0.001567194600878716,
+      "landcover_year": 2015,
+      "burnable_with_srtm_terrain": 1.814629543378719e-05,
+      "weather_cell_lonlat": [
+        8.5,
+        36.4
+      ],
+      "ffmc_start": 97.44436079190214,
+      "dead_moisture_min": 0.03283914445973068,
+      "dead_moisture_max": 0.26925665760915385,
+      "wind_10m_mean_ms": 1.6111043562735232
+    },
+    {
+      "effis_id": "348",
+      "first_pass_utc": "2016-08-21 01:10:00+00:00",
+      "domain_cells": [
+        655,
+        532
+      ],
+      "unburnable_share": 0.001386098834873443,
+      "landcover_year": 2015,
+      "burnable_with_srtm_terrain": 2.2990025202815128e-05,
+      "weather_cell_lonlat": [
+        8.4,
+        36.3
+      ],
+      "ffmc_start": 97.15275919897316,
+      "dead_moisture_min": 0.07497555746218723,
+      "dead_moisture_max": 0.19567831178588135,
+      "wind_10m_mean_ms": 1.9922643632016774
+    },
+    {
+      "effis_id": "11609",
+      "first_pass_utc": "2017-06-29 00:19:00+00:00",
+      "domain_cells": [
+        656,
+        704
+      ],
+      "unburnable_share": 0.004285182233924612,
+      "landcover_year": 2016,
+      "burnable_with_srtm_terrain": 0.0044428013787254405,
+      "weather_cell_lonlat": [
+        9.2,
+        35.4
+      ],
+      "ffmc_start": 98.48969277748922,
+      "dead_moisture_min": 0.025359273374027293,
+      "dead_moisture_max": 0.09796098268139015,
+      "wind_10m_mean_ms": 2.4577199985812808
+    },
+    {
+      "effis_id": "11087",
+      "first_pass_utc": "2017-07-02 01:03:00+00:00",
+      "domain_cells": [
+        577,
+        563
+      ],
+      "unburnable_share": 0.001945507324896645,
+      "landcover_year": 2016,
+      "burnable_with_srtm_terrain": 0.00028375881734259866,
+      "weather_cell_lonlat": [
+        9.6,
+        36.0
+      ],
+      "ffmc_start": 93.66317423093722,
+      "dead_moisture_min": 0.10701778138740646,
+      "dead_moisture_max": 0.1798995520136043,
+      "wind_10m_mean_ms": 3.994043376084537
+    },
+    {
+      "effis_id": "13643",
+      "first_pass_utc": "2017-07-10 11:33:00+00:00",
+      "domain_cells": [
+        573,
+        500
+      ],
+      "unburnable_share": 0.0006771378708551484,
+      "landcover_year": 2016,
+      "burnable_with_srtm_terrain": 0.0005588426368989822,
+      "weather_cell_lonlat": [
+        8.2,
+        36.4
+      ],
+      "ffmc_start": 97.83779430143304,
+      "dead_moisture_min": 0.029600079754703877,
+      "dead_moisture_max": 0.1272291161616508,
+      "wind_10m_mean_ms": 1.7445338302378617
+    },
+    {
+      "effis_id": "11418",
+      "first_pass_utc": "2017-07-30 00:38:00+00:00",
+      "domain_cells": [
+        689,
+        553
+      ],
+      "unburnable_share": 0.008766013065033844,
+      "landcover_year": 2016,
+      "burnable_with_srtm_terrain": 0.0004024603033809313,
+      "weather_cell_lonlat": [
+        8.6,
+        36.8
+      ],
+      "ffmc_start": 93.73946555251939,
+      "dead_moisture_min": 0.04248159441509031,
+      "dead_moisture_max": 0.10550516282483159,
+      "wind_10m_mean_ms": 3.794158045973463
+    },
+    {
+      "effis_id": "12264",
+      "first_pass_utc": "2017-07-30 11:58:00+00:00",
+      "domain_cells": [
+        771,
+        602
+      ],
+      "unburnable_share": 0.02054328201283228,
+      "landcover_year": 2016,
+      "burnable_with_srtm_terrain": 0.0009920656743076987,
+      "weather_cell_lonlat": [
+        8.5,
+        36.8
+      ],
+      "ffmc_start": 94.78446219563742,
+      "dead_moisture_min": 0.04563749964684177,
+      "dead_moisture_max": 0.09240928717654644,
+      "wind_10m_mean_ms": 3.6348245224450237
+    },
+    {
+      "effis_id": "10925",
+      "first_pass_utc": "2017-08-01 01:41:00+00:00",
+      "domain_cells": [
+        573,
+        564
+      ],
+      "unburnable_share": 0.03369103758989021,
+      "landcover_year": 2016,
+      "burnable_with_srtm_terrain": 0.002824352192235273,
+      "weather_cell_lonlat": [
+        8.4,
+        36.8
+      ],
+      "ffmc_start": 95.98353223456908,
+      "dead_moisture_min": 0.05208059982609342,
+      "dead_moisture_max": 0.08800416555903859,
+      "wind_10m_mean_ms": 3.513859231099329
+    },
+    {
+      "effis_id": "12690",
+      "first_pass_utc": "2017-08-01 11:21:00+00:00",
+      "domain_cells": [
+        612,
+        630
+      ],
+      "unburnable_share": 0.003937130407718643,
+      "landcover_year": 2016,
+      "burnable_with_srtm_terrain": 2.3434936803787087e-05,
+      "weather_cell_lonlat": [
+        8.9,
+        35.1
+      ],
+      "ffmc_start": 96.83208117011304,
+      "dead_moisture_min": 0.023522597402396258,
+      "dead_moisture_max": 0.09323222577175423,
+      "wind_10m_mean_ms": 1.840955125736689
+    },
+    {
+      "effis_id": "11544",
+      "first_pass_utc": "2017-08-01 13:01:00+00:00",
+      "domain_cells": [
+        830,
+        560
+      ],
+      "unburnable_share": 0.0003722030981067126,
+      "landcover_year": 2016,
+      "burnable_with_srtm_terrain": 0.0013451650463705295,
+      "weather_cell_lonlat": [
+        8.8,
+        35.3
+      ],
+      "ffmc_start": 97.0362492246126,
+      "dead_moisture_min": 0.02452112594660909,
+      "dead_moisture_max": 0.08352766580587431,
+      "wind_10m_mean_ms": 1.6261496652398324
+    },
+    {
+      "effis_id": "13637",
+      "first_pass_utc": "2017-08-02 01:22:00+00:00",
+      "domain_cells": [
+        590,
+        577
+      ],
+      "unburnable_share": 0.0016449784096583733,
+      "landcover_year": 2016,
+      "burnable_with_srtm_terrain": 0.0003295377644393445,
+      "weather_cell_lonlat": [
+        8.5,
+        35.5
+      ],
+      "ffmc_start": 97.30502847550791,
+      "dead_moisture_min": 0.02586761276305632,
+      "dead_moisture_max": 0.08591719590981993,
+      "wind_10m_mean_ms": 1.8887036150326246
+    },
+    {
+      "effis_id": "13755",
+      "first_pass_utc": "2017-09-15 00:58:00+00:00",
+      "domain_cells": [
+        555,
+        566
+      ],
+      "unburnable_share": 5.730111737178875e-05,
+      "landcover_year": 2016,
+      "burnable_with_srtm_terrain": 2.2285044824775877e-05,
+      "weather_cell_lonlat": [
+        8.9,
+        35.1
+      ],
+      "ffmc_start": 95.3689017469505,
+      "dead_moisture_min": 0.03847204222744012,
+      "dead_moisture_max": 0.09968507050987452,
+      "wind_10m_mean_ms": 2.43721748229051
+    },
+    {
+      "effis_id": "16182",
+      "first_pass_utc": "2019-07-04 00:39:00+00:00",
+      "domain_cells": [
+        896,
+        762
+      ],
+      "unburnable_share": 0.006892693100862392,
+      "landcover_year": 2018,
+      "burnable_with_srtm_terrain": 0.0011075944699917115,
+      "weather_cell_lonlat": [
+        8.7,
+        35.2
+      ],
+      "ffmc_start": 95.19951976065322,
+      "dead_moisture_min": 0.024063840684133312,
+      "dead_moisture_max": 0.2756788089434003,
+      "wind_10m_mean_ms": 2.122454812099989
+    },
+    {
+      "effis_id": "26362",
+      "first_pass_utc": "2020-06-19 11:27:00+00:00",
+      "domain_cells": [
+        845,
+        639
+      ],
+      "unburnable_share": 0.0006741302515950404,
+      "landcover_year": 2019,
+      "burnable_with_srtm_terrain": 0.001328784208780354,
+      "weather_cell_lonlat": [
+        8.8,
+        35.3
+      ],
+      "ffmc_start": 97.8114795891315,
+      "dead_moisture_min": 0.02574564559787882,
+      "dead_moisture_max": 0.1764107975924237,
+      "wind_10m_mean_ms": 2.717743988588897
+    },
+    {
+      "effis_id": "41623",
+      "first_pass_utc": "2020-07-29 11:27:00+00:00",
+      "domain_cells": [
+        642,
+        797
+      ],
+      "unburnable_share": 0.0021341713669250344,
+      "landcover_year": 2019,
+      "burnable_with_srtm_terrain": 0.0006698238480792508,
+      "weather_cell_lonlat": [
+        8.2,
+        36.7
+      ],
+      "ffmc_start": 96.36322038132704,
+      "dead_moisture_min": 0.03191176076910963,
+      "dead_moisture_max": 0.1677953238578825,
+      "wind_10m_mean_ms": 2.392245075348053
+    },
+    {
+      "effis_id": "40957",
+      "first_pass_utc": "2020-07-29 12:17:00+00:00",
+      "domain_cells": [
+        559,
+        629
+      ],
+      "unburnable_share": 0.018972671503451256,
+      "landcover_year": 2019,
+      "burnable_with_srtm_terrain": 6.37792079781991e-05,
+      "weather_cell_lonlat": [
+        8.3,
+        36.7
+      ],
+      "ffmc_start": 96.49362835864726,
+      "dead_moisture_min": 0.029926827956830146,
+      "dead_moisture_max": 0.1442424518171053,
+      "wind_10m_mean_ms": 2.626403806245033
+    },
+    {
+      "effis_id": "41310",
+      "first_pass_utc": "2020-07-29 12:17:00+00:00",
+      "domain_cells": [
+        573,
+        699
+      ],
+      "unburnable_share": 0.0123637108110065,
+      "landcover_year": 2019,
+      "burnable_with_srtm_terrain": 0.0007280540984642608,
+      "weather_cell_lonlat": [
+        8.2,
+        36.7
+      ],
+      "ffmc_start": 96.36322038132704,
+      "dead_moisture_min": 0.03191176076910963,
+      "dead_moisture_max": 0.08561856842023921,
+      "wind_10m_mean_ms": 2.7763471901445227
+    },
+    {
+      "effis_id": "41317",
+      "first_pass_utc": "2020-07-29 12:17:00+00:00",
+      "domain_cells": [
+        520,
+        592
+      ],
+      "unburnable_share": 0.06370517151767152,
+      "landcover_year": 2019,
+      "burnable_with_srtm_terrain": 0.000312251716517075,
+      "weather_cell_lonlat": [
+        8.3,
+        36.7
+      ],
+      "ffmc_start": 96.49362835864726,
+      "dead_moisture_min": 0.029926827956830146,
+      "dead_moisture_max": 0.07923376620542019,
+      "wind_10m_mean_ms": 2.980252275794643
+    },
+    {
+      "effis_id": "41316",
+      "first_pass_utc": "2020-07-30 11:58:00+00:00",
+      "domain_cells": [
+        665,
+        603
+      ],
+      "unburnable_share": 0.01430441776081996,
+      "landcover_year": 2019,
+      "burnable_with_srtm_terrain": 1.517992000182159e-05,
+      "weather_cell_lonlat": [
+        8.3,
+        36.7
+      ],
+      "ffmc_start": 97.04376152106344,
+      "dead_moisture_min": 0.029875985107708055,
+      "dead_moisture_max": 0.1442423041403824,
+      "wind_10m_mean_ms": 2.5350460808895137
+    },
+    {
+      "effis_id": "41305",
+      "first_pass_utc": "2020-07-31 00:19:00+00:00",
+      "domain_cells": [
+        765,
+        807
+      ],
+      "unburnable_share": 0.013433113848596027,
+      "landcover_year": 2019,
+      "burnable_with_srtm_terrain": 0.00013955886264452552,
+      "weather_cell_lonlat": [
+        9.1,
+        36.8
+      ],
+      "ffmc_start": 97.02922098539274,
+      "dead_moisture_min": 0.028593172017059004,
+      "dead_moisture_max": 0.16623827426229584,
+      "wind_10m_mean_ms": 2.355575772616
+    },
+    {
+      "effis_id": "41449",
+      "first_pass_utc": "2020-07-31 00:19:00+00:00",
+      "domain_cells": [
+        824,
+        714
+      ],
+      "unburnable_share": 0.0009994288977727014,
+      "landcover_year": 2019,
+      "burnable_with_srtm_terrain": 0.0003079551100131349,
+      "weather_cell_lonlat": [
+        8.9,
+        35.1
+      ],
+      "ffmc_start": 96.79952401567168,
+      "dead_moisture_min": 0.021123114238040315,
+      "dead_moisture_max": 0.3566912622948108,
+      "wind_10m_mean_ms": 2.048671228732654
+    },
+    {
+      "effis_id": "41308",
+      "first_pass_utc": "2020-08-01 00:50:00+00:00",
+      "domain_cells": [
+        527,
+        521
+      ],
+      "unburnable_share": 0.007520932959896856,
+      "landcover_year": 2019,
+      "burnable_with_srtm_terrain": 0.0024733763421919837,
+      "weather_cell_lonlat": [
+        8.8,
+        36.2
+      ],
+      "ffmc_start": 97.95320318405705,
+      "dead_moisture_min": 0.024388667865534123,
+      "dead_moisture_max": 0.09884914718022016,
+      "wind_10m_mean_ms": 1.8899836813125355
+    },
+    {
+      "effis_id": "41445",
+      "first_pass_utc": "2020-08-02 00:32:00+00:00",
+      "domain_cells": [
+        541,
+        553
+      ],
+      "unburnable_share": 0.004699621957863845,
+      "landcover_year": 2019,
+      "burnable_with_srtm_terrain": 0.00015112487280323204,
+      "weather_cell_lonlat": [
+        9.2,
+        35.4
+      ],
+      "ffmc_start": 98.38689047732299,
+      "dead_moisture_min": 0.02112130113784805,
+      "dead_moisture_max": 0.06165492908670016,
+      "wind_10m_mean_ms": 1.605115924045568
+    },
+    {
+      "effis_id": "41307",
+      "first_pass_utc": "2020-08-03 01:03:00+00:00",
+      "domain_cells": [
+        583,
+        682
+      ],
+      "unburnable_share": 0.0010865027187718496,
+      "landcover_year": 2019,
+      "burnable_with_srtm_terrain": 1.510672904067235e-05,
+      "weather_cell_lonlat": [
+        8.5,
+        36.4
+      ],
+      "ffmc_start": 98.83595231062039,
+      "dead_moisture_min": 0.05680965677210253,
+      "dead_moisture_max": 0.29948092033342727,
+      "wind_10m_mean_ms": 1.9389793927468268
+    },
+    {
+      "effis_id": "49832",
+      "first_pass_utc": "2021-06-19 00:13:00+00:00",
+      "domain_cells": [
+        791,
+        702
+      ],
+      "unburnable_share": 0.0042861104808007465,
+      "landcover_year": 2020,
+      "burnable_with_srtm_terrain": 0.004053159511088764,
+      "weather_cell_lonlat": [
+        9.3,
+        35.4
+      ],
+      "ffmc_start": 95.76148601169105,
+      "dead_moisture_min": 0.027431831174329714,
+      "dead_moisture_max": 0.15714133281682086,
+      "wind_10m_mean_ms": 2.0130929009722323
+    },
+    {
+      "effis_id": "49914",
+      "first_pass_utc": "2021-06-22 00:07:00+00:00",
+      "domain_cells": [
+        570,
+        566
+      ],
+      "unburnable_share": 0.0002727667224598599,
+      "landcover_year": 2020,
+      "burnable_with_srtm_terrain": 0.0020556099859858866,
+      "weather_cell_lonlat": [
+        8.8,
+        35.3
+      ],
+      "ffmc_start": 98.11981252815586,
+      "dead_moisture_min": 0.027478798371426163,
+      "dead_moisture_max": 0.10308685183723976,
+      "wind_10m_mean_ms": 2.3282985141864256
+    },
+    {
+      "effis_id": "50146",
+      "first_pass_utc": "2021-07-01 12:48:00+00:00",
+      "domain_cells": [
+        572,
+        572
+      ],
+      "unburnable_share": 0.007961880776566092,
+      "landcover_year": 2020,
+      "burnable_with_srtm_terrain": 0.00027728226410211383,
+      "weather_cell_lonlat": [
+        9.1,
+        35.5
+      ],
+      "ffmc_start": 97.8961303055254,
+      "dead_moisture_min": 0.018134897071214736,
+      "dead_moisture_max": 0.13932462916590097,
+      "wind_10m_mean_ms": 1.7010523516357843
+    },
+    {
+      "effis_id": "50147",
+      "first_pass_utc": "2021-07-04 00:32:00+00:00",
+      "domain_cells": [
+        641,
+        632
+      ],
+      "unburnable_share": 0.0046801872074883,
+      "landcover_year": 2020,
+      "burnable_with_srtm_terrain": 0.003539046069600413,
+      "weather_cell_lonlat": [
+        9.2,
+        35.4
+      ],
+      "ffmc_start": 98.92124019522146,
+      "dead_moisture_min": 0.02554804947829329,
+      "dead_moisture_max": 0.13403064973360893,
+      "wind_10m_mean_ms": 1.81385973615658
+    },
+    {
+      "effis_id": "50690",
+      "first_pass_utc": "2021-07-15 11:46:00+00:00",
+      "domain_cells": [
+        756,
+        702
+      ],
+      "unburnable_share": 0.0072864378419933975,
+      "landcover_year": 2020,
+      "burnable_with_srtm_terrain": 7.782175023014359e-05,
+      "weather_cell_lonlat": [
+        8.8,
+        35.3
+      ],
+      "ffmc_start": 95.17063728664947,
+      "dead_moisture_min": 0.05244265718452366,
+      "dead_moisture_max": 0.14337991526813457,
+      "wind_10m_mean_ms": 2.574590483891718
+    },
+    {
+      "effis_id": "51204",
+      "first_pass_utc": "2021-07-24 00:57:00+00:00",
+      "domain_cells": [
+        598,
+        624
+      ],
+      "unburnable_share": 0.004866649515478947,
+      "landcover_year": 2020,
+      "burnable_with_srtm_terrain": 0.0008455953637675852,
+      "weather_cell_lonlat": [
+        9.7,
+        35.9
+      ],
+      "ffmc_start": 96.67376935292593,
+      "dead_moisture_min": 0.034722102700465746,
+      "dead_moisture_max": 0.0924823327089365,
+      "wind_10m_mean_ms": 2.640681419290361
+    },
+    {
+      "effis_id": "51128",
+      "first_pass_utc": "2021-07-24 11:28:00+00:00",
+      "domain_cells": [
+        680,
+        691
+      ],
+      "unburnable_share": 0.004496892823699668,
+      "landcover_year": 2020,
+      "burnable_with_srtm_terrain": 5.130759544816116e-05,
+      "weather_cell_lonlat": [
+        8.4,
+        36.4
+      ],
+      "ffmc_start": 98.16773126204087,
+      "dead_moisture_min": 0.019105349645927333,
+      "dead_moisture_max": 0.07130047721898408,
+      "wind_10m_mean_ms": 1.7888175696383353
+    },
+    {
+      "effis_id": "50923",
+      "first_pass_utc": "2021-07-25 00:38:00+00:00",
+      "domain_cells": [
+        868,
+        1086
+      ],
+      "unburnable_share": 0.0018501073571471004,
+      "landcover_year": 2020,
+      "burnable_with_srtm_terrain": 3.826107658167039e-05,
+      "weather_cell_lonlat": [
+        8.4,
+        36.3
+      ],
+      "ffmc_start": 97.98648940394713,
+      "dead_moisture_min": 0.02050965423809971,
+      "dead_moisture_max": 0.12140306363503653,
+      "wind_10m_mean_ms": 1.7037135409303712
+    },
+    {
+      "effis_id": "51683",
+      "first_pass_utc": "2021-07-28 00:32:00+00:00",
+      "domain_cells": [
+        613,
+        581
+      ],
+      "unburnable_share": 0.000527863025160535,
+      "landcover_year": 2020,
+      "burnable_with_srtm_terrain": 0.001438343657382046,
+      "weather_cell_lonlat": [
+        8.9,
+        35.3
+      ],
+      "ffmc_start": 97.6516774133038,
+      "dead_moisture_min": 0.02073364305093889,
+      "dead_moisture_max": 0.09299606233379688,
+      "wind_10m_mean_ms": 1.8639864625759486
+    },
+    {
+      "effis_id": "52280",
+      "first_pass_utc": "2021-08-06 01:04:00+00:00",
+      "domain_cells": [
+        786,
+        634
+      ],
+      "unburnable_share": 0.0010976794214206018,
+      "landcover_year": 2020,
+      "burnable_with_srtm_terrain": 0.0013901807435859833,
+      "weather_cell_lonlat": [
+        8.9,
+        35.3
+      ],
+      "ffmc_start": 96.81680393921204,
+      "dead_moisture_min": 0.025155619292581175,
+      "dead_moisture_max": 0.10300040954458327,
+      "wind_10m_mean_ms": 1.9923600258849876
+    },
+    {
+      "effis_id": "52176",
+      "first_pass_utc": "2021-08-07 11:15:00+00:00",
+      "domain_cells": [
+        593,
+        526
+      ],
+      "unburnable_share": 0.01088747683686097,
+      "landcover_year": 2020,
+      "burnable_with_srtm_terrain": 9.723779827694622e-06,
+      "weather_cell_lonlat": [
+        9.6,
+        35.9
+      ],
+      "ffmc_start": 96.64260129252878,
+      "dead_moisture_min": 0.014238257330547358,
+      "dead_moisture_max": 0.2235621605650863,
+      "wind_10m_mean_ms": 2.1549374554233465
+    },
+    {
+      "effis_id": "52810",
+      "first_pass_utc": "2021-08-08 00:26:00+00:00",
+      "domain_cells": [
+        691,
+        851
+      ],
+      "unburnable_share": 0.003256575646936183,
+      "landcover_year": 2020,
+      "burnable_with_srtm_terrain": 0.00010236706783183138,
+      "weather_cell_lonlat": [
+        9.2,
+        35.3
+      ],
+      "ffmc_start": 96.7315320517583,
+      "dead_moisture_min": 0.015757555151558637,
+      "dead_moisture_max": 0.13522005085635017,
+      "wind_10m_mean_ms": 1.799044671038585
+    },
+    {
+      "effis_id": "52140",
+      "first_pass_utc": "2021-08-10 02:19:00+00:00",
+      "domain_cells": [
+        640,
+        617
+      ],
+      "unburnable_share": 0.012831746353322529,
+      "landcover_year": 2020,
+      "burnable_with_srtm_terrain": 0.00026422925864452956,
+      "weather_cell_lonlat": [
+        8.6,
+        36.8
+      ],
+      "ffmc_start": 94.61131677661189,
+      "dead_moisture_min": 0.040948308629511106,
+      "dead_moisture_max": 0.12239166219175188,
+      "wind_10m_mean_ms": 2.4306051188800772
+    },
+    {
+      "effis_id": "52317",
+      "first_pass_utc": "2021-08-10 11:59:00+00:00",
+      "domain_cells": [
+        680,
+        1163
+      ],
+      "unburnable_share": 0.010058924687673866,
+      "landcover_year": 2020,
+      "burnable_with_srtm_terrain": 0.000478997553919158,
+      "weather_cell_lonlat": [
+        8.2,
+        36.7
+      ],
+      "ffmc_start": 99.32676194077939,
+      "dead_moisture_min": 0.014861530104157559,
+      "dead_moisture_max": 0.1012951291467598,
+      "wind_10m_mean_ms": 2.1307255764191932
+    },
+    {
+      "effis_id": "52856",
+      "first_pass_utc": "2021-08-10 12:49:00+00:00",
+      "domain_cells": [
+        796,
+        755
+      ],
+      "unburnable_share": 0.016097041498885155,
+      "landcover_year": 2020,
+      "burnable_with_srtm_terrain": 0.0006950715872999767,
+      "weather_cell_lonlat": [
+        8.7,
+        36.7
+      ],
+      "ffmc_start": 99.27307697589688,
+      "dead_moisture_min": 0.01431334012448776,
+      "dead_moisture_max": 0.09788764627237562,
+      "wind_10m_mean_ms": 1.9372394079119621
+    },
+    {
+      "effis_id": "52855",
+      "first_pass_utc": "2021-08-11 00:19:00+00:00",
+      "domain_cells": [
+        545,
+        591
+      ],
+      "unburnable_share": 0.027066548689051367,
+      "landcover_year": 2020,
+      "burnable_with_srtm_terrain": 0.00289746854427734,
+      "weather_cell_lonlat": [
+        8.8,
+        36.7
+      ],
+      "ffmc_start": 99.43588096586134,
+      "dead_moisture_min": 0.027215647116179246,
+      "dead_moisture_max": 0.07437705968334787,
+      "wind_10m_mean_ms": 2.7136383183915354
+    },
+    {
+      "effis_id": "52593",
+      "first_pass_utc": "2021-08-11 12:30:00+00:00",
+      "domain_cells": [
+        849,
+        1084
+      ],
+      "unburnable_share": 0.004180085970471012,
+      "landcover_year": 2020,
+      "burnable_with_srtm_terrain": 0.0002444163414147123,
+      "weather_cell_lonlat": [
+        9.8,
+        36.1
+      ],
+      "ffmc_start": 99.73007667680163,
+      "dead_moisture_min": 0.011048485310254104,
+      "dead_moisture_max": 0.21882394838390692,
+      "wind_10m_mean_ms": 1.373040032697009
+    },
+    {
+      "effis_id": "52864",
+      "first_pass_utc": "2021-08-16 00:26:00+00:00",
+      "domain_cells": [
+        657,
+        715
+      ],
+      "unburnable_share": 0.007088801609349555,
+      "landcover_year": 2020,
+      "burnable_with_srtm_terrain": 0.00013935788176019725,
+      "weather_cell_lonlat": [
+        9.8,
+        36.2
+      ],
+      "ffmc_start": 94.30941606756305,
+      "dead_moisture_min": 0.06194394123776621,
+      "dead_moisture_max": 0.17148798369478033,
+      "wind_10m_mean_ms": 2.0474346127433773
+    },
+    {
+      "effis_id": "203974",
+      "first_pass_utc": "2022-06-22 11:33:00+00:00",
+      "domain_cells": [
+        515,
+        562
+      ],
+      "unburnable_share": 0.01686418132190858,
+      "landcover_year": 2021,
+      "burnable_with_srtm_terrain": 0.0003690049868388221,
+      "weather_cell_lonlat": [
+        10.2,
+        36.5
+      ],
+      "ffmc_start": 97.0390578088,
+      "dead_moisture_min": 0.036634832571470315,
+      "dead_moisture_max": 0.1730389292335634,
+      "wind_10m_mean_ms": 2.271871727994121
+    },
+    {
+      "effis_id": "206688",
+      "first_pass_utc": "2022-07-24 11:34:00+00:00",
+      "domain_cells": [
+        806,
+        820
+      ],
+      "unburnable_share": 0.003526901894329117,
+      "landcover_year": 2021,
+      "burnable_with_srtm_terrain": 0.00017157893618022772,
+      "weather_cell_lonlat": [
+        9.6,
+        36.0
+      ],
+      "ffmc_start": 95.95559486659835,
+      "dead_moisture_min": 0.03365091776280221,
+      "dead_moisture_max": 0.341118333644786,
+      "wind_10m_mean_ms": 1.5538880236293002
+    },
+    {
+      "effis_id": "207591",
+      "first_pass_utc": "2022-07-30 12:11:00+00:00",
+      "domain_cells": [
+        650,
+        659
+      ],
+      "unburnable_share": 0.003837982957861562,
+      "landcover_year": 2021,
+      "burnable_with_srtm_terrain": 0.000853046359788707,
+      "weather_cell_lonlat": [
+        10.3,
+        36.5
+      ],
+      "ffmc_start": 94.13191918099506,
+      "dead_moisture_min": 0.06608304053308783,
+      "dead_moisture_max": 0.174412058053558,
+      "wind_10m_mean_ms": 2.4165784537474417
+    },
+    {
+      "effis_id": "209148",
+      "first_pass_utc": "2022-08-13 11:59:00+00:00",
+      "domain_cells": [
+        587,
+        562
+      ],
+      "unburnable_share": 0.013786246491297205,
+      "landcover_year": 2021,
+      "burnable_with_srtm_terrain": 0.0008206647691995599,
+      "weather_cell_lonlat": [
+        8.2,
+        36.7
+      ],
+      "ffmc_start": 95.68962770227814,
+      "dead_moisture_min": 0.023981241451277478,
+      "dead_moisture_max": 0.2377460608977698,
+      "wind_10m_mean_ms": 2.2748512918181745
+    },
+    {
+      "effis_id": "209478",
+      "first_pass_utc": "2022-08-15 11:22:00+00:00",
+      "domain_cells": [
+        564,
+        572
+      ],
+      "unburnable_share": 0.006636537221643605,
+      "landcover_year": 2021,
+      "burnable_with_srtm_terrain": 0.00492406394418146,
+      "weather_cell_lonlat": [
+        9.4,
+        37.1
+      ],
+      "ffmc_start": 96.07564256673518,
+      "dead_moisture_min": 0.017643937534242607,
+      "dead_moisture_max": 0.15946258511485087,
+      "wind_10m_mean_ms": 3.1392460152257615
+    },
+    {
+      "effis_id": "211546",
+      "first_pass_utc": "2022-11-02 01:09:00+00:00",
+      "domain_cells": [
+        565,
+        632
+      ],
+      "unburnable_share": 0.08237929875658116,
+      "landcover_year": 2021,
+      "burnable_with_srtm_terrain": 0.003885077396357244,
+      "weather_cell_lonlat": [
+        8.8,
+        36.9
+      ],
+      "ffmc_start": 91.02053275848627,
+      "dead_moisture_min": 0.10180851355152534,
+      "dead_moisture_max": 0.23433054514726964,
+      "wind_10m_mean_ms": 2.2729883489073637
+    },
+    {
       "effis_id": "217484",
       "first_pass_utc": "2023-07-24 11:41:00+00:00",
       "domain_cells": [
@@ -46,6 +1032,25 @@
       "dead_moisture_min": 0.032351101655459916,
       "dead_moisture_max": 0.17055599713842282,
       "wind_10m_mean_ms": 3.8477100773226063
+    },
+    {
+      "effis_id": "217485",
+      "first_pass_utc": "2023-07-25 00:52:00+00:00",
+      "domain_cells": [
+        832,
+        832
+      ],
+      "unburnable_share": 0.006801266642011835,
+      "landcover_year": 2022,
+      "burnable_with_srtm_terrain": 0.00021672222900994304,
+      "weather_cell_lonlat": [
+        9.0,
+        36.4
+      ],
+      "ffmc_start": 99.80353328164027,
+      "dead_moisture_min": 0.014928431371043327,
+      "dead_moisture_max": 0.1745966176430844,
+      "wind_10m_mean_ms": 3.1405312328989465
     }
   ]
 }

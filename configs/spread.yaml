@@ -70,4 +70,4 @@ forefire:
   perimeterResolution: 20
   relax: 0.5
   minSpeed: 0
-  wind_cell_m: 250                 # wind layer cells: a front stops half a cell before the domain edge
+  wind_cell_m: 250                 # smallest wind layer cell (larger for big domains, < 64 cells); fronts stop half a cell before the edge

@@ -704,8 +704,9 @@ def forefire_runs() -> None:
                 info.append({"effis_id": fid, "error": str(e)})
                 continue
             # fronts stop half a wind cell before the domain edge (see chehili.spread.simulate)
+            cell = sim.wind_cell(nx * res, ny * res, cfg["wind_cell_m"])
             inner = shapely.box(w, s, w + nx * res, s + ny * res).buffer(
-                -(cfg["wind_cell_m"] / 2 + 2 * cfg["perimeterResolution"]), join_style="mitre")
+                -(cell / 2 + 2 * cfg["perimeterResolution"]), join_style="mitre")
             for k_pass, o in enumerate(out, start=1):
                 simulated, observed = shapely.from_wkt(o["wkt"]), seen[k_pass]
                 rows.append({"effis_id": fid, "overpass": k_pass, "time_utc": passes["time"].iloc[k_pass],

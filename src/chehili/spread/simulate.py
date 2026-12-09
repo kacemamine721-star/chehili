@@ -14,7 +14,7 @@ ForeFire facts that shape this module (checked on 2026-12-09, D-051):
   replaced every hour (tested: the spread rate follows the new layer);
 - layers are interpolated between the centres of their cells and give no value (the front stops) in the outer half
   cell: the wind layer has cells of `wind_cell_m`, so a front stops `wind_cell_m / 2` before the domain edge. Wind
-  layers of 64 cells or more lost the front in tests (cause not found): `wind_cell_m` keeps them smaller.
+  layers of 64 cells or more lost the front in tests (cause not found): big domains get larger cells (`wind_cell`).
 Coordinates are metres in EPSG:32632; times are seconds after the first pass.
 """
 
@@ -93,6 +93,11 @@ def fuel_table(fuel_index: int, step: float) -> tuple[str, np.ndarray]:
     return "\n".join(lines), moist
 
 
+def wind_cell(width_m: float, height_m: float, smallest_m: float) -> float:
+    """Wind layer cell (m): `smallest_m`, or larger for big domains so that the layer stays under 64 cells a side."""
+    return max(smallest_m, float(np.ceil(max(width_m, height_m) / 63.0)))
+
+
 def moisture_index(moisture: float, moistures: np.ndarray) -> int:
     """Fuel index of the nearest moisture step (1-based, as in `fuel_table`)."""
     return int(np.argmin(np.abs(moistures - moisture))) + 1
@@ -150,9 +155,10 @@ def run_fire(case: dict) -> list[dict]:
 
     fuel_now = int(hours["fuel"][0])
     set_fuel(fuel_now)
-    mx, my = (int(np.ceil(v / p["wind_cell_m"])) for v in (lx, ly))
+    cell = wind_cell(lx, ly, p["wind_cell_m"])
+    mx, my = (int(np.ceil(v / cell)) for v in (lx, ly))
     if max(mx, my) >= 64:
-        raise ValueError(f"wind layer of {mx} x {my} cells: ForeFire loses the front from 64 (raise wind_cell_m)")
+        raise ValueError(f"wind layer of {mx} x {my} cells: ForeFire loses the front from 64")
     unit = np.zeros((2, 2, my, mx))  # uniform wind: u and v of each trigger, everywhere
     unit[0, 0], unit[1, 1] = 1, 1
     ff.addScalarLayer("windScalDir", "windU", w, s, 0, lx, ly, 0, unit[0:1])
