@@ -24,7 +24,7 @@
   <img src="assets/brand/readme-fires-light.png" alt="Map of every forest fire detected by satellite from May to October, 2012 to 2026, in ten governorates, with a bar chart of fires per year" width="100%" />
 </picture>
 
-The goal is an open fire data set and an honest baseline that researchers, students, forest services and developers can use to protect Tunisian forests. A model is kept only if it beats two simple references: fire history and the Fire Weather Index.
+The goal is an open fire data set and an honest baseline that researchers, students, forest services and developers can use to protect Tunisian forests. A model is kept only if it beats two simple references: fire history and the Fire Weather Index. Fire spread comes next: the ForeFire simulator is first tested on well-observed Tunisian fires, and our own engine, simulations and a platform are built only after that test.
 
 ## The data
 
@@ -37,10 +37,10 @@ The goal is an open fire data set and an honest baseline that researchers, stude
 |:-:|---|---|---|---|
 | <img src="assets/brand/tiles/fire.svg" width="40" height="40" alt="" /> | **Forest fires** | One point per fire, since 2012 | VIIRS Suomi-NPP | Built |
 | <img src="assets/brand/tiles/burned.svg" width="40" height="40" alt="" /> | **Burn scars** | 20 m since 2016, 30 m since 2013, with severity | Sentinel-2, Landsat 8/9 | First version, fires of 30 ha and more |
-| <img src="assets/brand/tiles/spread.svg" width="40" height="40" alt="" /> | **Fire progressions** | Burning area at each satellite pass | VIIRS, EFFIS outlines | First version, large fires |
+| <img src="assets/brand/tiles/spread.svg" width="40" height="40" alt="" /> | **Fire progressions** | Burning area and detections at each satellite pass | VIIRS (Suomi-NPP, NOAA-20, NOAA-21), EFFIS outlines | First version, large fires |
 | <img src="assets/brand/tiles/temperature.svg" width="40" height="40" alt="" /> | **Daily fire weather** | About 9 km, since 2011, with the Fire Weather Index | ERA5-Land | Built |
-| <img src="assets/brand/tiles/satellite.svg" width="40" height="40" alt="" /> | **Monthly predictors** | 250 m: vegetation, drought, heat, terrain, roads | MODIS, CHIRPS, SRTM, OpenStreetMap | Built |
-| <img src="assets/brand/tiles/forest.svg" width="40" height="40" alt="" /> | **Vegetation and fuel map** | 10–20 m | Sentinel-1 and Sentinel-2 | Next |
+| <img src="assets/brand/tiles/satellite.svg" width="40" height="40" alt="" /> | **Monthly predictors** | 250 m: vegetation, drought, heat, terrain, roads | ERA5-Land, CHIRPS, MODIS Terra (ended December 2026), SRTM, OpenStreetMap | Built, 2012–2026 |
+| <img src="assets/brand/tiles/forest.svg" width="40" height="40" alt="" /> | **Vegetation and fuel map** | 20 m | AlphaEarth satellite embeddings | Vegetation map built, not published yet; fuel map next |
 
 Version 0.1 of the data set is packed (`chehili release`) but not published yet. The code below rebuilds the layers marked as built or first version from open sources.
 
@@ -67,6 +67,8 @@ The result numbers in the pictures are read from files written by the pipeline (
   <source media="(prefers-color-scheme: dark)" srcset="assets/brand/pipeline-roadmap-dark.png" />
   <img src="assets/brand/pipeline-roadmap-light.png" alt="Five steps: open fire data (first layers), daily danger (first baseline), fire spread (in progress), own engine (research), platform (planned)" width="100%" />
 </picture>
+
+In this order: the data set and the daily danger baseline are built; the ForeFire test on Tunisian fires is next; our own engine, simulations and the platform come only after that test.
 
 A preview of the platform replays a real fire of July 2026 in English, French and Arabic: open `assets/ui/replay.html` in a browser. The interface kit is `assets/ui/kit.html`.
 
@@ -157,4 +159,4 @@ Not covered, because they belong to others:
 - **Layers made from OpenStreetMap** (distance to roads): ODbL, © OpenStreetMap contributors.
 - **Source data:** each provider's terms apply.
 
-Sources: NASA FIRMS (VIIRS), EFFIS, ERA5-Land, CHIRPS v3, MODIS (MOD11A1, MOD13Q1, MCD64A1), VIIRS VNP64A1, Copernicus Sentinel-2, Cloud Score+, Landsat 8/9, GLC_FCS30D, ESA WorldCover, SRTM, WorldPop, geoBoundaries, OpenStreetMap. Dataset IDs are in `configs/`.
+Sources: NASA FIRMS (VIIRS), EFFIS, ERA5-Land, CHIRPS v3, MODIS (MOD11A1, MOD13Q1, MCD64A1), VIIRS VNP64A1, Copernicus Sentinel-2, Cloud Score+, Landsat 8/9, GLC_FCS30D, ESA WorldCover, SRTM, WorldPop, geoBoundaries, OpenStreetMap, AlphaEarth Foundations ("The AlphaEarth Foundations Satellite Embedding dataset is produced by Google and Google DeepMind"). Dataset IDs are in `configs/`.
