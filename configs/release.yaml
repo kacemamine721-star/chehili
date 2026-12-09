@@ -1,5 +1,6 @@
 # Public data set (D-038). Only what is listed in src/chehili/data/release.py is packed; nothing is taken from data/raw.
 version: "0.1"
+doi: 10.5281/zenodo.25020849   # reserved on Zenodo by the owner, 2026-12-09
 title: "Chehili: open wildfire data for Tunisian forests"
 # A place seen on at least this many days, nearly always at night, is industry or burning waste, not a vegetation fire (D-041). Marked, not removed.
 steady_heat: {radius_m: 500, min_days: 10, min_night_share: 0.9}

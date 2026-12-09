@@ -176,7 +176,7 @@ ODBL = """Distance to roads (m), 250 m grid. Made from OpenStreetMap.
 (c) OpenStreetMap contributors. Open Database License 1.0: https://opendatacommons.org/licenses/odbl/1-0/
 The road network is the one of 2026, later than most fires.
 """
-LICENCE = """Chehili data set, (c) 2026 Amine Kacem.
+LICENCE = """Chehili data set, (c) 2026 Amine Kacem. DOI: https://doi.org/{doi}
 Creative Commons Attribution 4.0 International: https://creativecommons.org/licenses/by/4.0/legalcode
 Credit "Chehili, Amine Kacem", link to the licence and say what you changed.
 openstreetmap_odbl.zip is under the Open Database License 1.0 (see inside). Source data keep their providers' terms.
@@ -184,6 +184,9 @@ openstreetmap_odbl.zip is under the Open Database License 1.0 (see inside). Sour
 CARD = """# {title}
 
 Version {version}. Ten governorates: {governorates}. Grid: EPSG:32632, 250 m.
+DOI: https://doi.org/{doi}
+
+Cite as: Kacem, A. (2026). {title} (Version {version}) [Data set]. Zenodo. https://doi.org/{doi}
 
 > Research data, not an official warning service. In case of fire, follow Civil Protection.
 
@@ -231,7 +234,7 @@ NASA FIRMS (VIIRS); EFFIS, (c) European Union (burnt areas; outlines reused unch
 CHIRPS v3 (UCSB); MODIS MOD11A1 and MOD13Q1 (NASA); GLC_FCS30D (CC BY 4.0); SRTM (NASA/USGS); WorldPop (CC BY 4.0); geoBoundaries
 (CC BY 4.0); OpenStreetMap contributors (ODbL). Neither the European Commission nor ECMWF is responsible for any use of this data.
 
-Licence: CC BY 4.0, credit "Chehili, Amine Kacem" (`LICENSE.txt`).
+Licence: CC BY 4.0, credit "Chehili, Amine Kacem", DOI {doi} (`LICENSE.txt`).
 
 ## Français
 Données ouvertes sur les feux de forêt dans dix gouvernorats tunisiens : feux détectés par satellite depuis 2012, cicatrices de
@@ -249,7 +252,8 @@ def card(cfg: dict, ev, fires, scars: dict, days: pd.DatetimeIndex, cubes: list[
     """Data card. Every count comes from the tables being published."""
     f = ev[ev["in_forest"] & ev["in_season"]]
     return CARD.format(
-        title=cfg["title"], version=cfg["version"], governorates=", ".join(sorted(ev["governorate"].unique())),
+        title=cfg["title"], version=cfg["version"], doi=cfg["doi"],
+        governorates=", ".join(sorted(ev["governorate"].unique())),
         n_events=len(ev), first=f"{ev['start_utc'].min():%Y-%m-%d}", last=f"{ev['start_utc'].max():%Y-%m-%d}",
         n_forest=len(f), n_heat=int(ev["steady_heat"].sum()), n_single=int((f["n_detections"] == 1).sum()), n_prog=len(fires),
         n_a=int((fires["tier"] == "A").sum()), n_s2=len(scars["s2"]), ok_s2=int((scars["s2"]["flags"].fillna("") == "").sum()),

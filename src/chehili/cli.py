@@ -1005,9 +1005,10 @@ def release() -> None:
 
     cfg, grid, tables = load_config("release"), _grid(), get_settings().outputs_dir / "tables"
     out = get_settings().release_dir / f"chehili-data-{cfg['version']}"
-    if out.exists():
-        shutil.rmtree(out)
-    out.mkdir(parents=True)
+    # empty the folder rather than remove it: on Windows a folder open in an explorer or a browser cannot be removed
+    out.mkdir(parents=True, exist_ok=True)
+    for p in out.iterdir():
+        shutil.rmtree(p) if p.is_dir() else p.unlink()
     private, season = cfg["private"], load_config("datasets")["labels"]["season_months"]
     st, names = _static()
     mask, _, hot = _fire_and_hotspots()
@@ -1066,7 +1067,7 @@ def release() -> None:
     if any(missing):
         raise ValueError(f"columns without a description: {missing}")
     (out / "README.md").write_text(rl.card(cfg, ev, fires, scars, data["days"], sorted(cubes)), encoding="utf-8")
-    (out / "LICENSE.txt").write_text(rl.LICENCE, encoding="utf-8")
+    (out / "LICENSE.txt").write_text(rl.LICENCE.format(doi=cfg["doi"]), encoding="utf-8")
     (out / "SHA256SUMS.txt").write_text(rl.checksums(out), encoding="utf-8")
     size = sum(p.stat().st_size for p in out.iterdir()) / 1e6
     log.info("%d files, %.0f MB in %s", len(list(out.iterdir())), size, out)
