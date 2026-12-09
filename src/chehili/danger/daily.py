@@ -245,6 +245,8 @@ def run(data: Daily, fires: pd.DataFrame, season: list[int], cfg: dict,
     for ty in range(cfg["first_test_year"], y1 + 1):
         # the first year has no fire history, so it only serves as history
         tr, te = allf[(allf["year"] < ty) & (allf["year"] > y0)], allf[allf["year"] == ty]
+        if tr["year"].max() >= ty or (te["year"] != ty).any():  # guard: training never sees the test year
+            raise RuntimeError(f"test year {ty}: training reaches year {tr['year'].max()}")
         co = comp[comp["year"] == ty]
         past = fires[fire_year < ty]
         share = np.bincount(data.days.month.to_numpy()[past["day"]], minlength=13) / len(past)

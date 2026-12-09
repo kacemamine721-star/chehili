@@ -26,3 +26,13 @@ def test_fuel_table_steps_stop_at_the_moisture_of_extinction():
     table, moist = sim.fuel_table(5, 0.005)  # SH5: extinction 15 %
     assert moist[0] == 0 and moist[-1] == pytest.approx(0.15) and len(table.split("\n")) == len(moist) + 1
     assert sim.moisture_index(0.071, moist) == 15  # 0.070 is the 15th step
+
+
+def test_hourly_rain_from_accumulated_totals_restarts_at_one_utc():
+    import pandas as pd
+
+    t = pd.date_range("2023-07-24 22:00", periods=5, freq="h", tz="UTC")  # 22, 23, 00, 01, 02 UTC
+    tp_m = np.array([0.010, 0.012, 0.015, 0.001, 0.004])  # accumulated since 00 UTC; 00 UTC holds the whole day
+    np.testing.assert_allclose(sim.hourly_rain(t, tp_m), [np.nan, 2.0, 3.0, 1.0, 3.0])
+    with pytest.raises(ValueError):
+        sim.hourly_rain(t[1:3], np.array([0.012, 0.005]))  # a total that falls is an error, not dry weather

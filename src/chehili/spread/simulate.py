@@ -204,16 +204,24 @@ def hourly_weather(lon: float, lat: float, start: pd.Timestamp, end: pd.Timestam
     expected = int((t1 - t0) / pd.Timedelta(hours=1)) + 1
     if len(df) != expected or df[bands].isna().any(axis=None):
         raise ValueError(f"ERA5-Land hours incomplete at ({lon:.3f}, {lat:.3f}): {len(df)} of {expected}")
-    tp = df["total_precipitation"].to_numpy() * 1000
-    rain = np.where(df["time"].dt.hour == 1, tp, tp - np.r_[np.nan, tp[:-1]])
-    if np.nanmin(rain) < -0.05:
-        raise ValueError(f"negative hourly rain {np.nanmin(rain):.3f} mm")
+    rain = hourly_rain(df["time"], df["total_precipitation"].to_numpy())
     t_c, td_c = df["temperature_2m"] - 273.15, df["dewpoint_temperature_2m"] - 273.15
     out = pd.DataFrame({"time": df["time"], "u10": df["u_component_of_wind_10m"],
                         "v10": df["v_component_of_wind_10m"], "t2m_c": t_c,
                         "rh_pct": relative_humidity(t_c.to_numpy(), td_c.to_numpy()),
-                        "rain_mm": np.maximum(rain, 0.0)})
+                        "rain_mm": rain})
     return out.iloc[1:].reset_index(drop=True)  # the first hour only served the rain difference
+
+
+def hourly_rain(time: pd.Series, total_precipitation_m: np.ndarray) -> np.ndarray:
+    """Rain of the hour before each time (mm) from ERA5-Land `total_precipitation` (m), which accumulates from 00 UTC:
+    the value stamped 01 UTC is the first hour of the day, the one stamped 00 UTC the whole previous day. The first
+    row has no previous value (NaN) unless it is stamped 01 UTC."""
+    tp = np.asarray(total_precipitation_m, float) * 1000
+    rain = np.where(pd.DatetimeIndex(time).hour == 1, tp, tp - np.r_[np.nan, tp[:-1]])
+    if np.nanmin(rain) < -0.05:
+        raise ValueError(f"negative hourly rain {np.nanmin(rain):.3f} mm")
+    return np.maximum(rain, 0.0)
 
 
 def _pixels(img, band: str, west: float, south: float, width: int, height: int, res: float) -> np.ndarray:
