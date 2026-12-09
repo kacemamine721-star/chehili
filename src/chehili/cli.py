@@ -911,66 +911,80 @@ def _fuel_layer():
 
 
 @app.command("fuel-check")
-def fuel_check() -> None:
-    """Page to check the vegetation map without seeing it -> release/map-check/index.html. Needs `fuel-map`.
+def fuel_check(
+    again: int = typer.Option(1, help="2, 3...: same points in a new order, for another round"),
+) -> None:
+    """One-file page to check the vegetation map without seeing it -> release/map-check-<round>/. Needs `fuel-map`.
 
     The class of each point stays in data/fuel/check/points.csv; the page only gets the positions.
     """
-    import json
-    import shutil
-
     import numpy as np
+    import pandas as pd
     from rasterio.warp import transform
 
     from chehili.fuel import check as ck
+    from chehili.fuel import page
 
     cfg, dst = load_config("fuel")["check"], _data("fuel", "check")
-    out, assets = get_settings().release_dir / "map-check", get_settings().outputs_dir.parent / "assets"
-    if list(dst.glob("answers*.csv")):
-        raise FileExistsError(f"{dst} has answers: move them before drawing new points")
-    dst.mkdir(parents=True, exist_ok=True)
     veg, t = _fuel_layer()
-    d = ck.draw(veg, cfg["per_class"], cfg["seed"])
-    area = np.bincount(veg.ravel(), minlength=256) * abs(t.a * t.e) / 1e4
-    d["mapped_ha"] = area[d["veg"]]
-    d.to_csv(dst / "points.csv", index=False)
+    if again > 1:
+        d = pd.read_csv(dst / "points.csv")
+        if (veg[d["row"], d["col"]] != d["veg"]).any():
+            raise ValueError("the points belong to another map")
+    else:
+        if list(dst.glob("answers*.csv")):
+            raise FileExistsError(f"{dst} has answers: move them before drawing new points")
+        dst.mkdir(parents=True, exist_ok=True)
+        d = ck.draw(veg, cfg["per_class"], cfg["seed"])
+        area = np.bincount(veg.ravel(), minlength=256) * abs(t.a * t.e) / 1e4
+        d["mapped_ha"] = area[d["veg"]]
+        d.to_csv(dst / "points.csv", index=False)
     pts = []
     for q in d.itertuples():
         x, y = t.c + q.col * t.a, t.f + q.row * t.e
         lon, lat = transform(_grid().crs, "EPSG:4326", [x, x + t.a, x + t.a, x], [y, y, y + t.e, y + t.e])
         pts.append([q.id, [[round(b, 6), round(a, 6)] for a, b in zip(lon, lat, strict=True)]])
-    for src, name in {"ui/map-check.html": "index.html", "ui/map-check.js": "map-check.js",
-                      "brand/favicon.svg": "ui/favicon.svg", "vendor/leaflet/leaflet.js": "ui/leaflet.js",
-                      "vendor/leaflet/leaflet.css": "ui/leaflet.css", "ui/tokens.css": "ui/tokens.css",
-                      "ui/chehili.css": "ui/chehili.css", "ui/icons.js": "ui/icons.js",
-                      "fonts/handjet.woff2": "fonts/handjet.woff2", "fonts/rubik.woff2": "fonts/rubik.woff2"}.items():
-        (out / name).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(assets / src, out / name)
     key = f"{int(d[['row', 'col']].to_numpy().sum())}"  # new points never mix with old answers
-    (out / "points.js").write_text(f"const SAMPLE = {json.dumps({'id': key, 'points': pts})};\n", encoding="utf-8")
-    log.info("%d points; open %s in a browser", len(d), out / "index.html")
+    if again > 1:
+        key, pts = f"{key}-{again}", page.reorder(pts, d["veg"].nunique(), again)
+    out = get_settings().release_dir / f"map-check-{again}" / "chehili-map-check.html"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(page.build(get_settings().outputs_dir.parent / "assets", key, pts), encoding="utf-8")
+    log.info("%d points; open %s in a browser", len(d), out)
 
 
 @app.command("fuel-score")
 def fuel_score() -> None:
-    """Accuracy of the vegetation map from data/fuel/check/answers*.csv -> outputs/tables/fuel_check.csv."""
+    """Accuracy of the vegetation map for each data/fuel/check/answers*.csv -> outputs/tables/fuel_check.csv.
+
+    With several files: how often two people agree -> outputs/tables/fuel_check_people.csv.
+    """
+    from itertools import combinations
+
     import pandas as pd
 
     from chehili.fuel import check as ck
 
-    root = _data("fuel", "check")
-    files = sorted(root.glob("answers*.csv"))
+    root, tables = _data("fuel", "check"), get_settings().outputs_dir / "tables"
+    files = sorted(root.glob("answers*.csv"), key=lambda f: f.stem)
     if not files:
         raise FileNotFoundError(f"no answers*.csv in {root}")
-    d = pd.read_csv(root / "points.csv").merge(pd.read_csv(files[-1]), on="id")
-    if not d["answer"].isin([*ck.ANSWER, "unknown"]).all():
-        raise ValueError("unexpected answer")
-    log.info("%s: %d answers, %d 'can't tell'", files[-1].name, len(d), (d["answer"] == "unknown").sum())
-    area = pd.read_csv(root / "points.csv").groupby("veg")["mapped_ha"].first()
-    d = d[d["answer"] != "unknown"]
-    total, groups = ck.score(d["veg"], d["answer"].map(ck.ANSWER), area)
-    groups.assign(**total).to_csv(get_settings().outputs_dir / "tables" / "fuel_check.csv", index=False)
-    log.info("%s\n%s", total, groups.round(2).to_string(index=False))
+    pts, seen, rows = pd.read_csv(root / "points.csv"), {}, []
+    for f in files:
+        d = pts.merge(pd.read_csv(f), on="id", validate="1:1")
+        if not d["answer"].isin([*ck.ANSWER, "unknown"]).all():
+            raise ValueError(f"unexpected answer in {f.name}")
+        log.info("%s: %d answers, %d 'can't tell'", f.name, len(d), (d["answer"] == "unknown").sum())
+        d = d[d["answer"] != "unknown"]
+        seen[f.stem] = d.set_index("id")["answer"].map(ck.ANSWER)
+        total, groups = ck.score(d["veg"], d["answer"].map(ck.ANSWER), pts.groupby("veg")["mapped_ha"].first())
+        rows.append(groups.assign(answers=f.stem, **total))
+        log.info("%s\n%s", total, groups.round(2).to_string(index=False))
+    pd.concat(rows).to_csv(tables / "fuel_check.csv", index=False)
+    if len(files) > 1:
+        people = pd.DataFrame([{"a": a, "b": b, **ck.agreement(seen[a], seen[b])} for a, b in combinations(seen, 2)])
+        people.to_csv(tables / "fuel_check_people.csv", index=False)
+        log.info("\n%s", people.round(2).to_string(index=False))
 
 
 @app.command()

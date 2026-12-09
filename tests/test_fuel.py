@@ -11,6 +11,7 @@ from chehili.fuel import check as ck
 from chehili.fuel import embeddings as em
 from chehili.fuel import labels as lb
 from chehili.fuel import model as fm
+from chehili.fuel import page
 
 
 def test_codes_become_classes():
@@ -88,3 +89,16 @@ def test_map_score_corrects_the_areas():
     g = g.set_index("group")
     assert np.isclose(total["accuracy"], 0.85) and np.isclose(g.loc["wooded", "area_ha"], 250)
     assert np.isclose(g.loc["scrub", "users_accuracy"], 0.5) and np.isclose(g.loc["wooded", "producers_accuracy"], 0.4)
+
+
+def test_two_people_agree():
+    a = pd.Series(["wooded", "wooded", "field", "field", "scrub"], index=[1, 2, 3, 4, 9])
+    b = pd.Series(["wooded", "field", "field", "field"], index=[1, 2, 3, 4])
+    r = ck.agreement(a, b)
+    assert r["points"] == 4 and np.isclose(r["agreement"], 0.75) and np.isclose(r["kappa"], 0.5)
+
+
+def test_new_order_keeps_the_turns():
+    p = page.reorder([[i, []] for i in range(24)], 12, 2)
+    ids = [q[0] for q in p]
+    assert sorted(ids) == list(range(24)) and ids != sorted(ids) and {i // 12 for i in ids[:12]} in ({0}, {1})

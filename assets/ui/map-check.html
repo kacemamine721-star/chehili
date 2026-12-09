@@ -10,34 +10,51 @@
 <link rel="stylesheet" href="ui/chehili.css">
 <style>
   html, body { height: 100%; }
-  body { display: grid; grid-template: 56px minmax(0, 1fr) / 400px minmax(0, 1fr); }
+  body { display: grid; grid-template: 56px minmax(0, 1fr) / 460px minmax(0, 1fr); }
   header { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-2); background: var(--brand); color: var(--on-brand); padding-inline-end: var(--space-4); }
   header svg { width: 56px; height: 56px; padding: 4px; }
   header strong { font: 650 2rem/1 var(--font-display); margin-inline-end: auto; }
-  main { overflow: auto; background: var(--surface); padding: var(--space-4) var(--space-6) var(--space-8); display: grid; align-content: start; gap: var(--space-3); }
-  h1 { font: 650 var(--size-xl)/1.1 var(--font-display); }
+  main { overflow: auto; background: var(--surface); padding: var(--space-3) var(--space-4) var(--space-6); display: grid; align-content: start; gap: var(--space-2); }
+  h1, h2 { font: 650 var(--size-xl)/1.1 var(--font-display); }
+  h1 { font-size: var(--size-lg); }
   #map { min-height: 0; background: var(--map-sea); z-index: 0; }
-  #answers { display: grid; gap: var(--space-2); }
-  #answers .btn { justify-content: flex-start; text-align: start; padding: 6px 12px; gap: var(--space-3); }
-  #answers b { font-weight: 600; display: block; }
-  #answers small { font-size: var(--size-sm); font-weight: 400; display: block; }
+  #answers { display: grid; gap: 4px; }
+  #answers .btn { justify-content: flex-start; text-align: start; padding: 3px 12px; gap: var(--space-3); }
+  b { font-weight: 600; display: block; }
+  small { font-size: var(--size-sm); font-weight: 400; display: block; }
   kbd { font: 500 var(--size-sm) var(--font-ui); min-width: 1.2em; text-align: center; }
   .row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
   progress { width: 100%; accent-color: var(--select); }
-  @media (max-width: 860px) { body { grid-template: 56px 45vh auto / minmax(0, 1fr); height: auto; } #map { grid-row: 2; } main { grid-row: 3; } }
+  dialog { margin: auto; width: min(1000px, 94vw); max-height: 92vh; overflow: auto; border: 0; padding: var(--space-6); background: var(--surface); color: var(--text); }
+  dialog::backdrop { background: rgb(0 0 0 / .6); }
+  dialog ul { margin: var(--space-3) 0; padding-inline-start: 1.2em; }
+  #examples { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: var(--space-4); margin-block: var(--space-4); }
+  #examples .pics { display: flex; gap: 4px; margin-top: 4px; }
+  #examples .pic { width: 144px; height: 144px; background: var(--map-sea); }
+  @media (max-width: 860px) { body { grid-template: 56px 45vh auto / minmax(0, 1fr); height: auto; } #map { grid-row: 2; } main { grid-row: 3; }
+    #examples { grid-template-columns: minmax(0, 1fr); } #examples .pics { flex-wrap: wrap; } }
 </style>
 </head>
 <body>
 <header><svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges"><path id="mark" fill="currentColor"/></svg><strong>Chehili</strong><span id="count"></span></header>
 <main>
-  <h1>What is inside the white square?</h1>
-  <p class="soft">Look at the picture only. There is no need to know the plants. If you hesitate, choose "I can't tell".</p>
+  <h1 data-t="question"></h1>
+  <p class="soft" data-t="rule"></p>
   <div id="answers"></div>
   <progress id="bar" max="1" value="0" aria-label="Points done"></progress>
-  <div class="row"><button class="btn secondary" id="back">Back</button><a class="btn secondary" id="google" target="_blank" rel="noopener">Open in Google Maps</a><button class="btn secondary" id="save">Save answers</button></div>
-  <p class="small soft">The points come in random order, so you can stop at any time. Answers stay in this browser. "Save answers" makes a file: put it in the folder data/fuel/check.</p>
+  <p id="finished" role="status" hidden><strong data-t="finished"></strong></p>
+  <div class="row"><button class="btn secondary" id="back" data-t="back"></button><button class="btn secondary" id="help" data-t="help"></button><a class="btn secondary" id="google" target="_blank" rel="noopener" data-t="google"></a><button class="btn primary" id="save" data-t="save"></button></div>
+  <p class="small soft" data-t="note"></p>
 </main>
 <div id="map"></div>
+<dialog id="guide">
+  <div class="row"><button class="btn secondary" data-lang="en">English</button><button class="btn secondary" data-lang="fr">Français</button></div>
+  <h2 data-t="title" style="margin-top: var(--space-4)"></h2>
+  <ul><li data-t="g1"></li><li data-t="g2"></li><li data-t="g3"></li><li data-t="g4"></li></ul>
+  <div id="examples"></div>
+  <p class="small soft">Imagery: Esri, Maxar, Earthstar Geographics</p>
+  <button class="btn primary" id="start" data-t="start"></button>
+</dialog>
 <script src="ui/leaflet.js"></script>
 <script src="ui/icons.js"></script>
 <script src="points.js"></script>

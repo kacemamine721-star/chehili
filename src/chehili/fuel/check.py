@@ -10,8 +10,8 @@ import pandas as pd
 
 # what the eye can tell apart; the inventory counts scrub with trees as wooded land
 GROUP = {**dict.fromkeys(range(1, 9), "wooded"), 9: "scrub", 10: "open_land", 11: "orchard", 12: "field"}
-ANSWER = {"dense_trees": "wooded", "open_trees": "wooded", "bushes": "scrub", "open_land": "open_land",
-          "orchard": "orchard", "field": "field", "other": "other"}
+ANSWER = {"dense_trees": "wooded", "open_trees": "wooded", "dense_bushes": "scrub", "bushes": "scrub",
+          "open_land": "open_land", "orchard": "orchard", "field": "field", "other": "other"}
 
 
 def draw(veg: np.ndarray, per_class: int, seed: int) -> pd.DataFrame:
@@ -52,3 +52,12 @@ def score(stratum: pd.Series, truth: pd.Series, area: pd.Series) -> tuple[dict, 
                      "area_margin_ha": seen[1] * total, "users_accuracy": both / share if share else np.nan,
                      "producers_accuracy": both / seen[0] if seen[0] else np.nan, "points": int((mapped == g).sum())})
     return {"points": len(truth), "accuracy": oa, "margin_95": oa_m}, pd.DataFrame(rows)
+
+
+def agreement(a: pd.Series, b: pd.Series) -> dict:
+    """Share of the common points where two people saw the same group, and Cohen's kappa (0 = chance, 1 = always)."""
+    k = a.index.intersection(b.index)
+    a, b = a[k], b[k]
+    same = float((a == b).mean())
+    chance = float((a.value_counts(normalize=True) * b.value_counts(normalize=True)).sum())
+    return {"points": len(k), "agreement": same, "kappa": (same - chance) / (1 - chance) if chance < 1 else np.nan}
