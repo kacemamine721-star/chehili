@@ -44,9 +44,11 @@ Cite as: Kacem, A. (2026). *Chehili: open wildfire data for Tunisian forests* (V
 | <img src="assets/brand/tiles/spread.svg" width="40" height="40" alt="" /> | **Fire progressions** | Burning area and detections at each satellite pass | VIIRS (Suomi-NPP, NOAA-20, NOAA-21), EFFIS outlines | First version, large fires |
 | <img src="assets/brand/tiles/temperature.svg" width="40" height="40" alt="" /> | **Daily fire weather** | About 9 km, since 2011, with the Fire Weather Index | ERA5-Land | Built |
 | <img src="assets/brand/tiles/satellite.svg" width="40" height="40" alt="" /> | **Monthly predictors** | 250 m: vegetation, drought, heat, terrain, roads | ERA5-Land, CHIRPS, MODIS Terra (ended December 2026), SRTM, OpenStreetMap | Built, 2012–2026 |
-| <img src="assets/brand/tiles/forest.svg" width="40" height="40" alt="" /> | **Vegetation and fuel map** | 20 m | AlphaEarth satellite embeddings | Vegetation map built, not published yet; fuel map next |
+| <img src="assets/brand/tiles/fire.svg" width="40" height="40" alt="" /> | **Active fire pixels during large fires** | 30 m and 20 m, in every Landsat or Sentinel-2 scene taken during a large fire | Landsat 8/9, Sentinel-2 (published detection rules) | First version, not in the data set yet |
+| <img src="assets/brand/tiles/satellite.svg" width="40" height="40" alt="" /> | **Fire pixels every 10 minutes** | 1 km, from 2025 | MTG FCI (LSA SAF, EUMETSAT) | 2026 test fires |
+| <img src="assets/brand/tiles/forest.svg" width="40" height="40" alt="" /> | **Vegetation and fuel map** | 20 m | AlphaEarth satellite embeddings | 2024 map built, not published; maps of past years being corrected; fuel map next |
 
-Version 0.1 of the data set is packed (`chehili release`) but not published yet. The code below rebuilds the layers marked as built or first version from open sources.
+Version 0.1 of the data set is published on Zenodo (link above). The code below rebuilds the layers marked as built or first version from open sources.
 
 **Ten governorates:** Jendouba, Béja, Le Kef, Siliana, Bizerte, Kasserine, Zaghouan, Kairouan, Nabeul and Ben Arous.
 
@@ -72,7 +74,7 @@ The result numbers in the pictures are read from files written by the pipeline (
   <img src="assets/brand/pipeline-roadmap-light.png" alt="Five steps: open fire data (first layers), daily danger (first baseline), fire spread (in progress), own engine (research), platform (planned)" width="100%" />
 </picture>
 
-In this order: the data set and the daily danger baseline are built; the ForeFire test on Tunisian fires is next; our own engine, simulations and the platform come only after that test.
+In this order: the data set and the daily danger baseline are built; the ForeFire test on Tunisian fires is in progress (a reference run with one fuel everywhere on 54 well-observed fires; a fuel map is next); our own engine, simulations and the platform come only after that test.
 
 A preview of the platform replays a real fire of July 2026 in English, French and Arabic: open `assets/ui/replay.html` in a browser. The interface kit is `assets/ui/kit.html`.
 
@@ -117,6 +119,20 @@ $run review                                   # checks the packed files and buil
 
 </details>
 
+<details>
+<summary><strong>Fire spread (in progress)</strong></summary>
+
+```bash
+$run fire-weather                             # hourly ERA5-Land weather at fire starts
+$run spread-gsa                               # sensitivity of the Rothermel spread rate
+$run forefire                                 # ForeFire reference runs on the well-observed fires
+$run fire-fronts                              # active fire pixels at 30 m (Landsat 8/9) and 20 m (Sentinel-2)
+$run mtg-fires                                # MTG fire pixels every 10 minutes (needs a free LSA SAF login in .env)
+$run fuel-years                               # vegetation of the year before each fire
+```
+
+</details>
+
 Tests:
 
 ```bash
@@ -130,6 +146,7 @@ Dependencies are pinned in `uv.lock` and random seeds are fixed (42).
 - **Small fires are missed.** VIIRS sees a place a few times a day, so short or small fires can go unseen.
 - **Some detections may not be forest fires.** One industrial site beside Menzel Bourguiba has been removed. Many small fires rest on a single detection and cannot be confirmed.
 - **Danger scores use the weather of the day itself,** not a forecast. A real forecast will score lower.
+- **Fire spread is not ready.** With one fuel everywhere and no firefighting, ForeFire is close in the first hours but far too large after a day.
 - **Burn severity uses international classes,** not yet checked on the ground in cork oak or Aleppo pine. Scars with a known problem (clouds, few images, sensors that disagree) say so in the column `flags`.
 
 ## Course version
@@ -163,4 +180,5 @@ Not covered, because they belong to others:
 - **Layers made from OpenStreetMap** (distance to roads): ODbL, © OpenStreetMap contributors.
 - **Source data:** each provider's terms apply.
 
-Sources: NASA FIRMS (VIIRS), EFFIS, ERA5-Land, CHIRPS v3, MODIS (MOD11A1, MOD13Q1, MCD64A1), VIIRS VNP64A1, Copernicus Sentinel-2, Cloud Score+, Landsat 8/9, GLC_FCS30D, ESA WorldCover, SRTM, WorldPop, geoBoundaries, OpenStreetMap, AlphaEarth Foundations ("The AlphaEarth Foundations Satellite Embedding dataset is produced by Google and Google DeepMind"). Dataset IDs are in `configs/`.
+Sources: NASA FIRMS (VIIRS), EFFIS, ERA5-Land, CHIRPS v3, MODIS (MOD11A1, MOD13Q1, MCD64A1), VIIRS VNP64A1, Copernicus Sentinel-2, Cloud Score+, Landsat 8/9, GLC_FCS30D, ESA WorldCover, SRTM, GEM-15, WorldPop, geoBoundaries, OpenStreetMap, MTG FCI fire radiative power (LSA SAF, CC BY 4.0 by EUMETSAT), AlphaEarth Foundations ("The AlphaEarth Foundations Satellite Embedding dataset is produced by Google and Google DeepMind"). Dataset IDs are in `configs/`.
+Fire spread uses [ForeFire](https://github.com/forefireAPI/forefire). The Landsat fire rules (Schroeder et al. 2016, Murphy et al. 2016, Kumar & Roy 2018) are ported from the code of Pereira et al. (2021, [activefire](https://github.com/pereira-gha/activefire), CC BY 4.0); the Sentinel-2 rule is from Hu, Ban & Nascetti (2021).
