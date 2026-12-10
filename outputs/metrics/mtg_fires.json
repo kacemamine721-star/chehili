@@ -1,0 +1,91 @@
+{
+  "config": {
+    "url": "https://datalsasaf.lsasvcs.ipma.pt/PRODUCTS/MTG/MTFRPPixel/NATIVE/",
+    "pad_hours": 24,
+    "buffer_m": 2000,
+    "region_margin_deg": 0.5,
+    "workers": 6
+  },
+  "fires": [
+    {
+      "effis_id": "562356",
+      "first_viirs_utc": "2026-07-14 11:57:00+00:00",
+      "first_mtg_utc": "2026-07-13 17:58:09+00:00",
+      "mtg_steps_with_fire": 147,
+      "steps_in_window": 582,
+      "steps_missing": 1
+    },
+    {
+      "effis_id": "562345",
+      "first_viirs_utc": "2026-07-20 13:07:00+00:00",
+      "first_mtg_utc": "2026-07-20 12:18:26+00:00",
+      "mtg_steps_with_fire": 102,
+      "steps_in_window": 574,
+      "steps_missing": 2
+    },
+    {
+      "effis_id": "572438",
+      "first_viirs_utc": "2026-07-23 01:08:00+00:00",
+      "first_mtg_utc": "2026-07-24 11:48:13+00:00",
+      "mtg_steps_with_fire": 118,
+      "steps_in_window": 648,
+      "steps_missing": 4
+    },
+    {
+      "effis_id": "567375",
+      "first_viirs_utc": "2026-07-23 12:10:00+00:00",
+      "first_mtg_utc": "2026-07-23 10:28:13+00:00",
+      "mtg_steps_with_fire": 138,
+      "steps_in_window": 584,
+      "steps_missing": 4
+    },
+    {
+      "effis_id": "595794",
+      "first_viirs_utc": "2026-08-03 12:23:00+00:00",
+      "first_mtg_utc": "2026-08-03 09:18:26+00:00",
+      "mtg_steps_with_fire": 113,
+      "steps_in_window": 430,
+      "steps_missing": 0
+    },
+    {
+      "effis_id": "606002",
+      "first_viirs_utc": "2026-08-05 13:26:00+00:00",
+      "first_mtg_utc": "2026-08-05 12:48:26+00:00",
+      "mtg_steps_with_fire": 191,
+      "steps_in_window": 504,
+      "steps_missing": 3
+    },
+    {
+      "effis_id": "643415",
+      "first_viirs_utc": "2026-08-25 12:11:00+00:00",
+      "first_mtg_utc": "2026-08-25 09:28:29+00:00",
+      "mtg_steps_with_fire": 165,
+      "steps_in_window": 656,
+      "steps_missing": 5
+    },
+    {
+      "effis_id": "643414",
+      "first_viirs_utc": "2026-08-26 01:53:00+00:00",
+      "first_mtg_utc": "2026-08-26 01:18:17+00:00",
+      "mtg_steps_with_fire": 49,
+      "steps_in_window": 358,
+      "steps_missing": 5
+    },
+    {
+      "effis_id": "650512",
+      "first_viirs_utc": "2026-08-27 11:34:00+00:00",
+      "first_mtg_utc": "2026-08-27 10:48:26+00:00",
+      "mtg_steps_with_fire": 72,
+      "steps_in_window": 372,
+      "steps_missing": 1
+    },
+    {
+      "effis_id": "816135",
+      "first_viirs_utc": "2026-10-04 12:06:00+00:00",
+      "first_mtg_utc": "2026-10-04 11:48:14+00:00",
+      "mtg_steps_with_fire": 94,
+      "steps_in_window": 870,
+      "steps_missing": 2
+    }
+  ]
+}
