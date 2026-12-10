@@ -1437,6 +1437,89 @@ def fuel_score() -> None:
         log.info("\n%s", people.round(2).to_string(index=False))
 
 
+@app.command("fuel-compare")
+def fuel_compare(year: int = typer.Option(2022, help="GLC_FCS30D year (2000-2022)")) -> None:
+    """GLC_FCS30D against our vegetation map on the same points (D-059 step 1). Needs `fuel-train`, Earth Engine.
+
+    Blind points (answers*.csv) and the random test places of `fuel-train`. Writes outputs/tables/
+    fuel_compare_check.csv, fuel_compare_places.csv, fuel_compare_groups.csv;
+    the GLC_FCS30D values in data/fuel/compare/ (private).
+    """
+    import pandas as pd
+    import rasterio
+    from rasterio.warp import transform
+
+    from chehili.data import gee
+    from chehili.fuel import check as ck
+    from chehili.fuel import compare as cp
+    from chehili.fuel import labels as lb
+    from chehili.fuel import model as fm
+
+    cfg, g, tables = load_config("fuel"), _grid(), get_settings().outputs_dir / "tables"
+    root = _data("fuel", "check")
+    files = sorted(root.glob("answers*.csv"), key=lambda f: f.stem)
+    if not files:
+        raise FileNotFoundError(f"no answers*.csv in {root}")
+    pts = pd.read_csv(root / "points.csv")
+    with rasterio.open(_data("fuel", f"vegetation_{cfg['year']}_20m.tif")) as s:
+        t = s.transform
+    pts["x"], pts["y"] = t.c + (pts["col"] + 0.5) * t.a, t.f + (pts["row"] + 0.5) * t.e
+    train, test = _fuel_points()
+
+    cache = _data("fuel", "compare", f"glc_{year}.parquet")
+    where = pd.concat([pts[["x", "y"]].assign(set="check", key=pts["id"]),
+                       test[["x", "y"]].assign(set="test", key=test.index)], ignore_index=True)
+    old = pd.read_parquet(cache) if cache.exists() else None
+    if old is None or not old[["set", "key", "x", "y"]].equals(where[["set", "key", "x", "y"]]):
+        gee.init()
+        lon, lat = transform(g.crs, "EPSG:4326", where["x"].tolist(), where["y"].tolist())
+        where["glc"] = gee.landcover_at_points(lon, lat, year)
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        where.to_parquet(cache)
+    else:
+        where = old
+    glc = where.set_index(["set", "key"])["glc"]
+
+    # blind points: both maps with the stratified estimator of our map's classes
+    area, rows = pts.groupby("veg")["mapped_ha"].first(), []
+    for f in files:
+        d = pts.merge(pd.read_csv(f), on="id", validate="1:1")
+        d = d[d["answer"] != "unknown"]
+        truth = d["answer"].map(ck.ANSWER)
+        maps = {f"vegetation_{cfg['year']}": d["veg"].map(ck.GROUP),
+                f"glc_fcs30d_{year}": cp.groups(glc.loc["check"].loc[d["id"]].to_numpy(), cp.CHECK).set_axis(d.index)}
+        for name, mapped in maps.items():
+            total, groups = ck.score_map(d["veg"], mapped, truth, area)
+            rows.append(groups.assign(map=name, answers=f.stem, **total))
+            log.info("%s, %s: accuracy %.3f +- %.3f", f.stem, name, total["accuracy"], total["margin_95"])
+    out = pd.concat(rows)
+    out[["map", "answers", *[c for c in out if c not in ("map", "answers")]]].to_csv(
+        tables / "fuel_compare_check.csv", index=False)
+
+    # random test places: our map from models that never saw the place's 10 km square
+    val = cfg["validation"]
+    ours = pd.Series(fm.cross_validate(train, test, val["folds"], val["block_m"], cfg["area_weight"],
+                                       cfg["labels"]["seed"])["embedding_linear"], index=test.index)
+    code = {c: k for k, c in enumerate(lb.CLASSES, 1)}
+    theirs = glc.loc["test"].loc[test.index].to_numpy()
+    groupings = {
+        "check_groups": (test["veg"].map(code).map(ck.GROUP), ours.map(code).map(ck.GROUP), cp.CHECK),
+        "broad_groups": (test["veg"].map(lb.BROAD), ours.map(lb.BROAD), cp.BROAD),
+    }
+    summary, per = [], []
+    for grouping, (truth, mine, table) in groupings.items():
+        for name, mapped in {f"vegetation_{cfg['year']}": mine,
+                             f"glc_fcs30d_{year}": cp.groups(theirs, table).set_axis(test.index)}.items():
+            summary.append({"map": name, "grouping": grouping, **cp.agreement(truth, mapped)})
+            per.append(cp.per_group(truth, mapped).assign(map=name, grouping=grouping))
+    summary = pd.DataFrame(summary)
+    summary.to_csv(tables / "fuel_compare_places.csv", index=False)
+    per = pd.concat(per)
+    per[["map", "grouping", *[c for c in per if c not in ("map", "grouping")]]].to_csv(
+        tables / "fuel_compare_groups.csv", index=False)
+    log.info("test places:\n%s", summary.round(3).to_string(index=False))
+
+
 @app.command()
 def release() -> None:
     """Public data set -> release/chehili-data-<version>/ (D-038). Nothing is uploaded."""

@@ -5,9 +5,11 @@ from __future__ import annotations
 import geopandas as gpd
 import numpy as np
 import pandas as pd
+import pytest
 from shapely.geometry import box
 
 from chehili.fuel import check as ck
+from chehili.fuel import compare as cp
 from chehili.fuel import embeddings as em
 from chehili.fuel import labels as lb
 from chehili.fuel import model as fm
@@ -89,6 +91,39 @@ def test_map_score_corrects_the_areas():
     g = g.set_index("group")
     assert np.isclose(total["accuracy"], 0.85) and np.isclose(g.loc["wooded", "area_ha"], 250)
     assert np.isclose(g.loc["scrub", "users_accuracy"], 0.5) and np.isclose(g.loc["wooded", "producers_accuracy"], 0.4)
+
+
+def test_map_score_with_strata_of_another_map():
+    """Stehman (2014): a map scored on points drawn by the classes of another map."""
+    stratum = pd.Series([1] * 4 + [9] * 4)
+    truth = pd.Series(["wooded", "wooded", "wooded", "scrub", "scrub", "scrub", "scrub", "wooded"])
+    mapped = pd.Series(["wooded", "wooded", "scrub", "scrub", "scrub", "scrub", "wooded", "wooded"])
+    total, g = ck.score_map(stratum, mapped, truth, pd.Series({1: 50.0, 9: 50.0}))
+    g = g.set_index("group")
+    assert np.isclose(total["accuracy"], 0.75) and np.isclose(g.loc["wooded", "mapped_ha"], 50)
+    assert np.isclose(g.loc["wooded", "users_accuracy"], 0.75)
+    assert np.isclose(g.loc["wooded", "producers_accuracy"], 0.75)
+    same, _ = ck.score(stratum, truth, pd.Series({1: 50.0, 9: 50.0}))
+    assert np.isclose(same["accuracy"], ck.score_map(stratum, stratum.map(ck.GROUP), truth,
+                                                     pd.Series({1: 50.0, 9: 50.0}))[0]["accuracy"])
+
+
+def test_glc_codes_in_our_groups():
+    codes = [52, 72, 92, 121, 152, 12, 20, 190, 0]
+    assert list(cp.groups(codes, cp.CHECK)) == ["wooded", "wooded", "wooded", "scrub", "open_land", "orchard", "field",
+                                                "other", "other"]
+    assert list(cp.groups(codes, cp.BROAD)) == ["broadleaf", "conifer", "mixed", "scrub", "steppe", "farm", "farm",
+                                                "other", "other"]
+    with pytest.raises(ValueError):
+        cp.groups([300], cp.CHECK)
+
+
+def test_a_group_only_the_map_has_is_a_miss_not_a_class():
+    truth = pd.Series(["conifer", "conifer", "broadleaf", "broadleaf"])
+    r = cp.agreement(truth, pd.Series(["conifer", "mixed", "broadleaf", "broadleaf"]))
+    assert np.isclose(r["agreement"], 0.75) and np.isclose(r["macro_f1"], (2 / 3 + 1) / 2)
+    g = cp.per_group(truth, pd.Series(["conifer", "mixed", "broadleaf", "broadleaf"])).set_index("group")
+    assert list(g.index) == ["broadleaf", "conifer"] and np.isclose(g.loc["conifer", "recall"], 0.5)
 
 
 def test_two_people_agree():

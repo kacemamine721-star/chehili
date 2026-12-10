@@ -114,6 +114,30 @@ def landcover_image(grid: Grid, year: int):
     return ee.Image.cat([*fr, fr[0].add(fr[1]).rename("forest_frac")])
 
 
+def landcover_at_points(lon, lat, year: int, chunk: int = 4000) -> np.ndarray:
+    """GLC_FCS30D class of `year` at points (EPSG:4326 degrees): the 30 m pixel that holds each point, 0 where none."""
+    import ee
+
+    if not 2000 <= year <= 2022:
+        raise ValueError(f"GLC_FCS30D annual maps cover 2000-2022, not {year}")
+    col = ee.ImageCollection(_ds()["glc_fcs30d"])
+    proj = col.first().projection()
+    img = col.mosaic().select(f"b{year - 1999}").setDefaultProjection(proj).unmask(0).toInt().rename("glc")
+    lon, lat = np.asarray(lon, float), np.asarray(lat, float)
+    out = np.full(len(lon), -1, int)
+    for i in range(0, len(lon), chunk):
+        fc = ee.FeatureCollection([ee.Feature(ee.Geometry.Point([float(a), float(b)]), {"k": k})
+                                   for k, (a, b) in enumerate(zip(lon[i:i + chunk], lat[i:i + chunk], strict=True), i)])
+        got = img.reduceRegions(fc, ee.Reducer.first().setOutputs(["glc"]), crs=proj).getInfo()["features"]
+        for f in got:
+            v = f["properties"].get("glc")
+            out[f["properties"]["k"]] = -1 if v is None else int(v)
+        log.info("GLC_FCS30D %d: %d / %d points", year, min(i + chunk, len(lon)), len(lon))
+    if (out < 0).any():
+        raise RuntimeError(f"no GLC_FCS30D value at {(out < 0).sum()} points")
+    return out
+
+
 def static_image(grid: Grid, region: dict):
     """Static predictors (see STATIC_BANDS).
 

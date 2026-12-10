@@ -32,22 +32,31 @@ def score(stratum: pd.Series, truth: pd.Series, area: pd.Series) -> tuple[dict, 
 
     `stratum`: map class of each point; `truth`: group seen on the picture; `area`: mapped area per class.
     """
+    return score_map(stratum, stratum.map(GROUP), truth, area)
+
+
+def score_map(stratum: pd.Series, mapped: pd.Series, truth: pd.Series, area: pd.Series) -> tuple[dict, pd.DataFrame]:
+    """Accuracy of any map whose group at each point is `mapped`, on points drawn by the strata `stratum`.
+
+    Stratified estimators with strata different from the map's classes (Stehman 2014, International Journal of Remote
+    Sensing 35:4923-4939); with `mapped` = group of the stratum they are those of Olofsson et al. (2014).
+    `area`: area of each stratum. Margins (95 %) for the overall accuracy and the areas.
+    """
     n = stratum.value_counts()
     if (n < 2).any() or not set(n.index) == set(area.index):
         raise ValueError("every mapped class needs at least two labelled points")
     w = area / area.sum()
 
     def mean(v: pd.Series) -> tuple[float, float]:
-        """Share of the mapped land where `v` is true, and its 95 % margin."""
+        """Share of the stratified land where `v` is true, and its 95 % margin."""
         m = v.groupby(stratum).mean()
         return float((w * m).sum()), float(1.96 * np.sqrt((w**2 * m * (1 - m) / (n - 1)).sum()))
 
-    mapped, total = stratum.map(GROUP), area.sum()
+    total = area.sum()
     oa, oa_m = mean(mapped == truth)
     rows = []
-    for g in dict.fromkeys([*GROUP.values(), *truth.unique()]):
-        both, seen = mean((mapped == g) & (truth == g))[0], mean(truth == g)
-        share = float(w[[c for c in w.index if GROUP[c] == g]].sum())
+    for g in dict.fromkeys([*GROUP.values(), *mapped.unique(), *truth.unique()]):
+        both, seen, share = mean((mapped == g) & (truth == g))[0], mean(truth == g), mean(mapped == g)[0]
         rows.append({"group": g, "mapped_ha": share * total, "area_ha": seen[0] * total,
                      "area_margin_ha": seen[1] * total, "users_accuracy": both / share if share else np.nan,
                      "producers_accuracy": both / seen[0] if seen[0] else np.nan, "points": int((mapped == g).sum())})

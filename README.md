@@ -130,6 +130,7 @@ $run forefire                                 # ForeFire reference runs on the w
 $run fire-fronts                              # active fire pixels at 30 m (Landsat 8/9) and 20 m (Sentinel-2)
 $run mtg-fires                                # MTG fire pixels every 10 minutes (needs a free LSA SAF login in .env)
 $run fuel-years                               # vegetation of the year before each fire
+$run fuel-compare                             # GLC_FCS30D and our vegetation map on the same check points
 ```
 
 </details>
