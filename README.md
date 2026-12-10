@@ -7,6 +7,7 @@
 <p>
   <img src="https://img.shields.io/badge/Python-3.11-14211C?style=flat-square&logo=python&logoColor=EDBE45" alt="Python 3.11" />
   <img src="https://img.shields.io/badge/Runtime-Docker-14211C?style=flat-square&logo=docker&logoColor=EDBE45" alt="Docker" />
+  <a href="https://github.com/kacemamine721-star/chehili/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/kacemamine721-star/chehili/tests.yml?branch=main&style=flat-square&label=Tests&labelColor=14211C" alt="Tests" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/Code-MIT-14211C?style=flat-square" alt="Code licence: MIT" /></a>
   <a href="LICENSE-CC-BY-4.0"><img src="https://img.shields.io/badge/Data-CC_BY_4.0-14211C?style=flat-square" alt="Data licence: CC BY 4.0" /></a>
   <a href="https://doi.org/10.5281/zenodo.25020849"><img src="https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25020849-14211C?style=flat-square" alt="DOI 10.5281/zenodo.25020849" /></a>
@@ -30,7 +31,7 @@ The goal is an open fire data set and an honest baseline that researchers, stude
 ## The data
 
 **Download:** data set 0.1 on Zenodo, [doi.org/10.5281/zenodo.25020849](https://doi.org/10.5281/zenodo.25020849), built by the code of tag [`data-v0.1`](https://github.com/kacemamine721-star/chehili/tree/data-v0.1).
-Cite as: Kacem, A. (2026). *Chehili: open wildfire data for Tunisian forests* (Version 0.1) [Data set]. Zenodo. https://doi.org/10.5281/zenodo.25020849
+Cite as: Kacem, A. (2026). *Chehili: open wildfire data for Tunisian forests* (Version 0.1) [Data set]. Zenodo. https://doi.org/10.5281/zenodo.25020849 (also in [`CITATION.cff`](CITATION.cff); GitHub's "Cite this repository" button uses it).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/brand/readme-scars-dark.png" />
@@ -138,6 +139,8 @@ Tests:
 ```bash
 docker compose run --rm --entrypoint pytest chehili -q
 ```
+
+The same tests and the linter run on GitHub at every push, in the same Docker image, without data or keys (`.github/workflows/tests.yml`).
 
 Dependencies are pinned in `uv.lock` and random seeds are fixed (42).
 

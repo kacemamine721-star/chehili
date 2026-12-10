@@ -1,0 +1,46 @@
+cff-version: 1.2.0
+message: "If you use this software or its data set, please cite them as below."
+type: software
+title: "Chehili: open fire data, daily danger and spread modelling for Tunisian forests"
+authors:
+  - family-names: Kacem
+    given-names: Amine
+    affiliation: IEEE
+repository-code: "https://github.com/kacemamine721-star/chehili"
+license: MIT
+keywords:
+  - wildfire
+  - forest fire
+  - Tunisia
+  - fire danger
+  - fire spread
+  - VIIRS
+  - remote sensing
+references:
+  - type: dataset
+    title: "Chehili: open wildfire data for Tunisian forests"
+    authors:
+      - family-names: Kacem
+        given-names: Amine
+        affiliation: IEEE
+    version: "0.1"
+    date-released: 2026-12-09
+    doi: 10.5281/zenodo.25020849
+    publisher:
+      name: Zenodo
+    license: CC-BY-4.0
+    repository-code: "https://github.com/kacemamine721-star/chehili/tree/data-v0.1"
+preferred-citation:
+  type: dataset
+  title: "Chehili: open wildfire data for Tunisian forests"
+  authors:
+    - family-names: Kacem
+      given-names: Amine
+      affiliation: IEEE
+  version: "0.1"
+  date-released: 2026-12-09
+  doi: 10.5281/zenodo.25020849
+  publisher:
+    name: Zenodo
+  license: CC-BY-4.0
+  url: "https://doi.org/10.5281/zenodo.25020849"

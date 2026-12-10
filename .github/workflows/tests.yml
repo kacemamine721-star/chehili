@@ -1,0 +1,39 @@
+# Tests in the same Docker image as on the owner's PC (Dockerfile, uv.lock); no data, no secrets, no Earth Engine.
+name: tests
+
+on:
+  push:
+    branches: [main, chehili]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build the image (chehili:dev)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: chehili:dev
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Lint (ruff)
+        run: docker run --rm --entrypoint ruff chehili:dev check src tests
+
+      - name: Tests (pytest)
+        run: docker run --rm --entrypoint pytest chehili:dev -q
