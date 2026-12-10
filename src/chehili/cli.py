@@ -1504,7 +1504,7 @@ def fuel_check(
 
 
 @app.command("fuel-label")
-def fuel_label() -> None:
+def fuel_label(rebuild: bool = typer.Option(False, help="build the page again from the points already drawn")) -> None:
     """Page to label new training points on pictures (D-061) -> release/map-label/. Needs `fuel-map`, blind points.
 
     Same page and answers as the second blind round; the points stay at least `label.away_m` from every blind point.
@@ -1519,14 +1519,17 @@ def fuel_label() -> None:
 
     cfg = load_config("fuel")["label"]
     dst = _data("fuel", "label")
-    if list(dst.glob("answers*.csv")):
-        raise FileExistsError(f"{dst} has answers: move them before drawing new points")
     veg, t = _fuel_layer()
-    blind = pd.read_csv(_data("fuel", "check", "points.csv"))
-    want = {c: cfg["per_class"].get(c, cfg["per_class"]["other"]) for c in sorted(ck.GROUP)}
-    d = ck.draw(veg, want, cfg["seed"], blind[["row", "col"]].to_numpy(), cfg["away_m"] / abs(t.a))
-    dst.mkdir(parents=True, exist_ok=True)
-    d.to_csv(dst / "points.csv", index=False)
+    if rebuild:
+        d = pd.read_csv(dst / "points.csv")
+    else:
+        if list(dst.glob("answers*.csv")):
+            raise FileExistsError(f"{dst} has answers: move them before drawing new points")
+        blind = pd.read_csv(_data("fuel", "check", "points.csv"))
+        want = {c: cfg["per_class"].get(c, cfg["per_class"]["other"]) for c in sorted(ck.GROUP)}
+        d = ck.draw(veg, want, cfg["seed"], blind[["row", "col"]].to_numpy(), cfg["away_m"] / abs(t.a))
+        dst.mkdir(parents=True, exist_ok=True)
+        d.to_csv(dst / "points.csv", index=False)
     pts = []
     for q in d.itertuples():
         x, y = t.c + q.col * t.a, t.f + q.row * t.e

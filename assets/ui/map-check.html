@@ -40,15 +40,19 @@
 <main>
   <h1 data-t="question"></h1>
   <p class="soft" data-t="rule"></p>
+  <p class="small" data-t="alone"></p>
   <div id="answers"></div>
   <progress id="bar" max="1" value="0" aria-label="Points done"></progress>
   <p id="finished" role="status" hidden><strong data-t="finished"></strong></p>
+  <label class="small" for="who" data-t="who"></label>
+  <input id="who" autocomplete="name" maxlength="60" style="font: inherit; padding: 4px 8px">
   <div class="row"><button class="btn secondary" id="back" data-t="back"></button><button class="btn secondary" id="help" data-t="help"></button><a class="btn secondary" id="google" target="_blank" rel="noopener" data-t="google"></a><button class="btn primary" id="save" data-t="save"></button></div>
   <p class="small soft" data-t="note"></p>
 </main>
 <div id="map"></div>
 <dialog id="guide">
   <div class="row"><button class="btn secondary" data-lang="en">English</button><button class="btn secondary" data-lang="fr">Français</button></div>
+  <p data-t="about" style="margin-top: var(--space-4)"></p>
   <h2 data-t="title" style="margin-top: var(--space-4)"></h2>
   <ul><li data-t="g1"></li><li data-t="g2"></li><li data-t="g3"></li><li data-t="g4"></li></ul>
   <div id="examples"></div>

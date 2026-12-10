@@ -28,16 +28,23 @@ const TEXT = {
     note: "You can stop at any time: answers stay in this browser. \"Save answers\" makes a small file: send it back to the person who gave you this page.",
     title: "How to answer", start: "Start", count: (a, n, k) => `Point ${a} of ${n}, ${k} done`,
     g1: "The white square is 20 m wide. Say what covers most of it, not what is around it.", g2: "Trees have round or pointed crowns, often with a shadow. Bushes are lower and smaller.",
-    g3: "One exception: if trees cover at least a tenth of the square, choose a tree answer (or orchard), even with bushes below.", g4: "Please answer alone, without asking anyone. \"I can't tell\" is a good answer." },
+    g3: "One exception: if trees cover at least a tenth of the square, choose a tree answer (or orchard), even with bushes below.", g4: "Please answer alone, without asking anyone. \"I can't tell\" is a good answer.",
+    alone: "Answer alone, without help, and do not share your answers with others.",
+    who: "Your name (it goes into the file name):", whoPh: "First and last name", whoMissing: "Please write your name first: it goes into the file name.",
+    about: "Chehili is an open research project on forest fires in Tunisia. Your answers check and improve a vegetation map used to simulate how fires spread. The project keeps them with your name; tell the person who sent you this page whether you agree to be thanked by name in the published data. You can stop at any time." },
   fr: { question: "Qu'est-ce qui couvre la plus grande partie du carré blanc ?", rule: "Regardez seulement dans le carré. En cas de doute, choisissez « Je ne sais pas ».", back: "Retour", help: "Exemples", google: "Google Maps", save: "Enregistrer",
     finished: "Terminé, merci ! Cliquez sur « Enregistrer » et renvoyez le fichier.",
     note: "Vous pouvez arrêter à tout moment : les réponses restent dans ce navigateur. « Enregistrer » crée un petit fichier : renvoyez-le à la personne qui vous a donné cette page.",
     title: "Comment répondre", start: "Commencer", count: (a, n, k) => `Point ${a} sur ${n}, ${k} faits`,
     g1: "Le carré blanc mesure 20 m de côté. Dites ce qui en couvre la plus grande partie, pas ce qu'il y a autour.", g2: "Les arbres ont une couronne ronde ou pointue, souvent avec une ombre. Les buissons sont plus bas et plus petits.",
-    g3: "Une exception : si les arbres couvrent au moins un dixième du carré, choisissez une réponse « arbres » (ou verger), même avec des buissons dessous.", g4: "Répondez seul(e), sans demander à personne. « Je ne sais pas » est une bonne réponse." },
+    g3: "Une exception : si les arbres couvrent au moins un dixième du carré, choisissez une réponse « arbres » (ou verger), même avec des buissons dessous.", g4: "Répondez seul(e), sans demander à personne. « Je ne sais pas » est une bonne réponse." ,
+    alone: "Répondez seul(e), sans aide, et ne montrez pas vos réponses aux autres.",
+    who: "Votre nom (il entre dans le nom du fichier) :", whoPh: "Prénom et nom", whoMissing: "Écrivez d'abord votre nom : il entre dans le nom du fichier.",
+    about: "Chehili est un projet de recherche ouvert sur les feux de forêt en Tunisie. Vos réponses servent à vérifier et améliorer une carte de la végétation utilisée pour simuler la propagation des feux. Le projet les garde avec votre nom ; dites à la personne qui vous a envoyé cette page si vous acceptez d'être remercié(e) par votre nom dans les données publiées. Vous pouvez arrêter à tout moment." },
 };
 const TILES = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
 const store = "chehili-map-check-" + SAMPLE.id;
+const whoKey = store + "-who";
 let done = {}, lang = (navigator.language || "").startsWith("fr") ? "fr" : "en";
 try { done = JSON.parse(localStorage.getItem(store)) || {}; } catch { /* a private window starts empty */ }
 const firstOpen = () => SAMPLE.points.findIndex((p) => !done[p[0]]);
@@ -86,6 +93,7 @@ function speak(to) {
   lang = document.documentElement.lang = to;
   document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = TEXT[lang][e.dataset.t]; });
   document.querySelectorAll("[data-lang]").forEach((e) => e.setAttribute("aria-pressed", e.dataset.lang === lang));
+  $("#who").placeholder = TEXT[lang].whoPh;
   for (const box of ["#answers", "#examples"]) {
     [...$(box).children].forEach((e, i) => ["b", "small"].forEach((t, j) => { e.querySelector(t).textContent = ANSWERS[i][lang][j]; }));
   }
@@ -109,14 +117,19 @@ document.querySelectorAll("[data-lang]").forEach((e) => { e.onclick = () => spea
 $("#start").onclick = () => $("#guide").close();
 $("#help").onclick = guide;
 $("#back").onclick = () => { at = Math.max(0, at - 1); show(); };
+try { $("#who").value = localStorage.getItem(whoKey) || ""; } catch { /* private window */ }
+$("#who").oninput = () => { try { localStorage.setItem(whoKey, $("#who").value); } catch { /* saved with the file */ } };
 $("#save").onclick = () => {
+  const who = $("#who").value.trim().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "_")
+    .replace(/^_|_$/g, "");
+  if (!who) { alert(TEXT[lang].whoMissing); $("#who").focus(); return; }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["id,answer\n" + Object.entries(done).map((x) => x.join(",")).join("\n") + "\n"], { type: "text/csv" }));
-  a.download = `answers-${SAMPLE.id}.csv`;
+  a.download = `answers-${SAMPLE.id}-${who}.csv`;
   a.click();
 };
 addEventListener("keydown", (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || $("#guide").open) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || $("#guide").open || e.target.matches("input")) return;
   if (ANSWERS[+e.key - 1]) answer(ANSWERS[+e.key - 1].id);
   else if (e.key === "Backspace") { e.preventDefault(); $("#back").click(); }
 });
