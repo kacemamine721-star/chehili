@@ -21,6 +21,11 @@ GROUP = {**dict.fromkeys(FOREST, "forest"), "scrub_with_trees": "open_scrub", "s
 # broad groups, added after the first result (D-039): the errors between neighbouring classes matter less for fire
 BROAD = {**dict.fromkeys(CLASSES[:3], "conifer"), **dict.fromkeys(CLASSES[3:7], "broadleaf"),
          "scrub_with_trees": "scrub", "scrub": "scrub", "steppe": "steppe", **dict.fromkeys(FARM, "farm")}
+# fuel classes (D-061): how the land burns, not its species; scrub with trees burns as shrub
+FUEL = {**dict.fromkeys(["aleppo_pine", "other_conifer", "thuya"], "conifer_forest"),
+        **dict.fromkeys(["cork_oak", "zeen_oak", "mixed_broadleaf", "eucalyptus_acacia"], "broadleaf_forest"),
+        "scrub_with_trees": "scrub", "scrub": "scrub", "steppe": "grass_steppe", "orchard": "orchard", "field": "field"}
+FUEL_CLASSES = list(dict.fromkeys(FUEL.values()))
 # other oaks (7) are left out: too few and not one kind of fuel
 FOR_COM = {1: "aleppo_pine", 2: "other_conifer", 3: "thuya", 4: "other_conifer", 5: "cork_oak", 6: "zeen_oak",
            8: "eucalyptus_acacia", 9: "eucalyptus_acacia", 10: "mixed_broadleaf", 11: "other_conifer",

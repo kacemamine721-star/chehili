@@ -101,3 +101,65 @@ def cross_validate_years(train: pd.DataFrame, test: pd.DataFrame, folds: int, bl
                 z = np.log(clf.predict_proba(t[EMBEDDING].to_numpy()) + 1e-6)
                 out[(name, y)][pos] = clf.classes_[(z + shift).argmax(axis=1)]
     return out
+
+
+CANOPY = ["eth", "meta_mean", "meta_tc2"]  # ETH 2020 height (m); Meta 1 m: mean height (m), share >= 2 m (D-061)
+SIMPLE_FIRST = ["linear", "linear_canopy", "boosting", "boosting_canopy", "mlp", "mlp_canopy"]
+
+
+def variants(seed: int) -> dict:
+    """Name -> (columns, classifier) of the models compared in D-061, simplest first (`SIMPLE_FIRST`)."""
+    from sklearn.ensemble import HistGradientBoostingClassifier
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.neural_network import MLPClassifier
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+
+    def linear():
+        return make_pipeline(StandardScaler(), LogisticRegression(C=0.1, max_iter=3000))
+
+    def boosting():
+        return HistGradientBoostingClassifier(max_iter=300, random_state=seed)
+
+    def mlp():
+        # no early stopping: scikit-learn 1.7.2 fails on it with text classes; weight decay instead (D-061)
+        return make_pipeline(StandardScaler(), MLPClassifier((64,), alpha=1e-2, max_iter=300, random_state=seed))
+
+    out = {}
+    for name, make in {"linear": linear, "boosting": boosting, "mlp": mlp}.items():
+        out[name] = (EMBEDDING, make())
+        out[f"{name}_canopy"] = (EMBEDDING + CANOPY, make())
+    return {k: out[k] for k in SIMPLE_FIRST}
+
+
+def fit_balanced(clf, x: np.ndarray, y: pd.Series):
+    """Fit with every class weighing the same in total (as class_weight="balanced")."""
+    from sklearn.pipeline import Pipeline
+    from sklearn.utils.class_weight import compute_sample_weight
+
+    w = compute_sample_weight("balanced", y)
+    key = f"{clf.steps[-1][0]}__sample_weight" if isinstance(clf, Pipeline) else "sample_weight"
+    return clf.fit(x, y, **{key: w})
+
+
+def cross_validate_variants(train: pd.DataFrame, test: pd.DataFrame, specs: dict, target: str, folds: int,
+                            block_m: float, weight: float, seed: int) -> dict[str, np.ndarray]:
+    """Class (`target` column) of every test place by each model of `specs`, fitted without its 10 km square."""
+    from sklearn.base import clone
+    from sklearn.model_selection import GroupKFold
+
+    g = blocks(np.r_[train["x"], test["x"]], np.r_[train["y"], test["y"]], block_m)
+    gt, ge = g[:len(train)], g[len(train):]
+    out = {k: np.empty(len(test), dtype=object) for k in specs}
+    for a, b in GroupKFold(folds, shuffle=True, random_state=seed).split(test, groups=ge):
+        tr = train[~np.isin(gt, ge[b])]
+        for name, (cols, proto) in specs.items():
+            clf = fit_balanced(clone(proto), tr[cols].to_numpy(), tr[target])
+            z = np.log(clf.predict_proba(test.iloc[b][cols].to_numpy()) + 1e-6)
+            out[name][b] = clf.classes_[(z + area_shift(clf.classes_, test[target].iloc[a], weight)).argmax(axis=1)]
+    return out
+
+
+def choose(scores: pd.Series, tie: float = 0.01) -> str:
+    """Best model by score; within `tie` of the best, the simplest (order of `scores`, simplest first)."""
+    return next(k for k, v in scores.items() if v >= scores.max() - tie)

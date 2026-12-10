@@ -1503,6 +1503,43 @@ def fuel_check(
     log.info("%d points; open %s in a browser", len(d), out)
 
 
+@app.command("fuel-label")
+def fuel_label() -> None:
+    """Page to label new training points on pictures (D-061) -> release/map-label/. Needs `fuel-map`, blind points.
+
+    Same page and answers as the second blind round; the points stay at least `label.away_m` from every blind point.
+    Their map class stays in data/fuel/label/points.csv (private); answers go back to data/fuel/label/.
+    """
+    import numpy as np
+    import pandas as pd
+    from rasterio.warp import transform
+
+    from chehili.fuel import check as ck
+    from chehili.fuel import page
+
+    cfg = load_config("fuel")["label"]
+    dst = _data("fuel", "label")
+    if list(dst.glob("answers*.csv")):
+        raise FileExistsError(f"{dst} has answers: move them before drawing new points")
+    veg, t = _fuel_layer()
+    blind = pd.read_csv(_data("fuel", "check", "points.csv"))
+    want = {c: cfg["per_class"].get(c, cfg["per_class"]["other"]) for c in sorted(ck.GROUP)}
+    d = ck.draw(veg, want, cfg["seed"], blind[["row", "col"]].to_numpy(), cfg["away_m"] / abs(t.a))
+    dst.mkdir(parents=True, exist_ok=True)
+    d.to_csv(dst / "points.csv", index=False)
+    pts = []
+    for q in d.itertuples():
+        x, y = t.c + q.col * t.a, t.f + q.row * t.e
+        lon, lat = transform(_grid().crs, "EPSG:4326", [x, x + t.a, x + t.a, x], [y, y, y + t.e, y + t.e])
+        pts.append([q.id, [[round(b, 6), round(a, 6)] for a, b in zip(lon, lat, strict=True)]])
+    key = f"label-{int(d[['row', 'col']].to_numpy().sum())}"
+    out = get_settings().release_dir / "map-label" / "chehili-map-label.html"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(page.build(get_settings().outputs_dir.parent / "assets", key, pts), encoding="utf-8")
+    log.info("%d points (%s); open %s in a browser", len(d), d["veg"].value_counts().sort_index().to_dict(), out)
+    np.testing.assert_array_equal(veg[d["row"], d["col"]], d["veg"])
+
+
 @app.command("fuel-score")
 def fuel_score() -> None:
     """Accuracy of the vegetation map for each data/fuel/check/answers*.csv -> outputs/tables/fuel_check.csv.
@@ -1618,6 +1655,90 @@ def fuel_compare(year: int = typer.Option(2022, help="GLC_FCS30D year (2000-2022
     per[["map", "grouping", *[c for c in per if c not in ("map", "grouping")]]].to_csv(
         tables / "fuel_compare_groups.csv", index=False)
     log.info("test places:\n%s", summary.round(3).to_string(index=False))
+
+
+@app.command("fuel-variants")
+def fuel_variants() -> None:
+    """Fuel classes, canopy height and non-linear models against the present map (D-061). Needs `fuel-train`, Earth
+    Engine (points only). Writes outputs/tables/fuel_variants.csv (test places) and fuel_variants_check.csv (blind
+    points); canopy values in data/fuel/canopy_points.parquet (private).
+    """
+    import numpy as np
+    import pandas as pd
+    import rasterio
+    from sklearn import metrics as mt
+
+    from chehili.data import gee
+    from chehili.fuel import check as ck
+    from chehili.fuel import embeddings as em
+    from chehili.fuel import labels as lb
+    from chehili.fuel import model as fm
+
+    cfg, g, tables = load_config("fuel"), _grid(), get_settings().outputs_dir / "tables"
+    val, seed, weight = cfg["validation"], cfg["labels"]["seed"], cfg["area_weight"]
+    root = _data("fuel", "check")
+    pts = pd.read_csv(root / "points.csv")
+    with rasterio.open(_data("fuel", f"vegetation_{cfg['year']}_20m.tif")) as s:
+        t = s.transform
+    pts["x"], pts["y"] = t.c + (pts["col"] + 0.5) * t.a, t.f + (pts["row"] + 0.5) * t.e
+    pts = pts.join(pd.DataFrame(em.at_points(_fuel_blocks(), pts["x"].to_numpy(), pts["y"].to_numpy()), pts.index,
+                                fm.EMBEDDING))
+    train, test = _fuel_points()
+
+    cache = _data("fuel", "canopy_points.parquet")
+    where = pd.concat([train[["x", "y"]].assign(kind="train"), test[["x", "y"]].assign(kind="test"),
+                       pts[["x", "y"]].assign(kind="check")], ignore_index=True)
+    old = pd.read_parquet(cache) if cache.exists() else None
+    if old is None or not old[["kind", "x", "y"]].equals(where[["kind", "x", "y"]]):
+        gee.init()
+        where = where.join(gee.canopy_at_points(where["x"].to_numpy(), where["y"].to_numpy(), g.crs))
+        where.to_parquet(cache)
+    else:
+        where = old
+    c = {k: d[fm.CANOPY].reset_index(drop=True) for k, d in where.groupby("kind", sort=False)}
+    train, test, pts = (d.join(c[k]) for d, k in ((train, "train"), (test, "test"), (pts, "check")))
+    full = {k: d[[*fm.EMBEDDING, *fm.CANOPY]].notna().all(axis=1) for k, d in (("train", train), ("test", test),
+                                                                                ("check", pts))}
+    log.info("points without canopy, left out of every variant: %s", {k: int((~v).sum()) for k, v in full.items()})
+    train, test, pts = (train[full["train"]].reset_index(drop=True), test[full["test"]].reset_index(drop=True),
+                        pts[full["check"]].reset_index(drop=True))
+    train["fuel"], test["fuel"] = train["veg"].map(lb.FUEL), test["veg"].map(lb.FUEL)
+
+    # test places: the present model regrouped, then each variant trained on fuel classes
+    pred = {"reference_12_classes": pd.Series(fm.cross_validate(train, test, val["folds"], val["block_m"], weight,
+                                                                 seed)["embedding_linear"]).map(lb.FUEL).to_numpy()}
+    specs = fm.variants(seed)
+    pred |= fm.cross_validate_variants(train, test, specs, "fuel", val["folds"], val["block_m"], weight, seed)
+    rows = []
+    for name, v in pred.items():
+        f1 = mt.f1_score(test["fuel"], v, labels=lb.FUEL_CLASSES, average=None, zero_division=0)
+        rows.append({"model": name, "places": len(test), "agreement": mt.accuracy_score(test["fuel"], v),
+                     "macro_f1": float(f1.mean()), **{f"f1_{k}": x for k, x in zip(lb.FUEL_CLASSES, f1, strict=True)}})
+    out = pd.DataFrame(rows)
+    out["chosen"] = out["model"] == fm.choose(out.set_index("model").loc[fm.SIMPLE_FIRST, "macro_f1"])
+    out.to_csv(tables / "fuel_variants.csv", index=False)
+    log.info("test places:\n%s", out.round(3).to_string(index=False))
+
+    # blind points: each variant fitted on every training point; the reference is the map itself
+    answers = sorted(root.glob("answers*.csv"), key=lambda f: f.stem)
+    area, shift_from = pts.groupby("veg")["mapped_ha"].first(), test["fuel"]
+    mapped = {"reference_12_classes": pts["veg"].map(dict(enumerate(lb.CLASSES, 1))).map(lb.FUEL)}
+    for name, (cols, proto) in specs.items():
+        clf = fm.fit_balanced(proto, train[cols].to_numpy(), train["fuel"])
+        z = np.log(clf.predict_proba(pts[cols].to_numpy()) + 1e-6)
+        mapped[name] = pd.Series(clf.classes_[(z + fm.area_shift(clf.classes_, shift_from, weight)).argmax(axis=1)])
+    rows = []
+    for f in answers:
+        d = pts.merge(pd.read_csv(f), on="id", validate="1:1")
+        keep = (d["answer"] != "unknown").to_numpy()
+        d, truth = d[keep], d.loc[keep, "answer"].map(ck.ANSWER)
+        for name, m in mapped.items():
+            total, groups = ck.score_map(d["veg"], m[keep].map(ck.FUEL_GROUP).set_axis(d.index), truth, area)
+            rows.append(groups.assign(model=name, answers=f.stem, **total))
+    chk = pd.concat(rows)
+    chk = chk[["model", "answers", *[k for k in chk if k not in ("model", "answers")]]]
+    chk.to_csv(tables / "fuel_variants_check.csv", index=False)
+    log.info("blind points:\n%s", chk.groupby("model", sort=False)[["accuracy", "margin_95"]].first().round(3))
 
 
 @app.command()

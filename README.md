@@ -131,6 +131,8 @@ $run fire-fronts                              # active fire pixels at 30 m (Land
 $run mtg-fires                                # MTG fire pixels every 10 minutes (needs a free LSA SAF login in .env)
 $run fuel-train-years                         # one vegetation model for 2018-2024 (Earth Engine, points only)
 $run fuel-years                               # vegetation of the year before each fire
+$run fuel-variants                            # fuel classes, canopy height and other models against the present map
+$run fuel-label                               # page to label new training points on pictures
 $run fuel-compare                             # GLC_FCS30D and our vegetation map on the same check points
 ```
 

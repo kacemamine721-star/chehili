@@ -612,3 +612,47 @@ def embeddings_at_points(x, y, year: int, crs: str, cell: float = 20.0, chunk: i
             if n % 10 == 0:
                 log.info("AlphaEarth %d: %d / %d points", year, min(n * chunk, len(lon)), len(lon))
     return out / np.linalg.norm(out, axis=1, keepdims=True)
+
+
+def canopy_at_points(x, y, crs: str, cell: float = 20.0, chunk: int = 500, workers: int = 4):
+    """Canopy height at map coordinates (D-061): `eth` (ETH 2020, m, pixel under the point), `meta_mean` (Meta 1 m mean
+    height in the `cell` square around the point, m) and `meta_tc2` (share of its pixels of 2 m or more).
+    NaN where none."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    import ee
+    import pandas as pd
+    from rasterio.warp import transform
+
+    lon, lat = transform(crs, "EPSG:4326", list(map(float, x)), list(map(float, y)))
+    eth = ee.Image(_ds()["canopy_eth"]).rename("eth")
+    col = ee.ImageCollection(_ds()["canopy_meta"])
+    meta = col.mosaic().setDefaultProjection(col.first().projection())
+    meta = ee.Image.cat([meta.rename("meta_mean"), meta.gte(2).rename("meta_tc2")])
+    out = pd.DataFrame(np.nan, index=range(len(lon)), columns=["eth", "meta_mean", "meta_tc2"])
+
+    def job(i: int) -> None:
+        pts = list(enumerate(zip(lon[i:i + chunk], lat[i:i + chunk], strict=True), i))
+        fc = ee.FeatureCollection([ee.Feature(ee.Geometry.Point([a, b]), {"k": k}) for k, (a, b) in pts])
+        sq = ee.FeatureCollection([ee.Feature(ee.Geometry.Point([a, b]).buffer(cell / 2).bounds(), {"k": k})
+                                   for k, (a, b) in pts])
+        for tries in range(5):
+            try:
+                g1 = eth.reduceRegions(fc, ee.Reducer.first().setOutputs(["eth"]), scale=10).getInfo()["features"]
+                g2 = meta.reduceRegions(sq, ee.Reducer.mean(), scale=1.2, tileScale=4).getInfo()["features"]
+                break
+            except ee.EEException:
+                if tries == 4:
+                    raise
+                time.sleep(10 * (tries + 1))
+        for f in g1 + g2:
+            pr = f["properties"]
+            for c in out.columns:
+                if pr.get(c) is not None:
+                    out.loc[pr["k"], c] = float(pr[c])
+
+    with ThreadPoolExecutor(workers) as ex:
+        for n, _ in enumerate(ex.map(job, range(0, len(lon), chunk)), 1):
+            if n % 10 == 0:
+                log.info("canopy: %d / %d points", min(n * chunk, len(lon)), len(lon))
+    return out

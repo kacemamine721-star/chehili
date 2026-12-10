@@ -165,6 +165,36 @@ def test_verdict_needs_most_fires_to_pass_both_checks():
     assert np.isclose(v.loc["a", "pass_both"], 0.75)
 
 
+def test_fuel_classes_cover_every_class_and_the_check_groups():
+    assert set(lb.FUEL) == set(lb.CLASSES) and set(lb.FUEL_CLASSES) == set(ck.FUEL_GROUP)
+    assert lb.FUEL["scrub_with_trees"] == "scrub" and ck.FUEL_GROUP["scrub"] == "scrub"
+
+
+def test_ties_go_to_the_simpler_model():
+    s = pd.Series({"linear": 0.600, "linear_canopy": 0.605, "boosting": 0.640, "mlp": 0.645})
+    assert fm.choose(s) == "boosting" and fm.choose(pd.Series({"linear": 0.6, "boosting": 0.605})) == "linear"
+
+
+def test_every_variant_learns_a_clear_difference():
+    rng = np.random.default_rng(1)
+    n = 600
+    veg = np.where(np.arange(n) % 2, "scrub", "field")
+    d = pd.DataFrame(rng.normal(0, 0.05, (n, 64)), columns=fm.EMBEDDING).assign(
+        x=rng.uniform(0, 40000, n), y=rng.uniform(0, 40000, n), fuel=veg, eth=np.where(veg == "scrub", 2.0, 0.0),
+        meta_mean=0.0, meta_tc2=0.0)
+    d["A00"] += np.where(veg == "scrub", 0.5, -0.5)
+    pred = fm.cross_validate_variants(d, d, fm.variants(42), "fuel", 3, 10000, 0.0, 42)
+    assert list(pred) == fm.SIMPLE_FIRST and all((v == d["fuel"]).mean() > 0.95 for v in pred.values())
+
+
+def test_new_points_keep_away_from_the_blind_points():
+    veg = np.repeat([1, 9], [5000, 5000]).reshape(100, 100)
+    d = ck.draw(veg, {1: 20, 9: 30}, 3, np.array([[10, 10], [80, 50]]), 15)
+    assert d["veg"].value_counts().to_dict() == {1: 20, 9: 30}
+    assert (np.hypot(d["row"] - 10, d["col"] - 10) > 15).all() and (np.hypot(d["row"] - 80, d["col"] - 50) > 15).all()
+    assert (veg[d["row"], d["col"]] == d["veg"]).all()
+
+
 def test_two_people_agree():
     a = pd.Series(["wooded", "wooded", "field", "field", "scrub"], index=[1, 2, 3, 4, 9])
     b = pd.Series(["wooded", "field", "field", "field"], index=[1, 2, 3, 4])
