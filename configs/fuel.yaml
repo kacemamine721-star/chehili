@@ -16,3 +16,6 @@ masked: [50, 80, 90, 95]         # WorldCover built-up, water and wetland: taken
 test_points: 20000               # random places over the ten governorates
 validation: {block_m: 10000, folds: 5}
 check: {per_class: 25, seed: 7}  # points of the blind check page
+# pass marks of the year-before maps (D-059, fixed before any result): per fire (a) same broad group on unburned land and
+# (b) change inside the outline at least this many times the change outside; a variant passes when this share of fires does
+years_check: {stable_min: 0.85, inside_ratio: 2.0, fires_share: 0.75}

@@ -568,3 +568,47 @@ def download(
     write_raster(path, grid, data, band_names=bands)
     log.info("wrote %s %s (%d requests)", path, data.shape, len(jobs))
     return path
+
+
+def embeddings_at_points(x, y, year: int, crs: str, cell: float = 20.0, chunk: int = 500,
+                         workers: int = 4) -> np.ndarray:
+    """AlphaEarth embedding (points x 64) of `year` at map coordinates `x`, `y` in `crs` (metres), NaN where none.
+
+    Mean of the 10 m pixels of the `cell` metre pixel that holds each point (lattice at multiples of `cell`),
+    normalised to unit length: the values of the Source Cooperative 20 m files within their 8-bit coding (D-059).
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    import ee
+    from rasterio.warp import transform
+
+    bands = [f"A{i:02d}" for i in range(64)]
+    lon, lat = transform(crs, "EPSG:4326", list(map(float, x)), list(map(float, y)))
+    box = ee.Geometry.Rectangle([min(lon) - 0.01, min(lat) - 0.01, max(lon) + 0.01, max(lat) + 0.01])
+    col = ee.ImageCollection(_ds()["alphaearth"]).filterDate(f"{year}-01-01", f"{year + 1}-01-01").filterBounds(box)
+    grid = {"crs": crs, "crsTransform": [cell, 0, 0, 0, -cell, 0]}
+    img = (col.mosaic().setDefaultProjection(ee.Projection(crs, [10, 0, 0, 0, -10, 0]))
+           .reduceResolution(ee.Reducer.mean(), maxPixels=16).reproject(**grid))
+    out = np.full((len(lon), 64), np.nan, "float32")
+
+    def job(i: int) -> None:
+        fc = ee.FeatureCollection([ee.Feature(ee.Geometry.Point([a, b]), {"k": k})
+                                   for k, (a, b) in enumerate(zip(lon[i:i + chunk], lat[i:i + chunk], strict=True), i)])
+        for tries in range(5):
+            try:
+                got = img.reduceRegions(fc, ee.Reducer.first(), tileScale=4, **grid).getInfo()["features"]
+                break
+            except ee.EEException:
+                if tries == 4:
+                    raise
+                time.sleep(10 * (tries + 1))
+        for f in got:
+            pr = f["properties"]
+            if all(b in pr and pr[b] is not None for b in bands):
+                out[pr["k"]] = [pr[b] for b in bands]
+
+    with ThreadPoolExecutor(workers) as ex:
+        for n, _ in enumerate(ex.map(job, range(0, len(lon), chunk)), 1):
+            if n % 10 == 0:
+                log.info("AlphaEarth %d: %d / %d points", year, min(n * chunk, len(lon)), len(lon))
+    return out / np.linalg.norm(out, axis=1, keepdims=True)

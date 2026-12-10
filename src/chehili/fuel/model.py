@@ -69,3 +69,35 @@ def classify(x: np.ndarray, w: np.ndarray, b: np.ndarray) -> tuple[np.ndarray, n
     best = z.argmax(axis=1)
     top = z[np.arange(len(z)), best]
     return best, 100 / np.exp(z - top[:, None]).sum(axis=1)
+
+
+def cross_validate_years(train: pd.DataFrame, test: pd.DataFrame, folds: int, block_m: float, weight: float,
+                         seed: int, base_year: int) -> dict[tuple[str, int], np.ndarray]:
+    """Class of every test place in every year, by the model of `base_year` only and by one model of all years (D-059).
+
+    `train`, `test`: one row per point and year (columns point, year, x, y, veg and the embedding); the test places
+    are split by 10 km squares as in `cross_validate`; training rows of every year in a held-out square are left out.
+    Returns {(model, year): class of each place (ordered by test place number), NaN-free rows only}.
+    """
+    from sklearn.base import clone
+    from sklearn.model_selection import GroupKFold
+
+    places = test[test["year"] == base_year].set_index("point").sort_index()
+    g = blocks(np.r_[train["x"], places["x"]], np.r_[train["y"], places["y"]], block_m)
+    gt, ge = g[:len(train)], g[len(train):]
+    _, proto = models(seed)["embedding_linear"]
+    years = sorted(test["year"].unique())
+    out = {(m, y): np.full(len(places), None, dtype=object) for m in ("model_base", "model_years") for y in years}
+    for a, b in GroupKFold(folds, shuffle=True, random_state=seed).split(places, groups=ge):
+        keep = ~np.isin(gt, ge[b])
+        shift_from = places["veg"].iloc[a]
+        for name, rows in {"model_base": keep & (train["year"] == base_year).to_numpy(), "model_years": keep}.items():
+            tr = train[rows]
+            clf = clone(proto).fit(tr[EMBEDDING].to_numpy(), tr["veg"])
+            shift = area_shift(clf.classes_, shift_from, weight)
+            for y in years:
+                t = test[(test["year"] == y) & test["point"].isin(places.index[b])].set_index("point")
+                pos = places.index.get_indexer(t.index)
+                z = np.log(clf.predict_proba(t[EMBEDDING].to_numpy()) + 1e-6)
+                out[(name, y)][pos] = clf.classes_[(z + shift).argmax(axis=1)]
+    return out

@@ -53,3 +53,33 @@ def per_group(truth: pd.Series, mapped: pd.Series) -> pd.DataFrame:
     a = mt.precision_recall_fscore_support(truth, mapped, labels=labels, zero_division=0)
     return pd.DataFrame({"group": labels, "precision": a[0], "recall": a[1], "f1": a[2], "places": a[3],
                          "mapped": [int((mapped == g).sum()) for g in labels]})
+
+
+# broad types of GLC_FCS30D whose change between two years sends a pixel to the model of that year (D-059 step 3)
+TYPE = np.zeros(256, int)  # 0: no value
+for _k, _codes in enumerate([sum(FORESTS.values(), []), SCRUB, [130, 140, 150, 152, 153], ORCHARD + FIELD, [190],
+                             [200, 201, 202], [*range(180, 188), 210]], 1):
+    TYPE[_codes] = _k
+
+
+def guard(before: np.ndarray, after: np.ndarray, burned: np.ndarray) -> np.ndarray:
+    """Pixels whose class must come from the year before: GLC_FCS30D type changed between `before` and `after`, or
+    `burned` (an EFFIS outline from that year on). Elsewhere the later map holds."""
+    return (TYPE[before] != TYPE[after]) | burned
+
+
+def verdict(rows: pd.DataFrame, stable_min: float, inside_ratio: float, fires_share: float) -> pd.DataFrame:
+    """Per variant: calibration fires checked, share passing (a), (b) and both, and whether the variant passes (D-059).
+
+    `rows`: `fuel_years.csv`; only fires with `inside_px` (calibration fires with a 2024 map after them) are checked.
+    """
+    d = rows[rows["inside_px"].notna()].copy()
+    d["pass_a"] = d["stable_same_group"] >= stable_min
+    d["pass_b"] = d["inside_changed_group"] >= inside_ratio * d["outside_changed_group"]
+    d["pass_both"] = d["pass_a"] & d["pass_b"]
+    out = d.groupby("variant", sort=False).agg(fires=("effis_id", "size"), pass_a=("pass_a", "mean"),
+                                               pass_b=("pass_b", "mean"), pass_both=("pass_both", "mean"),
+                                               median_stable_same_group=("stable_same_group", "median"))
+    out["passes"] = out["pass_both"] >= fires_share
+    out["passes_b"] = out["pass_b"] >= fires_share
+    return out.reset_index()

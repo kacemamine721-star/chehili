@@ -126,6 +126,45 @@ def test_a_group_only_the_map_has_is_a_miss_not_a_class():
     assert list(g.index) == ["broadleaf", "conifer"] and np.isclose(g.loc["conifer", "recall"], 0.5)
 
 
+def test_model_of_all_years_follows_a_drift_the_2024_model_misses():
+    rng = np.random.default_rng(0)
+    rows = []
+    for kind, n in (("train", 400), ("test", 400)):
+        x, y = rng.uniform(0, 40000, n), rng.uniform(0, 40000, n)
+        veg = np.where(np.arange(n) % 2, "scrub", "field")
+        for year, drift in ((2018, 1.0), (2024, 0.0)):
+            e = rng.normal(0, 0.05, (n, 64))
+            e[:, 0] += np.where(veg == "scrub", 1.0, -1.0)
+            e[:, 1] += np.where(veg == "scrub", drift * 2.0, 0.0)  # scrub of 2018 also moves along band 1
+            e[:, 0] -= np.where(veg == "scrub", drift * 2.0, 0.0)  # ... and looks like field on band 0
+            rows.append(pd.DataFrame(e, columns=fm.EMBEDDING).assign(kind=kind, point=np.arange(n), year=year, x=x, y=y,
+                                                                      veg=veg))
+    d = pd.concat(rows, ignore_index=True)
+    train, test = d[d["kind"] == "train"], d[d["kind"] == "test"]
+    pred = fm.cross_validate_years(train, test, 4, 10000, 0.0, 42, 2024)
+    truth = test[test["year"] == 2024].sort_values("point")["veg"].to_numpy()
+    acc = {k: (v == truth).mean() for k, v in pred.items()}
+    assert acc[("model_base", 2024)] > 0.95 and acc[("model_years", 2024)] > 0.95
+    assert acc[("model_base", 2018)] < 0.7 and acc[("model_years", 2018)] > 0.95
+
+
+def test_guard_sends_changed_or_burned_land_to_the_year_before():
+    before = np.array([[72, 72, 120, 10]])
+    after = np.array([[52, 130, 121, 10]])
+    burned = np.array([[False, False, False, True]])
+    assert cp.guard(before, after, burned).tolist() == [[False, True, False, True]]
+
+
+def test_verdict_needs_most_fires_to_pass_both_checks():
+    rows = pd.DataFrame({"variant": ["a"] * 4 + ["b"] * 4, "effis_id": list("wxyz") * 2,
+                         "stable_same_group": [0.9, 0.9, 0.9, 0.5, 0.9, 0.9, 0.5, 0.5],
+                         "inside_changed_group": [0.5] * 8, "outside_changed_group": [0.1] * 8,
+                         "inside_px": [10.0] * 8})
+    v = cp.verdict(rows, 0.85, 2.0, 0.75).set_index("variant")
+    assert v.loc["a", "passes"] and not v.loc["b", "passes"] and v.loc["b", "passes_b"]
+    assert np.isclose(v.loc["a", "pass_both"], 0.75)
+
+
 def test_two_people_agree():
     a = pd.Series(["wooded", "wooded", "field", "field", "scrub"], index=[1, 2, 3, 4, 9])
     b = pd.Series(["wooded", "field", "field", "field"], index=[1, 2, 3, 4])

@@ -1253,12 +1253,86 @@ def fuel_map() -> None:
     log.info("wrote %s", path)
 
 
+TRAIN_YEARS = range(2018, 2025)  # AlphaEarth years of the model of all years (D-059 step 2)
+
+
+def _fuel_point_years():
+    """Training points and test places of `fuel-train`, one row per year 2018-2024, with the Earth Engine embedding
+    (D-059). Cached in data/fuel/points_years.parquet (private); missing years are read again. Rows without a value
+    are dropped and counted."""
+    import pandas as pd
+
+    from chehili.data import gee
+    from chehili.fuel import model as fm
+
+    train, test = _fuel_points()
+    both = pd.concat([train[["x", "y", "veg"]].assign(kind="train"), test[["x", "y", "veg"]].assign(kind="test")])
+    both["point"] = both.index
+    both = both.reset_index(drop=True)
+    path = _data("fuel", "points_years.parquet")
+    have = pd.read_parquet(path) if path.exists() else pd.DataFrame(columns=["kind", "point", "year", "x", "y"])
+    parts = [have]
+    for year in TRAIN_YEARS:
+        if (have["year"] == year).any():
+            continue
+        gee.init()
+        e = gee.embeddings_at_points(both["x"].to_numpy(), both["y"].to_numpy(), year, _grid().crs)
+        parts.append(pd.concat([both[["kind", "point", "x", "y"]].assign(year=year),
+                                pd.DataFrame(e, columns=fm.EMBEDDING)], axis=1))
+        pd.concat(parts, ignore_index=True).to_parquet(path)
+        log.info("AlphaEarth %d: %d of %d points without a value", year, int(pd.isna(e).any(axis=1).sum()), len(e))
+    d = pd.concat(parts, ignore_index=True)
+    if not d[["kind", "point"]].drop_duplicates().merge(both[["kind", "point", "x", "y"]], how="left")[
+            "x"].notna().all():
+        raise ValueError(f"{path} belongs to other points: move it and run again")
+    lost = d[fm.EMBEDDING].isna().any(axis=1)
+    log.info("point-years without a value, dropped: %s", d[lost].groupby(["kind", "year"]).size().to_dict())
+    d = d[~lost].merge(both[["kind", "point", "veg"]], on=["kind", "point"])
+    return d[d["kind"] == "train"].reset_index(drop=True), d[d["kind"] == "test"].reset_index(drop=True)
+
+
+@app.command("fuel-train-years")
+def fuel_train_years() -> None:
+    """One vegetation model for all years 2018-2024 against the 2024 model, on test places of every year (D-059 step 2).
+
+    Needs `fuel-train` and Earth Engine (point sampling only). Writes outputs/tables/fuel_years_model.csv.
+    """
+    import pandas as pd
+    from sklearn import metrics as mt
+
+    from chehili.fuel import labels as lb
+    from chehili.fuel import model as fm
+
+    cfg = load_config("fuel")
+    val = cfg["validation"]
+    train, test = _fuel_point_years()
+    log.info("point-years: train %s, test %s", train.groupby("year").size().to_dict(),
+             test.groupby("year").size().to_dict())
+    pred = fm.cross_validate_years(train, test, val["folds"], val["block_m"], cfg["area_weight"],
+                                   cfg["labels"]["seed"], cfg["year"])
+    truth = test[test["year"] == cfg["year"]].set_index("point").sort_index()["veg"]
+    rows = []
+    for (name, year), v in pred.items():
+        ok = pd.notna(v)
+        t = truth[ok]
+        p = pd.Series(v[ok], index=t.index)
+        rows.append({"model": name.replace("base", str(cfg["year"])), "year": year, "places": int(ok.sum()),
+                     "agreement": mt.accuracy_score(t, p), "macro_f1": mt.f1_score(t, p, average="macro"),
+                     "agreement_5_groups": mt.accuracy_score(t.map(lb.BROAD), p.map(lb.BROAD)),
+                     "macro_f1_5_groups": mt.f1_score(t.map(lb.BROAD), p.map(lb.BROAD), average="macro")})
+    out = pd.DataFrame(rows).sort_values(["model", "year"])
+    out.to_csv(get_settings().outputs_dir / "tables" / "fuel_years_model.csv", index=False)
+    log.info("\n%s", out.round(3).to_string(index=False))
+
+
 @app.command("fuel-years")
 def fuel_years() -> None:
-    """Vegetation of the year before each tier A fire from 2018 (D-056), and the same map of 2024 for the checks.
+    """Vegetation of the year before each tier A fire from 2018 (D-056, D-059), three ways, and 2024 for the checks.
 
-    Writes data/fuel/years/vegetation_<effis_id>_<year>_20m.tif (private; bands: classes of the year before, classes of
-    2024, certainty %; 200 = no vegetation in GLC_FCS30D of the year before) and outputs/tables/fuel_years.csv.
+    Variants: `model_2024` (the 2024 model), `model_years` (one model of 2018-2024, needs `fuel-train-years`),
+    `model_years_guard` (2024 classes of that model except where GLC_FCS30D changed type or an EFFIS outline lies).
+    Writes data/fuel/years/vegetation_<effis_id>_<year>_20m.tif (private; one band per variant and year, see the band
+    descriptions; 200 = no vegetation in GLC_FCS30D of the year before) and outputs/tables/fuel_years.csv.
     """
     import geopandas as gpd
     import numpy as np
@@ -1268,6 +1342,7 @@ def fuel_years() -> None:
     from rasterio.transform import from_origin
 
     from chehili.data import gee
+    from chehili.fuel import compare as cp
     from chehili.fuel import embeddings as em
     from chehili.fuel import labels as lb
     from chehili.fuel import model as fm
@@ -1279,11 +1354,14 @@ def fuel_years() -> None:
     dets = pd.read_parquet(_interim("progression_detections.parquet"))
     every = gpd.read_parquet(_interim("effis_burnt_areas.parquet")).to_crs(fires.crs)
     train, test = _fuel_points()
-    cols, clf = fm.models(cfg["labels"]["seed"])["embedding_linear"]
-    clf.fit(train[cols].to_numpy(), train["veg"])
-    w, b = fm.linear_weights(clf)
-    b = b + fm.area_shift(clf.classes_, test["veg"], cfg["area_weight"])
-    codes = np.array([lb.CLASSES.index(c) + 1 for c in clf.classes_])
+    train_y, _ = _fuel_point_years()
+    models = {}
+    for name, tr in {"model_2024": train, "model_years": train_y}.items():
+        cols, clf = fm.models(cfg["labels"]["seed"])["embedding_linear"]
+        clf.fit(tr[cols].to_numpy(), tr["veg"])
+        w, b = fm.linear_weights(clf)
+        b = b + fm.area_shift(clf.classes_, test["veg"], cfg["area_weight"])
+        models[name] = (w, b, np.array([lb.CLASSES.index(c) + 1 for c in clf.classes_]))
     broad_names = sorted(set(lb.BROAD.values()))
     broad = np.zeros(256, int)  # class code -> broad group number (0: none)
     for k, c in enumerate(lb.CLASSES, 1):
@@ -1294,7 +1372,8 @@ def fuel_years() -> None:
     gee.init()
     cell, m = em.CELL, scfg["margin_m"]
 
-    def classes(year, west, north, nx, ny):
+    def classes(year, west, north, nx, ny) -> dict[str, np.ndarray]:
+        """Class of each pixel in `year` by each model (0 where no embedding)."""
         root = _data("fuel", f"embeddings_{year}")
         i0, j0 = em.block_of(west, north - ny * cell)
         i1, j1 = em.block_of(west + (nx - 1) * cell, north - cell)
@@ -1302,10 +1381,12 @@ def fuel_years() -> None:
         em.download(root, index[index["year"] == year], fires.crs, blocks, workers=6)
         a = em.window(root, west, north, nx, ny)
         good = a[0] != em.NODATA
-        best, sure = fm.classify(em.decode(a[:, good].T), w, b)
-        cls, cert = np.zeros((ny, nx), "uint8"), np.zeros((ny, nx), "uint8")
-        cls[good], cert[good] = codes[best], np.round(sure)
-        return cls, cert
+        x, out = em.decode(a[:, good].T), {}
+        for name, (w, b, codes) in models.items():
+            cls = np.zeros((ny, nx), "uint8")
+            cls[good] = codes[fm.classify(x, w, b)[0]]
+            out[name] = cls
+        return out
 
     rows = []
     for _, fire in fires.iterrows():
@@ -1315,42 +1396,61 @@ def fuel_years() -> None:
         west = em.ORIGIN + np.floor((x0 - m - em.ORIGIN) / cell) * cell
         north = np.ceil((y1 + m) / cell) * cell
         nx, ny = int(np.ceil((x1 + m - west) / cell)), int(np.ceil((north - (y0 - m)) / cell))
-        before, cert = classes(year - 1, west, north, nx, ny)
-        now, _ = classes(2024, west, north, nx, ny)
+        before, now = classes(year - 1, west, north, nx, ny), classes(2024, west, north, nx, ny)
         lc_year = min(year - 1, 2022)
         lc = sim.landcover(west, north - ny * cell, nx, ny, cell, ds[scfg["landcover"]], lc_year)[::-1]  # north-up
-        bare = (lc == 0) | np.isin(lc, scfg["unburnable_classes"])
-        before[bare], now[bare] = 200, 200
-        path = out_dir / f"vegetation_{fid}_{year - 1}_20m.tif"
-        with rasterio.open(path, "w", driver="GTiff", width=nx, height=ny, count=3, dtype="uint8", nodata=0,
-                           crs=fires.crs, transform=from_origin(west, north, cell, cell), compress="deflate") as d:
-            d.write(np.stack([before, now, cert]))
-            d.descriptions = (f"vegetation_{year - 1}", "vegetation_2024", "certainty_pct")
+        lc22 = lc if lc_year == 2022 else sim.landcover(west, north - ny * cell, nx, ny, cell,
+                                                        ds[scfg["landcover"]], 2022)[::-1]
         yy, xx = np.mgrid[0:ny, 0:nx]
         cx, cy = west + (xx + 0.5) * cell, north - (yy + 0.5) * cell
         near = every[every.intersects(shapely.box(west, north - ny * cell, west + nx * cell, north))]
-        burned_any = shapely.contains_xy(shapely.union_all(near.geometry.to_numpy()), cx, cy) if len(near) else (
-            np.zeros_like(cx, bool))
-        own = shapely.contains_xy(fire.geometry, cx, cy)
-        veg = (before >= 1) & (before <= 12) & (now >= 1) & (now <= 12)
-        same = broad[before] == broad[now]
-        stable = veg & ~burned_any
-        row = {"effis_id": fid, "role": fire["role"], "fire_year": year, "map_year": year - 1,
-               "landcover_year": lc_year, "domain_px": nx * ny, "no_embedding_share": float((before == 0).mean()),
-               "stable_px": int(stable.sum()), "stable_same_group": float(same[stable].mean())}
-        if fire["role"] == "calibration" and year <= 2023:  # 2024 map after the fire; test fires are not looked at
-            inside = veg & own
-            row |= {"inside_px": int(inside.sum()), "inside_changed_group": float((~same[inside]).mean()),
-                    "outside_changed_group": float((~same[stable]).mean())}
-            for k, g in enumerate(broad_names, 1):
-                row[f"before_{g}_share"] = float((broad[before[own]] == k).mean())
-        rows.append(row)
-        log.info("fire %s (%d): map %d, %d x %d px, same group on stable land %.2f", fid, year, year - 1, nx, ny,
-                 row["stable_same_group"])
+
+        def inside_any(d, cx=cx, cy=cy):
+            return shapely.contains_xy(shapely.union_all(d.geometry.to_numpy()), cx, cy) if len(d) else (
+                np.zeros_like(cx, bool))
+
+        burned_any, own = inside_any(near), shapely.contains_xy(fire.geometry, cx, cy)
+        guarded = cp.guard(lc, lc22, inside_any(near[near["year"] >= year - 1]))
+        before["model_years_guard"] = np.where(guarded, before["model_years"], now["model_years"]).astype("uint8")
+        now["model_years_guard"] = now["model_years"]
+        bare = (lc == 0) | np.isin(lc, scfg["unburnable_classes"])
+        for v in before:
+            before[v][bare], now[v][bare] = 200, 200
+        bands = {f"{v}_{year - 1}": before[v] for v in before} | {f"{v}_2024": now[v] for v in ("model_2024",
+                                                                                                "model_years")}
+        bands["guarded"] = guarded.astype("uint8")
+        with rasterio.open(out_dir / f"vegetation_{fid}_{year - 1}_20m.tif", "w", driver="GTiff", width=nx,
+                           height=ny, count=len(bands), dtype="uint8", nodata=0, crs=fires.crs,
+                           transform=from_origin(west, north, cell, cell), compress="deflate") as d:
+            d.write(np.stack(list(bands.values())))
+            d.descriptions = tuple(bands)
+        for v in before:
+            b4, n4 = before[v], now[v]
+            veg = (b4 >= 1) & (b4 <= 12) & (n4 >= 1) & (n4 <= 12)
+            same = broad[b4] == broad[n4]
+            stable = veg & ~burned_any
+            row = {"variant": v, "effis_id": fid, "role": fire["role"], "fire_year": year, "map_year": year - 1,
+                   "landcover_year": lc_year, "domain_px": nx * ny, "no_embedding_share": float((b4 == 0).mean()),
+                   "guarded_share": float(guarded[veg].mean()) if v == "model_years_guard" else np.nan,
+                   "stable_px": int(stable.sum()), "stable_same_group": float(same[stable].mean())}
+            if fire["role"] == "calibration" and year <= 2023:  # 2024 map after the fire; test fires are not looked at
+                inside = veg & own
+                row |= {"inside_px": int(inside.sum()), "inside_changed_group": float((~same[inside]).mean()),
+                        "outside_changed_group": float((~same[stable]).mean())}
+                for k, g in enumerate(broad_names, 1):
+                    row[f"before_{g}_share"] = float((broad[b4[own]] == k).mean())
+            rows.append(row)
+        log.info("fire %s (%d): map %d, %d x %d px, same group on stable land %s", fid, year, year - 1, nx, ny,
+                 {r["variant"]: round(r["stable_same_group"], 2) for r in rows[-len(before):]})
     rep = get_settings().outputs_dir / "tables"
     rep.mkdir(parents=True, exist_ok=True)
-    pd.DataFrame(rows).round(4).to_csv(rep / "fuel_years.csv", index=False)
-    log.info("wrote %s", rep / "fuel_years.csv")
+    rows = pd.DataFrame(rows).round(4)
+    rows.to_csv(rep / "fuel_years.csv", index=False)
+    v = cp.verdict(rows, **cfg["years_check"])
+    by_year = rows[rows["inside_px"].notna()].groupby(["variant", "map_year"])["stable_same_group"].median().unstack()
+    v = v.merge(by_year.add_prefix("median_stable_").reset_index(), on="variant")
+    v.to_csv(rep / "fuel_years_verdict.csv", index=False)
+    log.info("wrote %s and fuel_years_verdict.csv:\n%s", rep / "fuel_years.csv", v.round(3).to_string(index=False))
 
 
 def _fuel_layer():

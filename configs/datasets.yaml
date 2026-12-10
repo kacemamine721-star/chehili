@@ -57,6 +57,7 @@ ee:
   ndvi: MODIS/061/MOD13Q1
   worldcover: ESA/WorldCover/v200
   glc_fcs30d: projects/sat-io/open-datasets/GLC-FCS30D/annual   # 30 m, bands b1..b23 = 2000..2022 (checked 2026-12-08)
+  alphaearth: GOOGLE/SATELLITE_EMBEDDING/V1/ANNUAL   # 10 m, A00..A63, yearly 2017-2025, EPSG:32632 tiles here (checked 2026-12-10, D-059)
   worldpop: WorldPop/GP/100m/R2025A/v1/pop   # GP/100m/pop is deprecated in the catalog
   dem: USGS/SRTMGL1_003
   gem15: projects/climate-and-sustainability/assets/gem-15_v1_1   # Google GEM-15, band dtm, 15 m, tiles (D-006; checked 2026-12-09)

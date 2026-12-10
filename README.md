@@ -129,6 +129,7 @@ $run spread-gsa                               # sensitivity of the Rothermel spr
 $run forefire                                 # ForeFire reference runs on the well-observed fires
 $run fire-fronts                              # active fire pixels at 30 m (Landsat 8/9) and 20 m (Sentinel-2)
 $run mtg-fires                                # MTG fire pixels every 10 minutes (needs a free LSA SAF login in .env)
+$run fuel-train-years                         # one vegetation model for 2018-2024 (Earth Engine, points only)
 $run fuel-years                               # vegetation of the year before each fire
 $run fuel-compare                             # GLC_FCS30D and our vegetation map on the same check points
 ```
