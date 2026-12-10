@@ -133,6 +133,7 @@ $run fuel-train-years                         # one vegetation model for 2018-20
 $run fuel-years                               # vegetation of the year before each fire
 $run fuel-variants                            # fuel classes, canopy height and other models against the present map
 $run fuel-label                               # page to label new training points on pictures
+$run fuel-models                              # Scott & Burgan fuel models of the fuel classes (FirEUrisk crosswalk)
 $run fuel-compare                             # GLC_FCS30D and our vegetation map on the same check points
 ```
 

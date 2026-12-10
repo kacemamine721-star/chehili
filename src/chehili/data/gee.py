@@ -656,3 +656,62 @@ def canopy_at_points(x, y, crs: str, cell: float = 20.0, chunk: int = 500, worke
             if n % 10 == 0:
                 log.info("canopy: %d / %d points", min(n * chunk, len(lon)), len(lon))
     return out
+
+
+def fuel_model_inputs(x, y, crs: str, cgls_year: int, regime: dict, map_years: list[int], chunk: int = 500,
+                      workers: int = 4):
+    """Inputs of the fuel models at map coordinates (D-062): `map_mm` (CHIRPS mean annual precipitation over
+    `map_years`), `p_<m>` and `t_<m>` (ERA5-Land mean precipitation, mm, and temperature, degC, of each regime month
+    over `regime["years"]`) and `cgls` (CGLS-LC100 discrete class of `cgls_year`). NaN where none."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    import ee
+    import pandas as pd
+    from rasterio.warp import transform
+
+    ds = _ds()
+    lon, lat = transform(crs, "EPSG:4326", list(map(float, x)), list(map(float, y)))
+    y0, y1 = regime["years"]
+    era = ee.ImageCollection(ds["era5_monthly"]).filterDate(f"{y0}-01-01", f"{y1 + 1}-01-01")
+    era_proj = era.first().projection()
+    bands = []
+    for m in regime["months"]:
+        c = era.filter(ee.Filter.calendarRange(m, m, "month"))
+        bands += [c.select("total_precipitation_sum").mean().multiply(1000).rename(f"p_{m}"),
+                  c.select("temperature_2m").mean().subtract(273.15).rename(f"t_{m}")]
+    climate = ee.Image.cat(bands).setDefaultProjection(era_proj)
+    a, b = map_years
+    chirps = ee.ImageCollection(ds["chirps"]).filterDate(f"{a}-01-01", f"{b + 1}-01-01")
+    rain = chirps.select("precipitation").sum().divide(b - a + 1).rename("map_mm") \
+        .setDefaultProjection(chirps.first().projection())
+    cgls = ee.ImageCollection(ds["cgls_lc100"]).filter(ee.Filter.eq("system:index", str(cgls_year))).first() \
+        .select("discrete_classification").rename("cgls")
+    first = ee.Reducer.first()
+    parts = [(climate, era_proj, first), (rain, chirps.first().projection(), first.setOutputs(["map_mm"])),
+             (cgls, cgls.projection(), first.setOutputs(["cgls"]))]
+    cols = ["map_mm", *[f"{k}_{m}" for m in regime["months"] for k in ("p", "t")], "cgls"]
+    out = pd.DataFrame(np.nan, index=range(len(lon)), columns=cols)
+
+    def job(i: int) -> None:
+        fc = ee.FeatureCollection([ee.Feature(ee.Geometry.Point([p, q]), {"k": k})
+                                   for k, (p, q) in enumerate(zip(lon[i:i + chunk], lat[i:i + chunk], strict=True), i)])
+        for img, proj, reducer in parts:
+            for tries in range(5):
+                try:
+                    got = img.reduceRegions(fc, reducer, crs=proj).getInfo()["features"]
+                    break
+                except ee.EEException:
+                    if tries == 4:
+                        raise
+                    time.sleep(10 * (tries + 1))
+            for f in got:
+                pr = f["properties"]
+                for c in cols:
+                    if pr.get(c) is not None:
+                        out.loc[pr["k"], c] = float(pr[c])
+
+    with ThreadPoolExecutor(workers) as ex:
+        for n, _ in enumerate(ex.map(job, range(0, len(lon), chunk)), 1):
+            if n % 10 == 0:
+                log.info("fuel model inputs: %d / %d points", min(n * chunk, len(lon)), len(lon))
+    return out

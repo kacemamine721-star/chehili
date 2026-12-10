@@ -99,3 +99,21 @@ def test_fronts_stop_half_a_wind_cell_before_the_domain_edge():
     (area,), = _run(_case(6, u=3.0))
     gap = W + N * RES - area.bounds[2]
     assert WIND_CELL / 2 - 3 * RES < gap < WIND_CELL / 2 + 3 * RES
+
+
+@pytest.mark.parametrize("code", ["SH2", "SH7", "TU1", "GR2", "GR4"])
+def test_every_crosswalk_model_matches_its_published_rate(code):
+    """The equivalent one-class fuel (D-055) holds for the models of the crosswalk (D-062), not only SH5."""
+    import pyrothermel as pr
+
+    wind, dead, live = 2.0, 0.06, (0.6, 0.9)
+    ms = pr.MoistureScenario(dead, dead + 0.01, dead + 0.02, *live)
+    run = pr.PyrothermelRun(pr.FuelModel.from_existing(code), ms, wind * 3.6, wind_input_mode="direct_midflame")
+    reference = run.run_surface_fire_in_direction_of_max_spread()["spread_rate"] * 1000 / 60
+    minutes = float(np.clip(60.0 / reference, 10, 60))  # long enough for the front to move well beyond its 20 m steps
+    table, moist = sim.fuel_table(code, live, 0.005)
+    c = _case(2, u=wind, fuel=[sim.moisture_index(dead, moist)] * 3, times=[600.0, 600.0 + 60 * minutes])
+    c["fuel_table"] = table
+    (a, b), = _run(c)
+    forefire = (b.bounds[2] - a.bounds[2]) / minutes  # m/min
+    assert forefire == pytest.approx(reference, rel=0.08)

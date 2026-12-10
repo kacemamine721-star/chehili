@@ -1,0 +1,20 @@
+{
+  "places": 14883,
+  "share_A": 1.0,
+  "months": [
+    6,
+    7,
+    8
+  ],
+  "years": [
+    1981,
+    2010
+  ],
+  "rule": "A if a month has P (mm) < 2 T (degC); Aragoneses et al. 2023, Section 3.2",
+  "driest_month_margin_mm_median": -46.97613922279896,
+  "map_mm_quantiles": {
+    "0.05": 303.6353696405,
+    "0.5": 478.4605162362271,
+    "0.95": 875.7733552951139
+  }
+}

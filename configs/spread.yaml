@@ -76,6 +76,23 @@ forefire:
   minSpeed: 0
   wind_cell_m: 250                 # smallest wind layer cell (larger for big domains, < 64 cells); fronts stop half a cell before the edge
 
+# Fuel models (B4, D-062): FirEUrisk crosswalk (Aragoneses et al. 2023, ESSD 15:1287, Table 5) from our fuel classes to
+# Scott & Burgan (2005) models, per climate regime (A arid/semi-arid, H sub-humid/humid). Parameters from pyrothermel.
+fuel_models:
+  crosswalk:
+    conifer_forest: {open: {A: SH7, H: SH8}, closed: {A: TU1, H: TU2}}     # 1211 / 1212 needleleaf evergreen
+    broadleaf_forest: {open: {A: SH7, H: SH8}, closed: {A: TU1, H: TU2}}   # 1111 / 1112 broadleaf evergreen
+    scrub: {low: {A: SH2, H: SH3}, medium: {A: SH7, H: SH8}, high: {A: SH5, H: SH9}}   # 21 / 22 / 23 shrubland
+    grass_steppe: {A: GR4, H: GR8}                                         # 32 medium grassland (assumed, D-062)
+    orchard: {A: GR2, H: GR6}                                              # 42 woody cropland
+    field: {A: GR4, H: GR6}                                                # 41 herbaceous cropland
+  sensitivity: [SH5, TU5, GR2]       # deciduous broadleaf open / closed (1121 / 1122), low grassland (31)
+  regime: {months: [6, 7, 8], years: [1981, 2010]}     # A if one of these months has P (mm) < 2 T (degC), ERA5-Land
+  closed_forest_classes: [111, 112, 113, 114, 115, 116]  # CGLS-LC100 closed forest (tree cover > 70 %)
+  cgls_years: [2015, 2019]           # a map uses the CGLS year before the fire, at most 2019
+  shrub_depth: {map_years: [1981, 2010], edges_m: [0.5, 1.5]}   # depth from mean annual rain (CHIRPS), Eqs. 1-2
+  table: {wind_10m_kmh: 20, m1h: 0.06, live: L2}       # conditions of outputs/tables/fuel_models.csv
+
 fire_fronts:                       # active fire pixels in Landsat 8/9 and Sentinel-2 scenes during tier A fires (D-057)
   pad_hours: 24                    # scenes from a day before the first VIIRS detection to a day after the last
   margin_m: 3000                   # around the EFFIS outline; the Schroeder window is 61 pixels (1.8 km)

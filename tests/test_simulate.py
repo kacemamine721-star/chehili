@@ -82,3 +82,33 @@ def test_sentinel2_mediterranean_rule():
     b4, b11, b12 = (np.array([v]) for v in
                     ([0.10, 0.30, 0.05, 0.05], [0.60, 0.45, 0.30, 0.20], [0.80, 0.40, 0.50, 1.20]))
     np.testing.assert_array_equal(af.hu_mediterranean(b4, b11, b12)[0], [True, False, False, True])
+
+
+def test_shrub_depth_follows_the_published_equations_and_classes():
+    from chehili.spread import fuels as fu
+
+    # depth 0.5 m and 1.5 m are reached at about 353 and 642 mm/yr (their Eqs. 1-2)
+    d = fu.shrub_depth_m([300, 353.0, 500, 642.5, 1000, 5000])
+    assert d[0] < 0.5 <= d[1] < d[2] < 1.5 <= d[3] < d[4] and d[5] == 6
+    assert list(fu.shrub_height(d)) == ["low", "medium", "medium", "high", "high", "high"]
+
+
+def test_dry_summer_month_makes_the_regime_arid():
+    from chehili.spread import fuels as fu
+
+    p = np.array([[5.0, 2.0, 10.0], [80.0, 90.0, 70.0]])   # mm in June, July, August
+    t = np.array([[24.0, 27.0, 27.0], [18.0, 20.0, 20.0]])  # degC
+    assert fu.dry_summer(p, t).tolist() == [True, False]
+
+
+def test_crosswalk_picks_open_closed_and_shrub_height():
+    import pandas as pd
+
+    from chehili.settings import load_config
+    from chehili.spread import fuels as fu
+
+    cw = load_config("spread")["fuel_models"]["crosswalk"]
+    f = pd.Series(["conifer_forest", "conifer_forest", "scrub", "scrub", "orchard", None])
+    m = fu.model_of(f, pd.Series([False, True, False, False, False, False]),
+                    pd.Series(["low", "low", "low", "high", "low", "low"]), pd.Series(["A"] * 5 + ["H"]), cw)
+    assert m.tolist() == ["SH7", "TU1", "SH2", "SH5", "GR2", "NB"]

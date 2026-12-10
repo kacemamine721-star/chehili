@@ -1744,6 +1744,80 @@ def fuel_variants() -> None:
     log.info("blind points:\n%s", chk.groupby("model", sort=False)[["accuracy", "margin_95"]].first().round(3))
 
 
+@app.command("fuel-models")
+def fuel_models() -> None:
+    """Fuel models of the fuel classes (B4, D-062): FirEUrisk crosswalk to Scott & Burgan. Needs `fuel-map`,
+    `fuel-train` and Earth Engine (points only). Writes outputs/tables/fuel_models.csv, fuel_model_shares.csv and
+    outputs/metrics/fuel_regime.json; inputs at the test places in data/fuel/fuel_model_points.parquet (private).
+    """
+    import json
+
+    import numpy as np
+    import pandas as pd
+    import rasterio
+
+    from chehili.data import gee
+    from chehili.fuel import labels as lb
+    from chehili.spread import fuels as fu
+    from chehili.spread.moisture import wind_20ft_from_10m
+
+    cfg = load_config("spread")
+    fm_cfg, ff = cfg["fuel_models"], cfg["forefire"]
+    _, test = _fuel_points()
+    cache = _data("fuel", "fuel_model_points.parquet")
+    cgls_year = fm_cfg["cgls_years"][1]  # the 2024 map: the latest CGLS year (2019)
+    if cache.exists() and len(pd.read_parquet(cache)) == len(test):
+        inp = pd.read_parquet(cache)
+    else:
+        gee.init()
+        inp = gee.fuel_model_inputs(test["x"].to_numpy(), test["y"].to_numpy(), _grid().crs, cgls_year,
+                                    fm_cfg["regime"], fm_cfg["shrub_depth"]["map_years"])
+        inp.to_parquet(cache)
+    with rasterio.open(_data("fuel", f"vegetation_{load_config('fuel')['year']}_20m.tif")) as s:
+        code = np.array([v[0] for v in s.sample(zip(test["x"], test["y"], strict=True), indexes=1)])
+    d = inp.assign(map_class=code)
+    d["fuel"] = pd.Series(code).map(dict(enumerate(lb.CLASSES, 1))).map(lb.FUEL)
+    lost = d[["map_mm", "cgls", *[c for c in d if c.startswith(("p_", "t_"))]]].isna().any(axis=1)
+    log.info("places without an input value, left out: %d of %d", int(lost.sum()), len(d))
+    d = d[~lost].reset_index(drop=True)
+    months = fm_cfg["regime"]["months"]
+    p_mm, t_c = d[[f"p_{m}" for m in months]].to_numpy(), d[[f"t_{m}" for m in months]].to_numpy()
+    dry = fu.dry_summer(p_mm, t_c)
+    d["regime"] = np.where(dry, "A", "H")
+    d["closed"] = d["cgls"].isin(fm_cfg["closed_forest_classes"])
+    d["shrub_depth_m"] = fu.shrub_depth_m(d["map_mm"])
+    d["shrub_height"] = fu.shrub_height(d["shrub_depth_m"], fm_cfg["shrub_depth"]["edges_m"])
+    cw = fm_cfg["crosswalk"]
+    d["model"] = fu.model_of(d["fuel"], d["closed"], d["shrub_height"], d["regime"], cw)
+    d["model_other_regime"] = fu.model_of(d["fuel"], d["closed"], d["shrub_height"],
+                                          d["regime"].map({"A": "H", "H": "A"}), cw)
+
+    metrics = get_settings().outputs_dir / "metrics"
+    regime = {"places": len(d), "share_A": float(dry.mean()), "months": months, "years": fm_cfg["regime"]["years"],
+              "rule": "A if a month has P (mm) < 2 T (degC); Aragoneses et al. 2023, Section 3.2",
+              "driest_month_margin_mm_median": float(np.median((p_mm - 2 * t_c).min(axis=1))),
+              "map_mm_quantiles": {q: float(d["map_mm"].quantile(q)) for q in (0.05, 0.5, 0.95)}}
+    (metrics / "fuel_regime.json").write_text(json.dumps(regime, indent=2), encoding="utf-8")
+    shares = (d.groupby(["fuel", "model"], dropna=False).size().rename("places").reset_index()
+              .assign(share=lambda t: t["places"] / len(d)))
+    tables = get_settings().outputs_dir / "tables"
+    shares.to_csv(tables / "fuel_model_shares.csv", index=False)
+
+    t = fm_cfg["table"]
+    wind = float(wind_20ft_from_10m(t["wind_10m_kmh"])) * ff["wind_adjustment"]
+    live = tuple(ff["live_moisture"][t["live"]])
+    used = {m for e in cw.values() for m in ([e["A"], e["H"]] if "A" in e else
+                                             [v for sub in e.values() for v in sub.values()])}
+    used = sorted(used | set(fm_cfg["sensitivity"]))
+    rows = [{"model": m, "main_regime_A": m in set(d.loc[d["regime"] == "A", "model"]),
+             "share_of_places": float((d["model"] == m).mean()), **fu.behaviour(m, wind, t["m1h"], live)}
+            for m in used]
+    pd.DataFrame(rows).assign(wind_10m_kmh=t["wind_10m_kmh"], wind_midflame_kmh=wind, m1h=t["m1h"],
+                              live=t["live"]).to_csv(tables / "fuel_models.csv", index=False)
+    log.info("regime A at %.3f of %d places\n%s\n%s", regime["share_A"], len(d),
+             shares.round(3).to_string(index=False), pd.DataFrame(rows).round(2).to_string(index=False))
+
+
 @app.command()
 def release() -> None:
     """Public data set -> release/chehili-data-<version>/ (D-038). Nothing is uploaded."""
