@@ -21,6 +21,8 @@
 > [!IMPORTANT]
 > Chehili is research. It is not an official warning service: in case of fire, follow Civil Protection (Protection civile, الحماية المدنية).
 
+**Summer 2026 burnt more land in the north of Tunisia than any year since 2004.** That is the whole record of EFFIS, the European fire service, for this area ([table](outputs/tables/effis_check_by_year.csv)). A count of fires would have missed it: our satellite list gives 2026 an ordinary number of forest fires. Could such a season be seen coming, and how far would its fires run? Answering needs open data and models tested honestly against simple references. 2026 is that test: no model in Chehili has been tuned on it.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/brand/readme-fires-dark.png" />
   <img src="assets/brand/readme-fires-light.png" alt="Map of every forest fire detected by satellite from May to October, 2012 to 2026, in ten governorates, with a bar chart of fires per year" width="100%" />
@@ -172,6 +174,12 @@ The project began as a course project (Advanced Geomatics, Project 6) on five go
 | `outputs/` | Generated metrics, tables and figures |
 | `assets/` | Logo, icons, map sprites, fonts, interface kit ([rules](assets/README.md)) |
 | `tests/` | Tests on synthetic data |
+
+## Help and contributions
+
+- **Questions, bugs, errors in the data:** open an [issue](https://github.com/kacemamine721-star/chehili/issues). Please say which file or command, and what you expected.
+- **Pull requests are not accepted yet.** A contribution guide (`CONTRIBUTING.md`) will come when the first part, the data set, is finished. Issues are welcome now.
+- Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md). Report a problem privately to kacem.amine@mse.u-manouba.tn.
 
 ## Licence and sources
 
