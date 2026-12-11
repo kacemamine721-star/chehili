@@ -4,8 +4,7 @@ process, as in `chehili forefire`, because a second ForeFire instance in one pro
 wind direction, upslope only, array orientation (unburnable land), hourly moisture and the stop before the edge.
 """
 
-from concurrent.futures import ProcessPoolExecutor
-from multiprocessing import get_context
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import pytest
@@ -39,10 +38,20 @@ def _case(hours: float, u: float = 0.0, v: float = 0.0, altitude=None, burnable=
     }
 
 
-def _run(*cases):
-    """Areas (shapely) at the requested times of each case, every case in a fresh process."""
-    with ProcessPoolExecutor(1, mp_context=get_context("spawn"), max_tasks_per_child=1) as ex:
-        return [[shapely.from_wkt(o["wkt"]) for o in ex.submit(sim.run_fire, c).result()] for c in cases]
+def _run(*cases, workers: int = 1):
+    """Areas (shapely) at the requested times of each case, every case in a fresh process, as `chehili forefire`."""
+    with ThreadPoolExecutor(workers) as ex:
+        jobs = [ex.submit(sim.run_isolated, c) for c in cases]
+        return [[shapely.from_wkt(o["wkt"]) for o in j.result(timeout=600)] for j in jobs]
+
+
+def test_more_runs_than_workers_all_finish_and_an_error_comes_back():
+    """The old pool (one task per worker process) could hang with idle workers (D-071)."""
+    cases = [_case(0.5, u=u) for u in (0.0, 0.5, 1.0, 1.5, 2.0)]
+    areas = _run(*cases, workers=2)
+    assert len(areas) == 5 and areas[0][0].area < areas[-1][0].area  # results in submission order
+    with pytest.raises(KeyError):
+        _run({k: v for k, v in cases[0].items() if k != "times"})
 
 
 def _extent(area) -> dict:

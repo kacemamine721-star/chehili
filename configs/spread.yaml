@@ -76,7 +76,7 @@ forefire:
     canopy: {cover: 0.7, height_m: 10, crown_ratio: 0.5}   # cover: lower limit of CGLS closed forest; height, ratio assumed
   moisture_step: 0.005             # dead fuel moisture hour by hour (hourly FFMC from the last noon), in steps of 0.5 %
   workers: 4                       # ForeFire runs side by side (4 cores here); changes the time, not the results
-  margin_m: 3000
+  margin_m: 10000                 # around the outline and the areas seen (D-071; 3000 until D-070)
   score_bands_h: [[0, 3], [3, 9], [9, 15], [15, 27], [27, 51]]   # hours since the first pass, one pass per fire and band (D-067)
   max_edge_share: 0.1              # fuels compared only in bands with at most this share of fires at the domain edge (D-067)
   spatialIncrement: 2

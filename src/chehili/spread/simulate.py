@@ -223,6 +223,16 @@ def pass_scores(simulated, observed, start, previous_ha: float) -> dict:
             "stalled": bool(simulated.area / 1e4 < previous_ha * 1.001)}
 
 
+def run_isolated(case: dict) -> list[dict]:
+    """`run_fire` in a fresh process of its own (one ForeFire instance per process), its error raised here. A pool
+    whose workers run one task each (`max_tasks_per_child=1`) hung with idle workers in Python 3.11 (D-071)."""
+    from concurrent.futures import ProcessPoolExecutor
+    from multiprocessing import get_context
+
+    with ProcessPoolExecutor(1, mp_context=get_context("spawn")) as one:
+        return one.submit(run_fire, case).result()
+
+
 def run_fire(case: dict) -> list[dict]:
     """One ForeFire run; call it in a fresh process (see module docstring). Returns the simulated area (WKT) at each
     requested time. `case["hours"]`: t (s), u, v (wind, m/s; times `case["wind_factor"]`, a value per cell, rows

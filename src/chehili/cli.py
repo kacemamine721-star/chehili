@@ -631,8 +631,7 @@ def forefire_runs(test_fires: bool = False) -> None:
     data/spread/forefire/fronts.gpkg and outputs/figures/forefire_<effis_id>.png (main fuel and scenario).
     """
     import json
-    from concurrent.futures import ProcessPoolExecutor
-    from multiprocessing import get_context
+    from concurrent.futures import ThreadPoolExecutor
 
     import geopandas as gpd
     import numpy as np
@@ -670,7 +669,7 @@ def forefire_runs(test_fires: bool = False) -> None:
     params = {k: cfg[k] for k in ("model", "spatialIncrement", "minimalPropagativeFrontDepth", "perimeterResolution",
                                   "relax", "minSpeed", "wind_cell_m")}
     rows, shapes, info = [], [], []
-    with ProcessPoolExecutor(cfg["workers"], mp_context=get_context("spawn"), max_tasks_per_child=1) as ex:
+    with ThreadPoolExecutor(cfg["workers"]) as ex:  # each thread starts one fresh process per run
         for _, fire in fires.sort_values("first_seen_utc").iterrows():
             fid = str(fire["effis_id"])
             d = dets[dets["effis_id"].astype(str) == fid]
@@ -763,7 +762,7 @@ def forefire_runs(test_fires: bool = False) -> None:
                         "start_nodes": sim.front_nodes(seen[0], cfg["perimeterResolution"]),
                         "hours": {**hours, "fuel": sim.hourly_fuel_index(moisture, list(codes), where)},
                         "times": [(t - t0).total_seconds() for t in passes["time"].iloc[1:]]}
-                jobs.append(ex.submit(sim.run_fire, case))
+                jobs.append(ex.submit(sim.run_isolated, case))
             for (name, live), job in zip(runs, jobs, strict=True):
                 try:
                     out = job.result()
