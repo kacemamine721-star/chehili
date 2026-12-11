@@ -127,6 +127,26 @@ def fuel_table(fuel_code: str, live: tuple[float, float], step: float) -> tuple[
     return "\n".join(lines), moist
 
 
+def fuel_tables(codes: list[str], live: tuple[float, float], step: float) -> tuple[str, dict]:
+    """Several fuel models in one ForeFire table (D-063): the rows of `fuel_table` of each model one after the other.
+    Returns (table, {code: (offset, moistures)}): the row of `code` at moisture step i (0-based) has index
+    offset + i + 1."""
+    lines, where, offset = [ANDREWS_HEADER], {}, 0
+    for code in codes:
+        text, moist = fuel_table(code, live, step)
+        for row in text.splitlines()[1:]:
+            i, rest = row.split(";", 1)
+            lines.append(f"{int(i) + offset};{rest}")
+        where[code] = (offset, moist)
+        offset += len(moist)
+    return "\n".join(lines), where
+
+
+def hourly_fuel_index(moisture: np.ndarray, codes: list[str], where: dict) -> np.ndarray:
+    """(hours, models) table index of each model at each hour's dead fuel moisture (the nearest step of that model)."""
+    return np.array([[where[c][0] + moisture_index(m, where[c][1]) for c in codes] for m in moisture], dtype=int)
+
+
 def wind_cell(width_m: float, height_m: float, smallest_m: float) -> float:
     """Wind layer cell (m): `smallest_m`, or larger for big domains so that the layer stays under 64 cells a side."""
     return max(smallest_m, float(np.ceil(max(width_m, height_m) / 63.0)))
@@ -164,7 +184,9 @@ def overlap(sim, obs) -> dict:
 
 def run_fire(case: dict) -> list[dict]:
     """One ForeFire run; call it in a fresh process (see module docstring). Returns the simulated area (WKT) at each
-    requested time. `case["hours"]`: t (s), u, v (mid-flame wind, m/s) and fuel (index of the hour's moisture)."""
+    requested time. `case["hours"]`: t (s), u, v (mid-flame wind, m/s) and fuel: table index of the hour, one value
+    (one fuel on the burnable cells) or one per model (hours x models) with `case["models"]`, the model of each cell
+    (column of `fuel`, -1 where nothing burns; then `burnable` is not used)."""
     import pyforefire
     import shapely
     from pyforefire.helpers import printToPathe
@@ -184,10 +206,16 @@ def run_fire(case: dict) -> list[dict]:
     ff.addLayer("propagation", p["model"], "propagationModel")
     hours = case["hours"]
 
-    def set_fuel(index: int) -> None:  # 0 is not in the table: does not burn
-        ff.addIndexLayer("table", "fuel", w, s, 0, lx, ly, 0, np.where(burnable, float(index), 0.0)[None, None])
+    models = case.get("models")
+    models = np.where(burnable, 0, -1) if models is None else np.asarray(models)
+    fuel = np.asarray(hours["fuel"], dtype=int)
+    fuel = fuel[:, None] if fuel.ndim == 1 else fuel
 
-    fuel_now = int(hours["fuel"][0])
+    def set_fuel(k: int) -> None:  # index 0 is not in the table: does not burn
+        layer = np.r_[fuel[k], 0][models].astype(float)  # model -1 takes the appended 0
+        ff.addIndexLayer("table", "fuel", w, s, 0, lx, ly, 0, layer[None, None])
+
+    fuel_now = 0
     set_fuel(fuel_now)
     cell = wind_cell(lx, ly, p["wind_cell_m"])
     mx, my = (int(np.ceil(v / cell)) for v in (lx, ly))
@@ -211,9 +239,9 @@ def run_fire(case: dict) -> list[dict]:
     out, now = [], 0.0
     for t in sorted(set(hours["t"][hours["t"] > 0]) | set(case["times"])):
         k = np.searchsorted(hours["t"], now, side="right") - 1  # the hour that holds `now`
-        if int(hours["fuel"][k]) != fuel_now:
-            fuel_now = int(hours["fuel"][k])
-            set_fuel(fuel_now)
+        if k != fuel_now and not np.array_equal(fuel[k], fuel[fuel_now]):
+            set_fuel(k)
+        fuel_now = k
         ff.execute(f"trigger[wind;loc=(0.,0.,0.);vel=({hours['u'][k]},{hours['v'][k]},0);t={now}]")
         ff.execute(f"step[dt={t - now}]")
         now = t
@@ -223,6 +251,36 @@ def run_fire(case: dict) -> list[dict]:
                 raise RuntimeError(f"ForeFire lost the front at t = {t:.0f} s")
             out.append({"t": t, "wkt": shapely.to_wkt(burned(paths))})
     return out
+
+
+def fuel_scores(table: pd.DataFrame, early_h: float = 3.0) -> pd.DataFrame:
+    """Per fuel and live moisture scenario, on the fires that every fuel ran (D-063): fires, median Jaccard with the
+    EFFIS outline at the last pass and with the area seen at the passes, median outline area ratio, share of fires whose
+    last area reached the domain edge, and median Jaccard and area ratio of the passes within `early_h` hours of the
+    first one (before suppression and the domain edge weigh much; reported, not deciding)."""
+    ran = table.groupby("effis_id")["fuel"].nunique()
+    t = table[table["effis_id"].isin(ran[ran == table["fuel"].nunique()].index)]
+    o, p = t[t["overpass"] == "effis_outline"], t[t["overpass"] != "effis_outline"]
+    keys = ["fuel", "live_moisture"]
+    out = o.groupby(keys, sort=False).agg(fires=("effis_id", "nunique"), outline_jaccard_median=("jaccard", "median"),
+                                          outline_area_ratio_median=("area_ratio", "median"),
+                                          reached_edge_share=("reached_edge", "mean"))
+    out["pass_jaccard_median"] = p.groupby(keys, sort=False)["jaccard"].median()
+    e = p[p["hours"] < early_h].groupby(keys, sort=False)
+    out["early_passes"], out["early_jaccard_median"] = e.size(), e["jaccard"].median()
+    out["early_area_ratio_median"] = e["area_ratio"].median()
+    return out.reset_index()
+
+
+def beats(table: pd.DataFrame, candidate: str, reference: str, live: str) -> dict:
+    """D-063 rule: `candidate` beats `reference` if, on the fires both ran, its median outline Jaccard is higher and it
+    is higher in more than half of the fires (scenario `live`)."""
+    o = table[(table["overpass"] == "effis_outline") & (table["live_moisture"] == live)]
+    j = o.pivot_table(index="effis_id", columns="fuel", values="jaccard")[[candidate, reference]].dropna()
+    share = float((j[candidate] > j[reference]).mean()) if len(j) else float("nan")
+    c, r = float(j[candidate].median()), float(j[reference].median())
+    return {"fires": len(j), "live_moisture": live, f"{candidate}_median": c, f"{reference}_median": r,
+            "share_of_fires_better": share, "beats": bool(c > r and share > 0.5)}
 
 
 def hourly_weather(lon: float, lat: float, start: pd.Timestamp, end: pd.Timestamp, dataset: str) -> pd.DataFrame:
@@ -304,3 +362,36 @@ def landcover(west: float, south: float, width: int, height: int, res: float, co
     col = ee.ImageCollection(collection)
     img = col.mosaic().select(f"b{year - 1999}").setDefaultProjection(col.first().projection()).unmask(0).toInt()
     return _pixels(img, f"b{year - 1999}", west, south, width, height, res).astype(int)
+
+
+def fuel_inputs(west: float, south: float, width: int, height: int, res: float, ds: dict, cgls_year: int | None,
+                regime: dict, map_years: list[int]) -> dict:
+    """Inputs of the fuel models over a ForeFire domain (D-063), rows south to north: `cgls` (CGLS-LC100 class of
+    `cgls_year`, None if no year), `map_mm` (CHIRPS mean annual rain over `map_years`) and `p_mm`, `t_c` (ERA5-Land mean
+    precipitation and temperature of the regime months over `regime["years"]`, at the domain centre)."""
+    import ee
+
+    out = {"cgls": None}
+    if cgls_year is not None:
+        img = ee.ImageCollection(ds["cgls_lc100"]).filter(ee.Filter.eq("system:index", str(cgls_year))).first()
+        out["cgls"] = _pixels(img.select("discrete_classification").unmask(0).toInt(), "discrete_classification",
+                              west, south, width, height, res).astype(int)
+    a, b = map_years
+    chirps = ee.ImageCollection(ds["chirps"]).filterDate(f"{a}-01-01", f"{b + 1}-01-01")
+    rain = chirps.select("precipitation").sum().divide(b - a + 1).reproject(chirps.first().projection())  # at 5 km
+    out["map_mm"] = _pixels(rain.rename("map_mm").toFloat(), "map_mm", west, south, width, height, res).astype(float)
+    y0, y1 = regime["years"]
+    era = ee.ImageCollection(ds["era5_monthly"]).filterDate(f"{y0}-01-01", f"{y1 + 1}-01-01")
+    centre = ee.Geometry.Point([west + width * res / 2, south + height * res / 2], "EPSG:32632")
+    p, t = [], []
+    for m in regime["months"]:
+        c = era.filter(ee.Filter.calendarRange(m, m, "month"))
+        v = ee.Image.cat(c.select("total_precipitation_sum").mean().multiply(1000).rename("p"),
+                         c.select("temperature_2m").mean().subtract(273.15).rename("t")) \
+            .reduceRegion(ee.Reducer.first(), centre, crs=era.first().projection()).getInfo()
+        if v.get("p") is None or v.get("t") is None:
+            raise ValueError(f"no ERA5-Land climate at the domain centre ({west}, {south})")
+        p.append(v["p"])
+        t.append(v["t"])
+    out["p_mm"], out["t_c"] = np.array(p), np.array(t)
+    return out

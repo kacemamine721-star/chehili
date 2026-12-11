@@ -191,9 +191,9 @@ def fig_forward(rows: pd.DataFrame, summ: pd.DataFrame, out: Path) -> Path:
     return _save(fig, out)
 
 
-def plot_fire(shapes, table: pd.DataFrame, out: Path) -> Path:
+def plot_fire(shapes, table: pd.DataFrame, out: Path, fuel: str = "one fuel (SH5)") -> Path:
     """One panel per satellite pass: area seen (filled), ForeFire's area (outline), EFFIS outline (black) and the
-    start shape (grey). `shapes` and `table` come from `chehili forefire`."""
+    start shape (grey). `shapes` and `table` come from `chehili forefire`; `fuel` names the run shown."""
     from matplotlib_scalebar.scalebar import ScaleBar
 
     passes = table[table["overpass"] != "effis_outline"].reset_index(drop=True)
@@ -229,9 +229,9 @@ def plot_fire(shapes, table: pd.DataFrame, out: Path) -> Path:
     axes.flat[0].add_artist(ScaleBar(1.0, units="m", location="lower left", box_alpha=0.8,
                                      font_properties={"size": 12}))
     handles = [mpl.patches.Patch(color=OKABE[0], alpha=0.45, label="Seen by VIIRS up to this pass"),
-               mpl.lines.Line2D([], [], color=OKABE[5], linewidth=1.8, label="ForeFire, one fuel (SH5)"),
+               mpl.lines.Line2D([], [], color=OKABE[5], linewidth=1.8, label=f"ForeFire, {fuel}"),
                mpl.lines.Line2D([], [], color="black", linewidth=1, label="EFFIS final outline"),
                mpl.patches.Patch(color="0.6", label="Start: first pass")]
     fig.legend(handles=handles, loc="lower center", ncol=4, frameon=False, bbox_to_anchor=(0.5, -0.02))
-    fig.suptitle(f"ForeFire reference run, fire {shapes['effis_id'].iloc[0]} (north up)", fontsize=13)
+    fig.suptitle(f"ForeFire, fire {shapes['effis_id'].iloc[0]}: {fuel} (north up)", fontsize=13)
     return _save(fig, out)

@@ -112,3 +112,43 @@ def test_crosswalk_picks_open_closed_and_shrub_height():
     m = fu.model_of(f, pd.Series([False, True, False, False, False, False]),
                     pd.Series(["low", "low", "low", "high", "low", "low"]), pd.Series(["A"] * 5 + ["H"]), cw)
     assert m.tolist() == ["SH7", "TU1", "SH2", "SH5", "GR2", "NB"]
+
+
+def test_several_fuel_models_share_one_table_without_overlap():
+    table, where = sim.fuel_tables(["SH7", "TU1"], (0.6, 0.9), 0.005)
+    idx = [int(r.split(";")[0]) for r in table.splitlines()[1:]]
+    assert idx == list(range(1, len(idx) + 1))
+    (o1, m1), (o2, m2) = where["SH7"], where["TU1"]
+    assert o1 == 0 and o2 == len(m1) and len(idx) == len(m1) + len(m2)
+    h = sim.hourly_fuel_index(np.array([0.06, 0.10]), ["SH7", "TU1"], where)
+    assert h.shape == (2, 2) and h[0, 0] == sim.moisture_index(0.06, m1)
+    assert h[1, 1] == o2 + sim.moisture_index(0.10, m2)
+
+
+def test_glc_classes_become_fuel_models_on_a_map():
+    from chehili.settings import load_config
+    from chehili.spread import fuels as fu
+
+    fm = load_config("spread")["fuel_models"]
+    lc = np.array([[71, 52, 121], [12, 190, 91]])
+    cls = fu.glc_fuel_class(lc, fm["glc_classes"])
+    assert cls.tolist() == [["conifer_forest", "broadleaf_forest", "scrub"], ["orchard", None, "mixed_forest"]]
+    closed = np.array([[False, True, False], [False, False, True]])
+    height = np.array([["low", "low", "high"], ["low", "low", "low"]])
+    grid = fu.model_grid(cls, closed, height, "A", fm["crosswalk"])
+    assert grid.tolist() == [["SH7", "TU1", "SH5"], ["GR2", "NB", "TU5"]]
+
+
+def test_fuel_map_beats_the_reference_only_on_both_counts():
+    import pandas as pd
+
+    def rows(fuel, js):
+        return [{"effis_id": i, "fuel": fuel, "live_moisture": "L2", "overpass": "effis_outline", "jaccard": j,
+                 "area_ratio": 1.0, "reached_edge": False, "hours": 10.0} for i, j in enumerate(js)]
+
+    t = pd.DataFrame(rows("map", [0.5, 0.5, 0.1]) + rows("SH5", [0.4, 0.4, 0.3]))
+    assert sim.beats(t, "map", "SH5", "L2")["beats"]
+    t = pd.DataFrame(rows("map", [0.5, 0.1, 0.1]) + rows("SH5", [0.4, 0.4, 0.05]))  # higher median? no: 0.1 < 0.4
+    assert not sim.beats(t, "map", "SH5", "L2")["beats"]
+    s = sim.fuel_scores(pd.DataFrame(rows("map", [0.5, 0.5, 0.1]) + rows("SH5", [0.4, 0.4])))
+    assert s.set_index("fuel")["fires"].to_dict() == {"map": 2, "SH5": 2}  # only fires every fuel ran

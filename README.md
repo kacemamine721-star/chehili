@@ -126,7 +126,7 @@ $run review                                   # checks the packed files and buil
 ```bash
 $run fire-weather                             # hourly ERA5-Land weather at fire starts
 $run spread-gsa                               # sensitivity of the Rothermel spread rate
-$run forefire                                 # ForeFire reference runs on the well-observed fires
+$run forefire                                 # ForeFire on the well-observed fires: fuel map per pixel against one fuel (SH5)
 $run fire-fronts                              # active fire pixels at 30 m (Landsat 8/9) and 20 m (Sentinel-2)
 $run mtg-fires                                # MTG fire pixels every 10 minutes (needs a free LSA SAF login in .env)
 $run fuel-train-years                         # one vegetation model for 2018-2024 (Earth Engine, points only)
@@ -189,4 +189,4 @@ Not covered, because they belong to others:
 - **Source data:** each provider's terms apply.
 
 Sources: NASA FIRMS (VIIRS), EFFIS, ERA5-Land, CHIRPS v3, MODIS (MOD11A1, MOD13Q1, MCD64A1), VIIRS VNP64A1, Copernicus Sentinel-2, Cloud Score+, Landsat 8/9, GLC_FCS30D, ESA WorldCover, SRTM, GEM-15, WorldPop, geoBoundaries, OpenStreetMap, MTG FCI fire radiative power (LSA SAF, CC BY 4.0 by EUMETSAT), AlphaEarth Foundations ("The AlphaEarth Foundations Satellite Embedding dataset is produced by Google and Google DeepMind"). Dataset IDs are in `configs/`.
-Fire spread uses [ForeFire](https://github.com/forefireAPI/forefire). The Landsat fire rules (Schroeder et al. 2016, Murphy et al. 2016, Kumar & Roy 2018) are ported from the code of Pereira et al. (2021, [activefire](https://github.com/pereira-gha/activefire), CC BY 4.0); the Sentinel-2 rule is from Hu, Ban & Nascetti (2021).
+Fire spread uses [ForeFire](https://github.com/forefireAPI/forefire), with Scott & Burgan fuel models from the FirEUrisk crosswalk (Aragoneses et al. 2023, ESSD 15:1287). The Landsat fire rules (Schroeder et al. 2016, Murphy et al. 2016, Kumar & Roy 2018) are ported from the code of Pereira et al. (2021, [activefire](https://github.com/pereira-gha/activefire), CC BY 4.0); the Sentinel-2 rule is from Hu, Ban & Nascetti (2021).

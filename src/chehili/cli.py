@@ -620,13 +620,13 @@ def progressions() -> None:
 
 @app.command("forefire")
 def forefire_runs() -> None:
-    """ForeFire reference runs with one fuel everywhere (PLAN 4.5, D-051, D-052, D-055), once per live fuel moisture
-    scenario of configs/spread.yaml, on `forefire.fires` (a list of EFFIS ids, or "A" for every tier A calibration
-    fire). Needs `progressions` and `weather`; fetches GEM-15 terrain, the land cover of the year before and hourly
-    ERA5-Land for each fire domain only.
+    """ForeFire runs (PLAN 4.5, D-051, D-052, D-055, D-063) with each fuel of `forefire.fuels` (a fuel model per pixel,
+    its bounds, and one fuel everywhere as the reference) and its live fuel moisture scenarios, on `forefire.fires` (a
+    list of EFFIS ids, or "A" for every tier A calibration fire). Needs `progressions` and `weather`; fetches GEM-15
+    terrain, the land cover of the year before, the fuel model inputs and hourly ERA5-Land for each fire domain only.
 
-    Writes outputs/tables/forefire_passes.csv, outputs/metrics/forefire.json, data/spread/forefire/fronts.gpkg and
-    outputs/figures/forefire_<effis_id>.png.
+    Writes outputs/tables/forefire_passes.csv, forefire_fuels.csv, outputs/metrics/forefire.json,
+    data/spread/forefire/fronts.gpkg and outputs/figures/forefire_<effis_id>.png (main fuel and scenario).
     """
     import json
     from concurrent.futures import ProcessPoolExecutor
@@ -639,10 +639,11 @@ def forefire_runs() -> None:
 
     from chehili.danger import weather as wx
     from chehili.data import gee
+    from chehili.spread import fuels as fu
     from chehili.spread import simulate as sim
-    from chehili.viz.figures import plot_fire
 
-    cfg, rep = load_config("spread")["forefire"], get_settings().outputs_dir
+    spread_cfg, rep = load_config("spread"), get_settings().outputs_dir
+    cfg, fm_cfg = spread_cfg["forefire"], spread_cfg["fuel_models"]
     ds, noon_utc = load_config("datasets")["ee"], load_config("danger")["weather"]["noon_utc"]
     fires = gpd.read_parquet(_interim("progression_fires.parquet"))
     if cfg["fires"] == "A":
@@ -653,9 +654,16 @@ def forefire_runs() -> None:
     weather = wx.load(_data("weather"))
     land_cells = np.argwhere(np.isfinite(weather["ffmc"]).all(axis=0))
     gee.init()
-    tables = {name: sim.fuel_table(cfg["fuel"], tuple(live), cfg["moisture_step"])
-              for name, live in cfg["live_moisture"].items()}
-    main_live = next(iter(tables))
+    fuels = cfg["fuels"]
+    main_fuel = next(iter(fuels))
+    main_live = fuels[main_fuel][0]
+    table_cache: dict = {}
+
+    def tables_of(codes: tuple[str, ...], live: str):
+        if (codes, live) not in table_cache:
+            table_cache[codes, live] = sim.fuel_tables(list(codes), tuple(cfg["live_moisture"][live]),
+                                                       cfg["moisture_step"])
+        return table_cache[codes, live]
     params = {k: cfg[k] for k in ("model", "spatialIncrement", "minimalPropagativeFrontDepth", "perimeterResolution",
                                   "relax", "minSpeed", "wind_cell_m")}
     rows, shapes, info = [], [], []
@@ -673,6 +681,30 @@ def forefire_runs() -> None:
             lc_year = min(t0.year - 1, 2022)  # the map of the year before the fire; GLC_FCS30D ends in 2022
             lc = sim.landcover(w, s, nx, ny, res, ds[cfg["landcover"]], lc_year)
             burnable = (lc > 0) & ~np.isin(lc, cfg["unburnable_classes"])  # 0: no land-cover value (open sea)
+            # fuel model per pixel (D-063): GLC_FCS30D of the year before, CGLS openness of the year before (from 2016)
+            first_cgls, last_cgls = fm_cfg["cgls_years"]
+            cgls_year = min(t0.year - 1, last_cgls) if t0.year - 1 >= first_cgls else None
+            fin = sim.fuel_inputs(w, s, nx, ny, res, ds, cgls_year, fm_cfg["regime"],
+                                  fm_cfg["shrub_depth"]["map_years"])
+            regime = "A" if fu.dry_summer(fin["p_mm"][None], fin["t_c"][None])[0] else "H"
+            fuel_class = np.where(burnable, fu.glc_fuel_class(lc, fm_cfg["glc_classes"]), None)
+            no_class = burnable & pd.isna(fuel_class)
+            if no_class.any():
+                raise ValueError(f"fire {fid}: burnable GLC_FCS30D classes without a fuel class: "
+                                 f"{sorted(set(lc[no_class].tolist()))}")
+            height = fu.shrub_height(fu.shrub_depth_m(fin["map_mm"]), fm_cfg["shrub_depth"]["edges_m"])
+            closed = {"map": None if fin["cgls"] is None else np.isin(fin["cgls"], fm_cfg["closed_forest_classes"]),
+                      "map_open": np.zeros_like(burnable), "map_closed": np.ones_like(burnable)}
+            fuel_runs = {}  # fuel -> (model codes, model of each cell: column in codes, -1 does not burn)
+            for name in fuels:
+                if name not in closed:  # one Scott & Burgan model everywhere
+                    fuel_runs[name] = ((name,), np.where(burnable, 0, -1))
+                elif closed[name] is not None:
+                    grid = fu.model_grid(fuel_class, closed[name], height, regime, fm_cfg["crosswalk"])
+                    codes = tuple(sorted(set(np.unique(grid)) - {fu.NB}))
+                    fuel_runs[name] = (codes, np.where(grid == fu.NB, -1, np.searchsorted(np.array(codes), grid)))
+                else:
+                    log.warning("fire %s: no CGLS map before %d, no %s run", fid, t0.year, name)
             # nearest land cell of the ERA5-Land grid (no value over the sea), for the hourly weather and the FFMC
             lon, lat = gpd.GeoSeries([fire.geometry.centroid], crs=fires.crs).to_crs(4326).iloc[0].coords[0]
             i, j = land_cells[np.argmin(np.hypot(weather["lat"][land_cells[:, 0]] - lat,
@@ -704,37 +736,48 @@ def forefire_runs() -> None:
             inner = shapely.box(w, s, w + nx * res, s + ny * res).buffer(
                 -(cell / 2 + 2 * cfg["perimeterResolution"]), join_style="mitre")
             failed = []
-            for live, (table_text, moistures) in tables.items():
+            runs = [(name, live) for name in fuel_runs for live in fuels[name]]
+            for name, live in runs:
+                codes, models = fuel_runs[name]
+                table_text, where = tables_of(codes, live)
                 case = {"params": params, "fuel_table": table_text, "west": w, "south": s, "res": res,
-                        "altitude": alt, "burnable": burnable,
+                        "altitude": alt, "burnable": burnable, "models": models,
                         "start_nodes": sim.front_nodes(seen[0], cfg["perimeterResolution"]),
-                        "hours": {**hours, "fuel": np.array([sim.moisture_index(m, moistures) for m in moisture])},
+                        "hours": {**hours, "fuel": sim.hourly_fuel_index(moisture, list(codes), where)},
                         "times": [(t - t0).total_seconds() for t in passes["time"].iloc[1:]]}
                 try:
                     out = ex.submit(sim.run_fire, case).result()
                 except Exception as e:  # one failed run is reported, not hidden, and does not stop the others
-                    log.error("fire %s (live moisture %s) failed: %s", fid, live, e)
-                    failed.append({"live_moisture": live, "error": str(e)})
+                    log.error("fire %s (fuel %s, live moisture %s) failed: %s", fid, name, live, e)
+                    failed.append({"fuel": name, "live_moisture": live, "error": str(e)})
                     continue
                 for k_pass, o in enumerate(out, start=1):
                     simulated, observed = shapely.from_wkt(o["wkt"]), seen[k_pass]
-                    rows.append({"effis_id": fid, "live_moisture": live, "overpass": k_pass,
+                    rows.append({"effis_id": fid, "fuel": name, "live_moisture": live, "overpass": k_pass,
                                  "time_utc": passes["time"].iloc[k_pass], "hours": o["t"] / 3600,
                                  "satellite": passes["satellite"].iloc[k_pass],
                                  "observed_ha": observed.area / 1e4, "simulated_ha": simulated.area / 1e4,
                                  "reached_edge": not inner.contains(simulated),  # then simulated_ha is a lower bound
                                  **sim.overlap(simulated, observed)})
-                    if live == main_live:
-                        shapes += [{"effis_id": fid, "overpass": k_pass, "kind": "simulated", "geometry": simulated},
-                                   {"effis_id": fid, "overpass": k_pass, "kind": "observed", "geometry": observed}]
+                    if live == fuels[name][0]:
+                        shapes.append({"effis_id": fid, "fuel": name, "overpass": k_pass, "kind": "simulated",
+                                       "geometry": simulated})
                 last = shapely.from_wkt(out[-1]["wkt"])
-                rows.append({"effis_id": fid, "live_moisture": live, "overpass": "effis_outline",
+                rows.append({"effis_id": fid, "fuel": name, "live_moisture": live, "overpass": "effis_outline",
                              "time_utc": passes["time"].iloc[-1], "hours": out[-1]["t"] / 3600,
                              "observed_ha": fire.geometry.area / 1e4, "simulated_ha": last.area / 1e4,
                              "reached_edge": not inner.contains(last), **sim.overlap(last, fire.geometry)})
-            shapes += [{"effis_id": fid, "overpass": 0, "kind": "start", "geometry": seen[0].convex_hull},
-                       {"effis_id": fid, "overpass": -1, "kind": "effis_outline", "geometry": fire.geometry}]
+            shapes += [{"effis_id": fid, "fuel": None, "overpass": k_pass, "kind": "observed", "geometry": seen[k_pass]}
+                       for k_pass in range(1, len(seen))]
+            shapes += [{"effis_id": fid, "fuel": None, "overpass": 0, "kind": "start", "geometry": seen[0].convex_hull},
+                       {"effis_id": fid, "fuel": None, "overpass": -1, "kind": "effis_outline",
+                        "geometry": fire.geometry}]
+            shares = {name: {c: float((m == k).sum() / max(burnable.sum(), 1)) for k, c in enumerate(codes)}
+                      for name, (codes, m) in fuel_runs.items()}
             info.append({"effis_id": fid, "first_pass_utc": str(t0), "domain_cells": [nx, ny], "failed": failed,
+                         "cgls_year": cgls_year, "regime": regime,
+                         "rain_mm_range": [float(np.nanmin(fin["map_mm"])), float(np.nanmax(fin["map_mm"]))],
+                         "fuel_model_shares_of_burnable": shares,
                          "unburnable_share": float((~burnable).mean()), "landcover_year": lc_year,
                          "outline_unburnable_share": float((inside & ~burnable).sum() / max(inside.sum(), 1)),
                          "burnable_with_srtm_terrain": float((from_srtm & burnable).sum() / max(burnable.sum(), 1)),
@@ -746,16 +789,40 @@ def forefire_runs() -> None:
     for d in ("tables", "metrics", "figures"):
         (rep / d).mkdir(parents=True, exist_ok=True)
     table.round(4).to_csv(rep / "tables" / "forefire_passes.csv", index=False)
-    (rep / "metrics" / "forefire.json").write_text(json.dumps({"config": cfg, "fires": info}, indent=2),
-                                                   encoding="utf-8")
+    summary = sim.fuel_scores(table)
+    summary.round(4).to_csv(rep / "tables" / "forefire_fuels.csv", index=False)
+    verdict = {f: sim.beats(table, main_fuel, f, main_live)
+               for f in fuels if f != main_fuel and f in set(table["fuel"])}
+    (rep / "metrics" / "forefire.json").write_text(json.dumps(
+        {"config": cfg, "fuel_models": fm_cfg, "main": [main_fuel, main_live], "against": verdict, "fires": info},
+        indent=2, default=str), encoding="utf-8")
     out_dir = _data("spread", "forefire")
     out_dir.mkdir(parents=True, exist_ok=True)
     gdf = gpd.GeoDataFrame(shapes, crs=fires.crs)
     gdf.to_file(out_dir / "fronts.gpkg", driver="GPKG")
-    for fid in gdf["effis_id"].unique():
-        main = table[(table["effis_id"] == fid) & (table["live_moisture"] == main_live)]
-        plot_fire(gdf[gdf["effis_id"] == fid], main, rep / "figures" / f"forefire_{fid}.png")
-    log.info("forefire:\n%s", table.round(3).to_string(index=False))
+    _forefire_figures(table, gdf, fuels, rep / "figures")
+    log.info("forefire by fuel:\n%s\nmain fuel %s against the others: %s", summary.round(3).to_string(index=False),
+             main_fuel, json.dumps(verdict, indent=1))
+
+
+FUEL_NAMES = {"map": "fuel model per pixel", "map_open": "fuel map, every forest open",
+              "map_closed": "fuel map, every forest closed"}
+
+
+def _forefire_figures(table, shapes, fuels: dict, out_dir) -> None:
+    """forefire_<effis_id>.png: the first fuel of `fuels` that ran for the fire, at its first live moisture scenario
+    (fires of 2012-2015 have no fuel map run: they show the next fuel, named in the figure)."""
+    from chehili.viz.figures import plot_fire
+
+    for fid in shapes["effis_id"].unique():
+        for fuel, lives in fuels.items():
+            t = table[(table["effis_id"].astype(str) == str(fid)) & (table["fuel"] == fuel)
+                      & (table["live_moisture"] == lives[0])]
+            if len(t):
+                g = shapes[(shapes["effis_id"] == fid) & (shapes["fuel"].isna() | (shapes["fuel"] == fuel))]
+                name = f"{FUEL_NAMES.get(fuel, f'one fuel ({fuel})')}, live moisture {lives[0]}"
+                plot_fire(g, t, out_dir / f"forefire_{fid}.png", name)
+                break
 
 
 @app.command("fire-fronts")
@@ -1547,7 +1614,8 @@ def fuel_label(rebuild: bool = typer.Option(False, help="build the page again fr
 def fuel_score() -> None:
     """Accuracy of the vegetation map for each data/fuel/check/answers*.csv -> outputs/tables/fuel_check.csv.
 
-    With several files: how often two people agree -> outputs/tables/fuel_check_people.csv.
+    With several files: how often two people (or two rounds) agree -> outputs/tables/fuel_check_people.csv, and the
+    answers of each pair side by side (counts, "can't tell" included) -> outputs/tables/fuel_check_pairs.csv.
     """
     from itertools import combinations
 
@@ -1559,9 +1627,10 @@ def fuel_score() -> None:
     files = sorted(root.glob("answers*.csv"), key=lambda f: f.stem)
     if not files:
         raise FileNotFoundError(f"no answers*.csv in {root}")
-    pts, seen, rows = pd.read_csv(root / "points.csv"), {}, []
+    pts, seen, raw, rows = pd.read_csv(root / "points.csv"), {}, {}, []
     for f in files:
         d = pts.merge(pd.read_csv(f), on="id", validate="1:1")
+        raw[f.stem] = d.set_index("id")["answer"]
         if not d["answer"].isin([*ck.ANSWER, "unknown"]).all():
             raise ValueError(f"unexpected answer in {f.name}")
         log.info("%s: %d answers, %d 'can't tell'", f.name, len(d), (d["answer"] == "unknown").sum())
@@ -1574,6 +1643,10 @@ def fuel_score() -> None:
     if len(files) > 1:
         people = pd.DataFrame([{"a": a, "b": b, **ck.agreement(seen[a], seen[b])} for a, b in combinations(seen, 2)])
         people.to_csv(tables / "fuel_check_people.csv", index=False)
+        pairs = [pd.DataFrame({"answer_a": raw[a], "answer_b": raw[b]}).dropna().value_counts().rename("points")
+                 .reset_index().assign(a=a, b=b) for a, b in combinations(raw, 2)]
+        pd.concat(pairs)[["a", "b", "answer_a", "answer_b", "points"]].to_csv(tables / "fuel_check_pairs.csv",
+                                                                               index=False)
         log.info("\n%s", people.round(2).to_string(index=False))
 
 

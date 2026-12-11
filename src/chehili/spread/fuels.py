@@ -10,7 +10,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-FOREST = ("conifer_forest", "broadleaf_forest")
+NB = "NB"  # no fuel: does not burn
 
 
 def shrub_depth_m(map_mm) -> np.ndarray:
@@ -30,20 +30,38 @@ def dry_summer(p_mm: np.ndarray, t_c: np.ndarray) -> np.ndarray:
     return (np.asarray(p_mm, float) < 2 * np.asarray(t_c, float)).any(axis=1)
 
 
-def model_of(fuel: pd.Series, closed: pd.Series, height: pd.Series, regime: pd.Series, crosswalk: dict) -> pd.Series:
-    """Scott & Burgan code of each place; NB where the class is not a fuel class (built-up, water, bare, no data)."""
+def model_of(fuel, closed, height, regime, crosswalk: dict) -> pd.Series:
+    """Scott & Burgan code of each place; NB where the class is not a fuel class (built-up, water, bare, no data).
+    A crosswalk entry with `open`/`closed` is a forest, with `low`/`medium`/`high` a shrubland, else one model per
+    regime."""
     out = []
     for f, c, h, r in zip(fuel, closed, height, regime, strict=True):
-        entry = crosswalk.get(f)
+        entry = crosswalk.get(f) if isinstance(f, str) else None
         if entry is None:
-            out.append("NB")
-        elif f in FOREST:
+            out.append(NB)
+        elif "open" in entry:
             out.append(entry["closed" if c else "open"][r])
-        elif f == "scrub":
+        elif "low" in entry:
             out.append(entry[h][r])
         else:
             out.append(entry[r])
-    return pd.Series(out, index=fuel.index)
+    return pd.Series(out, index=fuel.index if isinstance(fuel, pd.Series) else None)
+
+
+def glc_fuel_class(codes, glc_classes: dict[str, list[int]]) -> np.ndarray:
+    """Fuel class of each GLC_FCS30D code (D-063); None where the code has none (unburnable land, no value)."""
+    table = np.full(256, None, dtype=object)
+    for f, cs in glc_classes.items():
+        table[cs] = f
+    return table[np.asarray(codes, dtype=int)]
+
+
+def model_grid(fuel: np.ndarray, closed: np.ndarray, height: np.ndarray, regime: str, crosswalk: dict) -> np.ndarray:
+    """`model_of` on arrays of any shape (a map), one regime for all; computed once per distinct combination."""
+    d = pd.DataFrame({"f": fuel.ravel(), "c": closed.ravel(), "h": height.ravel()})
+    u = d.drop_duplicates().reset_index(drop=True)
+    u["m"] = model_of(u["f"], u["c"], u["h"], [regime] * len(u), crosswalk)
+    return d.merge(u, on=["f", "c", "h"], how="left")["m"].to_numpy().reshape(fuel.shape)
 
 
 def behaviour(code: str, wind_midflame_kmh: float, m1h: float, live: tuple[float, float]) -> dict:

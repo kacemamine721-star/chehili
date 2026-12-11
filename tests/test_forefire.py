@@ -117,3 +117,20 @@ def test_every_crosswalk_model_matches_its_published_rate(code):
     (a, b), = _run(c)
     forefire = (b.bounds[2] - a.bounds[2]) / minutes  # m/min
     assert forefire == pytest.approx(reference, rel=0.08)
+
+
+def test_fuel_map_cell_by_cell_and_table_indices_far_from_one():
+    """Fuel per cell (D-063): east half SH7, west half TU1 (late in a table of several models), no wind, flat. The fire
+    runs farther east than west, by about the ratio of their published rates; cells of model -1 do not burn."""
+    codes = ["GR2", "GR4", "GR7", "SH2", "SH5", "SH7", "TU1"]
+    table, where = sim.fuel_tables(codes, (0.6, 0.9), 0.005)
+    models = np.full((N, N), codes.index("TU1"))
+    models[:, N // 2:] = codes.index("SH7")
+    models[: N // 4] = -1  # south quarter does not burn
+    c = _case(3, fuel=sim.hourly_fuel_index(np.full(4, 0.06), codes, where), times=[3600.0, 10800.0])
+    c["fuel_table"], c["models"] = table, models
+    assert c["hours"]["fuel"].max() > 150
+    (a, b), = _run(c)
+    e = _extent(b)
+    assert e["east"] - 100 > 3 * (e["west"] - 100)  # growth beyond the 200 m start square
+    assert b.bounds[1] >= S + N / 4 * RES - 2 * RES  # stops at the unburnable quarter
