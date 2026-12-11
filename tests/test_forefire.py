@@ -11,13 +11,14 @@ import numpy as np
 import pytest
 
 pytest.importorskip("pyforefire")
+import pandas as pd  # noqa: E402
 import shapely  # noqa: E402
 
+from chehili.spread import fuels as fu  # noqa: E402
 from chehili.spread import simulate as sim  # noqa: E402
 
 W, S, RES, N = 500000.0, 4000000.0, 40.0, 100  # 4 x 4 km domain, 40 m cells
-WIND_CELL = 250.0
-TABLE, MOIST = sim.fuel_table("SH5", (0.6, 0.9), 0.005)  # SH5 at moisture steps, live moisture of scenario L2
+TABLE, MOIST = sim.fuel_table("SH5", (0.6, 0.9), 0.005, 2)  # SH5 at moisture steps, live moisture of scenario L2
 
 
 def _case(hours: float, u: float = 0.0, v: float = 0.0, altitude=None, burnable=None, fuel=None, times=None):
@@ -27,7 +28,7 @@ def _case(hours: float, u: float = 0.0, v: float = 0.0, altitude=None, burnable=
     start = shapely.box(c[0] - 100, c[1] - 100, c[0] + 100, c[1] + 100)
     return {
         "params": {"model": "RothermelAndrews2018", "spatialIncrement": 2, "minimalPropagativeFrontDepth": 20,
-                   "perimeterResolution": 20, "relax": 0.5, "minSpeed": 0, "wind_cell_m": WIND_CELL},
+                   "perimeterResolution": 20, "relax": 0.5, "minSpeed": 0, "wind_cell_m": 250.0},
         "fuel_table": TABLE, "west": W, "south": S, "res": RES,
         "altitude": np.zeros((N, N)) if altitude is None else altitude,
         "burnable": np.ones((N, N), bool) if burnable is None else burnable,
@@ -84,7 +85,7 @@ def test_spread_rate_matches_the_published_fuel_model(wind, dead, live):
     """Head fire rate on flat ground against pyrothermel (BehavePlus core) with the full SH5 (10 h and live fuel)."""
     import pyrothermel as pr
 
-    table, moist = sim.fuel_table("SH5", live, 0.005)
+    table, moist = sim.fuel_table("SH5", live, 0.005, 2)
     c = _case(1, u=wind, fuel=[sim.moisture_index(dead, moist)] * 2, times=[600.0, 1200.0])
     c["fuel_table"] = table
     (a, b), = _run(c)
@@ -95,10 +96,70 @@ def test_spread_rate_matches_the_published_fuel_model(wind, dead, live):
     assert forefire == pytest.approx(reference, rel=0.08)
 
 
-def test_fronts_stop_half_a_wind_cell_before_the_domain_edge():
+def test_fronts_stop_before_the_domain_edge():
     (area,), = _run(_case(6, u=3.0))
-    gap = W + N * RES - area.bounds[2]
-    assert WIND_CELL / 2 - 3 * RES < gap < WIND_CELL / 2 + 3 * RES
+    assert 125 - 3 * RES < W + N * RES - area.bounds[2] < 125 + 3 * RES  # the band that does not burn
+
+
+WIND = {"sheltered_models": ["TU1", "TU2", "TU5", "TL3"], "canopy": {"cover": 0.7, "height_m": 10, "crown_ratio": 0.5}}
+
+
+@pytest.mark.parametrize("code", ["SH2", "SH5", "SH7", "GR2", "GR4", "GR7", "TU1", "TU5"])
+def test_wind_factor_of_each_fuel_model_is_the_published_one(code):
+    """Andrews (2012) as in pyrothermel: the same rate from the 10 m wind and from our mid-flame wind (D-069)."""
+    import pyrothermel as pr
+
+    ms, kmh, c = pr.MoistureScenario(0.06, 0.07, 0.08, 0.6, 0.9), 20.0, WIND["canopy"]
+    canopy = {"canopy_cover": c["cover"], "canopy_height": c["height_m"], "canopy_ratio": c["crown_ratio"]}
+    trees = canopy if code in WIND["sheltered_models"] else dict.fromkeys(canopy, 0.0)
+    model = pr.FuelModel.from_existing(code)
+    rates = [pr.PyrothermelRun(model, ms, w, wind_input_mode=mode, **t).run_surface_fire_in_direction_of_max_spread()
+             ["spread_rate"] for w, mode, t in ((kmh, "ten_meter", trees),
+                                                (kmh * fu.wind_factor(code, WIND), "direct_midflame", {}))]
+    assert rates[1] == pytest.approx(rates[0], rel=0.02)
+
+
+def test_open_forest_canopy_is_refused_as_sheltered():
+    with pytest.raises(ValueError, match="5 %"):
+        fu.wind_factor("TU1", {**WIND, "canopy": {"cover": 0.2, "height_m": 10, "crown_ratio": 0.5}})
+
+
+def test_wind_grid_gives_each_cell_its_fuel_and_unburnable_cells_their_neighbour():
+    g = sim.wind_grid(np.array([[0, 0, -1, -1, 1]]), [0.3, 0.5])
+    assert g[0, 0] == 0.3 and g[0, 2] == 0.3 and g[0, 3] == 0.5 and g[0, 4] == 0.5
+    with pytest.raises(ValueError, match="nothing burns"):
+        sim.wind_grid(np.full((2, 2), -1), [0.3])
+
+
+@pytest.mark.parametrize("wind", [1.0, 2.0])
+def test_two_wind_factors_in_one_domain_of_more_than_64_cells(wind):
+    """Same fuel everywhere, 10 m wind to the east, factor 0.5 in the north half and 0.2 in the south half: the head of
+    each half runs at the rate pyrothermel gives for its own mid-flame wind (layer of 100 x 100 cells, D-069)."""
+    import pyrothermel as pr
+
+    factor = np.full((N, N), 0.2)
+    factor[N // 2:] = 0.5  # rows south to north
+    c = _case(1, u=wind / 0.5, times=[1200.0, 2400.0])
+    c["wind_factor"] = factor
+    half = shapely.box(W, S + N * RES / 2 + 60, W + N * RES, S + N * RES)
+    other = shapely.box(W, S, W + N * RES, S + N * RES / 2 - 60)
+    (a, b), = _run(c)
+    for side, f in ((half, 0.5), (other, 0.2)):
+        rate = (b.intersection(side).bounds[2] - a.intersection(side).bounds[2]) / 20.0
+        ms = pr.MoistureScenario(0.06, 0.07, 0.08, 0.6, 0.9)
+        run = pr.PyrothermelRun(pr.FuelModel.from_existing("SH5"), ms, wind / 0.5 * f * 3.6,
+                                wind_input_mode="direct_midflame")
+        published = run.run_surface_fire_in_direction_of_max_spread()["spread_rate"] * 1000 / 60
+        assert rate == pytest.approx(published, rel=0.12)
+
+
+def test_wind_layer_follows_the_hour():
+    """Wind to the east for an hour, then to the west: the head changes side."""
+    c = _case(2, times=[3600.0, 7200.0])
+    c["hours"]["u"] = np.array([1.5, -1.5, -1.5])
+    (a, b), = _run(c)
+    ea, eb = _extent(a), _extent(b)
+    assert ea["east"] > 2 * ea["west"] and eb["west"] - ea["west"] > 2 * (eb["east"] - ea["east"])
 
 
 @pytest.mark.parametrize("code", ["SH2", "SH7", "TU1", "GR2", "GR4"])
@@ -111,7 +172,7 @@ def test_every_crosswalk_model_matches_its_published_rate(code):
     run = pr.PyrothermelRun(pr.FuelModel.from_existing(code), ms, wind * 3.6, wind_input_mode="direct_midflame")
     reference = run.run_surface_fire_in_direction_of_max_spread()["spread_rate"] * 1000 / 60
     minutes = float(np.clip(60.0 / reference, 10, 60))  # long enough for the front to move well beyond its 20 m steps
-    table, moist = sim.fuel_table(code, live, 0.005)
+    table, moist = sim.fuel_table(code, live, 0.005, 2)
     c = _case(2, u=wind, fuel=[sim.moisture_index(dead, moist)] * 3, times=[600.0, 600.0 + 60 * minutes])
     c["fuel_table"] = table
     (a, b), = _run(c)
@@ -123,7 +184,7 @@ def test_fuel_map_cell_by_cell_and_table_indices_far_from_one():
     """Fuel per cell (D-063): east half SH7, west half TU1 (late in a table of several models), no wind, flat. The fire
     runs farther east than west, by about the ratio of their published rates; cells of model -1 do not burn."""
     codes = ["GR2", "GR4", "GR7", "SH2", "SH5", "SH7", "TU1"]
-    table, where = sim.fuel_tables(codes, (0.6, 0.9), 0.005)
+    table, where = sim.fuel_tables(codes, (0.6, 0.9), 0.005, 2)
     models = np.full((N, N), codes.index("TU1"))
     models[:, N // 2:] = codes.index("SH7")
     models[: N // 4] = -1  # south quarter does not burn
@@ -134,3 +195,64 @@ def test_fuel_map_cell_by_cell_and_table_indices_far_from_one():
     e = _extent(b)
     assert e["east"] - 100 > 3 * (e["west"] - 100)  # growth beyond the 200 m start square
     assert b.bounds[1] >= S + N / 4 * RES - 2 * RES  # stops at the unburnable quarter
+
+
+@pytest.mark.parametrize("code", ["SH5", "SH7", "TU1", "TU5", "GR2", "GR4", "GR7"])
+def test_no_moisture_step_stops_the_front(code):
+    """At extinction the rate is zero and a ForeFire front stops for ever (D-066): the rate has a floor of 2 m/h."""
+    table, moist = sim.fuel_table(code, (0.6, 0.9), 0.005, 2)
+    free, _ = sim.fuel_table(code, (0.6, 0.9), 0.005, 0)
+    heat, unfloored = (np.array([float(r.split(";")[5]) for r in x.splitlines()[1:]]) for x in (table, free))
+    assert unfloored[-1] == 0 and heat[-1] == heat.min() > 0  # wetter than extinction: the last row, still creeping
+    assert sim.moisture_index(0.9, moist) == len(heat) == len(moist)
+    kept = unfloored >= heat.min()
+    assert np.array_equal(heat[kept], unfloored[kept])  # nothing else changes
+
+
+@pytest.mark.parametrize("damp", [1, 3, 9])
+def test_fire_starts_again_after_damp_hours(damp):
+    wet, dry = sim.moisture_index(0.30, MOIST), sim.moisture_index(0.08, MOIST)
+    times = [3600.0 * h for h in range(1, damp + 4)]
+    areas, = _run(_case(damp + 3, u=0.2, fuel=[wet] * damp + [dry] * 4, times=times))
+    a = [x.area for x in areas]
+    assert a[damp] - a[damp - 1] > 0.2 * a[0]  # the first dry hour
+    if damp > 1:  # an hour in the damp spell grows less than a tenth of a dry hour
+        assert 0 <= a[damp - 1] - a[damp - 2] < 0.1 * (a[damp + 2] - a[damp + 1])
+
+
+def _table():
+    """Two fires, two fuels, one pass early and two in the 9-15 h band; fire b's fast fuel is at the edge."""
+    rows = []
+    for fid, edge in (("a", False), ("b", True)):
+        for fuel, ratio, j, g in (("slow", 1.0, 0.5, 0.2), ("fast", 4.0, 0.2, 0.1)):
+            for h in (1.0, 10.0, 11.0):
+                rows.append({"effis_id": fid, "fuel": fuel, "live_moisture": "L2", "overpass": int(h), "hours": h,
+                             "jaccard": j if h < 11 else 0.0, "growth_jaccard": g, "area_ratio": ratio,
+                             "reached_edge": edge and fuel == "fast" and h > 5, "stalled": False})
+    return pd.DataFrame(rows)
+
+
+def test_band_scores_count_each_fire_once_and_flag_the_edge():
+    s = sim.band_scores(_table(), [[0, 3], [3, 9], [9, 15]])
+    assert set(zip(s["from_h"], s["to_h"], strict=True)) == {(0, 3), (9, 15)}  # no pass at 3-9 h: no row
+    fast = s[(s["fuel"] == "fast") & (s["from_h"] == 9)].iloc[0]
+    assert fast["fires"] == 2 and fast["jaccard_median"] == 0.2  # the first pass of the band only
+    assert fast["too_large_share"] == 1 and fast["at_edge_share"] == 0.5
+    c = sim.band_compare(_table(), ("slow", "L2"), ("fast", "L2"), [[0, 3], [9, 15]], 0.1)
+    assert [x["comparable"] for x in c] == [True, False] and c[0]["better_share"] == 1
+
+
+def test_pass_scores_take_the_start_out_of_the_growth():
+    start, obs = shapely.box(0, 0, 100, 100), shapely.box(0, 0, 200, 100)
+    s = sim.pass_scores(start, obs, start, start.area / 1e4)  # a fire that does not spread
+    assert s["jaccard"] == 0.5 and s["growth_jaccard"] == 0 and s["stalled"]
+    s = sim.pass_scores(obs, obs, start, start.area / 1e4)
+    assert s["growth_jaccard"] == 1 and not s["stalled"]
+
+
+def test_test_fires_are_refused():
+    fires = pd.DataFrame({"effis_id": [1, 2], "role": ["calibration", "test"]})
+    with pytest.raises(ValueError, match="kept for the gate"):
+        sim.refuse_test_fires(fires)
+    sim.refuse_test_fires(fires, allowed=True)
+    sim.refuse_test_fires(fires[fires["role"] == "calibration"])

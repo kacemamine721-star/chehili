@@ -3,6 +3,9 @@
 Aragoneses, García, Salis, Ribeiro & Chuvieco (2023), Classification and mapping of European fuels using a hierarchical,
 multipurpose fuel classification system, Earth System Science Data 15:1287-1315, doi:10.5194/essd-15-1287-2023:
 Table 5 (crosswalk), Section 3.2 (climate regime, shrub depth). The model parameters come from pyrothermel.
+
+Wind at flame height: Andrews (2012), Modeling wind adjustment factor and midflame wind speed for Rothermel's surface
+fire spread model, RMRS-GTR-266 (D-069).
 """
 
 from __future__ import annotations
@@ -56,12 +59,39 @@ def glc_fuel_class(codes, glc_classes: dict[str, list[int]]) -> np.ndarray:
     return table[np.asarray(codes, dtype=int)]
 
 
+def harvested(fuel: np.ndarray, day: pd.Timestamp, harvest_from: list[int]) -> np.ndarray:
+    """`fuel` (classes) with `field` turned into `stubble` when `day` is on or after `harvest_from` (month, day) of its
+    year (D-070). One date for every field: a simplification."""
+    if (day.month, day.day) < tuple(harvest_from):
+        return fuel
+    return np.where(fuel == "field", "stubble", fuel)
+
+
 def model_grid(fuel: np.ndarray, closed: np.ndarray, height: np.ndarray, regime: str, crosswalk: dict) -> np.ndarray:
     """`model_of` on arrays of any shape (a map), one regime for all; computed once per distinct combination."""
     d = pd.DataFrame({"f": fuel.ravel(), "c": closed.ravel(), "h": height.ravel()})
     u = d.drop_duplicates().reset_index(drop=True)
     u["m"] = model_of(u["f"], u["c"], u["h"], [regime] * len(u), crosswalk)
     return d.merge(u, on=["f", "c", "h"], how="left")["m"].to_numpy().reshape(fuel.shape)
+
+
+def wind_factor(code: str, wind: dict) -> float:
+    """Mid-flame wind / 10 m wind of a Scott & Burgan model (Andrews 2012; D-069). The 10 m wind is first divided by
+    1.15 (20 ft wind). Models of `wind["sheltered_models"]` burn under a closed canopy (Eq. 2, with `wind["canopy"]`:
+    cover and crown ratio as fractions, height in m); the others in the open (Eq. 1, from the fuel bed depth)."""
+    import pyrothermel as pr
+
+    ft = 0.3048
+    if code in wind["sheltered_models"]:
+        c = wind["canopy"]
+        h, fill = c["height_m"] / ft, c["crown_ratio"] * c["cover"] / 3
+        if fill <= 0.05:
+            raise ValueError(f"crown fill portion {fill:.3f}: Andrews (2012) calls fuel sheltered only above 5 %")
+        f = 0.555 / (np.sqrt(fill * h) * np.log((20 + 0.36 * h) / (0.13 * h)))
+    else:
+        h = pr.FuelModel.from_existing(code).fuel_bed_depth / ft
+        f = 1.83 / np.log((20 + 0.36 * h) / (0.13 * h))
+    return float(f / 1.15)
 
 
 def behaviour(code: str, wind_midflame_kmh: float, m1h: float, live: tuple[float, float]) -> dict:

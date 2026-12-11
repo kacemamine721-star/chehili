@@ -1,6 +1,7 @@
 """Inputs of the ForeFire runs: hourly FFMC, fuel moisture steps, pass areas (synthetic only)."""
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from chehili.spread import simulate as sim
@@ -23,12 +24,12 @@ def test_moisture_and_code_are_the_same_scale():
 
 def test_fuel_table_steps_stop_at_the_moisture_of_extinction():
     pytest.importorskip("pyrothermel")
-    table, moist = sim.fuel_table("SH5", (0.6, 0.9), 0.005)  # SH5: dead extinction 15 %
+    table, moist = sim.fuel_table("SH5", (0.6, 0.9), 0.005, 0)  # SH5: dead extinction 15 %
     assert moist[0] == 0 and moist[-1] == pytest.approx(0.15) and len(table.split("\n")) == len(moist) + 1
     assert sim.moisture_index(0.071, moist) == 15  # 0.070 is the 15th step
     heat = [float(r.split(";")[5]) for r in table.split("\n")[1:]]
     assert all(np.diff(heat) < 0) and heat[-1] == pytest.approx(0.0, abs=1e-6)  # wetter burns less, none at extinction
-    wetter_live, _ = sim.fuel_table("SH5", (0.9, 1.2), 0.005)
+    wetter_live, _ = sim.fuel_table("SH5", (0.9, 1.2), 0.005, 0)
     assert float(wetter_live.split("\n")[10].split(";")[5]) < heat[9]
 
 
@@ -115,7 +116,7 @@ def test_crosswalk_picks_open_closed_and_shrub_height():
 
 
 def test_several_fuel_models_share_one_table_without_overlap():
-    table, where = sim.fuel_tables(["SH7", "TU1"], (0.6, 0.9), 0.005)
+    table, where = sim.fuel_tables(["SH7", "TU1"], (0.6, 0.9), 0.005, 2)
     idx = [int(r.split(";")[0]) for r in table.splitlines()[1:]]
     assert idx == list(range(1, len(idx) + 1))
     (o1, m1), (o2, m2) = where["SH7"], where["TU1"]
@@ -152,3 +153,18 @@ def test_fuel_map_beats_the_reference_only_on_both_counts():
     assert not sim.beats(t, "map", "SH5", "L2")["beats"]
     s = sim.fuel_scores(pd.DataFrame(rows("map", [0.5, 0.5, 0.1]) + rows("SH5", [0.4, 0.4])))
     assert s.set_index("fuel")["fires"].to_dict() == {"map": 2, "SH5": 2}  # only fires every fuel ran
+
+
+def test_fields_are_stubble_from_the_harvest_day_and_nothing_else_changes():
+    from chehili.settings import load_config
+    from chehili.spread import fuels as fu
+
+    fm = load_config("spread")["fuel_models"]
+    cls = np.array([["field", "orchard"], ["grass_steppe", None]], dtype=object)
+    assert fm["harvest_from"] == [7, 1]
+    before = fu.harvested(cls, pd.Timestamp("2020-06-30 23:00", tz="UTC"), fm["harvest_from"])
+    after = fu.harvested(cls, pd.Timestamp("2020-07-01 01:00", tz="UTC"), fm["harvest_from"])
+    assert before[0, 0] == "field" and after[0, 0] == "stubble"
+    assert list(after.ravel()[1:]) == list(cls.ravel()[1:])
+    grid = fu.model_grid(after, np.zeros((2, 2), bool), np.full((2, 2), "low"), "A", fm["crosswalk"])
+    assert grid.tolist() == [["GR2", "GR2"], ["GR4", fu.NB]]  # the map drawn after the harvest

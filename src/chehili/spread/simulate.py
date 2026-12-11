@@ -10,13 +10,14 @@ ForeFire facts that shape this module (checked on 2026-12-09, D-051):
 - arrays are given as [1, 1, rows from south to north, columns from west to east];
 - model RothermelAndrews2018 (upslope only) has one dead fuel class: published fuel models with live fuel are given
   as an equivalent one-class fuel (`fuel_table`, D-055; the model "Rothermel" ignores its live fuel columns); the
-  model reads `windReductionFactor` but does not apply it, so the
-  10 m wind is reduced to mid-flame height here, before it is given to ForeFire;
+  model reads `windReductionFactor` but does not apply it, so the 10 m wind is reduced to mid-flame height, per fuel
+  model, before it is given to ForeFire (D-069);
 - moisture is a column of the fuel table, not a layer: the table holds the fuel at moisture steps and the fuel layer is
   replaced every hour (tested: the spread rate follows the new layer);
 - layers are interpolated between the centres of their cells and give no value (the front stops) in the outer half
-  cell: the wind layer has cells of `wind_cell_m`, so a front stops `wind_cell_m / 2` before the domain edge. Wind
-  layers of 64 cells or more lost the front in tests (cause not found): big domains get larger cells (`wind_cell`).
+  cell. A front that comes too near the domain edge is lost: until D-069 the half cell of a coarse wind layer kept it
+  away. The wind is now a layer on the fuel grid, replaced every hour like the fuel, and a band along the edge does not
+  burn (`edge_band`).
 Coordinates are metres in EPSG:32632; times are seconds after the first pass.
 """
 
@@ -84,7 +85,7 @@ def seen_by_pass(dets: pd.DataFrame, outline) -> list:
     return out
 
 
-def fuel_table(fuel_code: str, live: tuple[float, float], step: float) -> tuple[str, np.ndarray]:
+def fuel_table(fuel_code: str, live: tuple[float, float], step: float, min_rate_m_h: float) -> tuple[str, np.ndarray]:
     """One Scott & Burgan (2005) fuel model as ForeFire RothermelAndrews2018 rows, one per dead fuel moisture
     0, step, 2 step, ... up to the model's dead moisture of extinction (index i + 1 = moisture i * step). `live`:
     (herbaceous, woody) live fuel moisture as fractions. Returns (table, moistures).
@@ -96,6 +97,9 @@ def fuel_table(fuel_code: str, live: tuple[float, float], step: float) -> tuple[
     no-wind rate to that of the full model at the row's dead moisture and the given live moisture (pyrothermel, the
     BehavePlus core; dynamic models cure their herbs there). Checked against pyrothermel within 5 % (tests).
     The row's own moisture is 0 and its extinction 100 %: the moisture acts only through the heat content.
+    The no-wind rate is never under `min_rate_m_h` (m per hour): a ForeFire front whose rate is zero (at extinction)
+    stops for ever, and a node is updated only after it moved `spatialIncrement`, so a slower one misses the hourly
+    weather (D-066, D-067).
     """
     import copy
 
@@ -121,19 +125,19 @@ def fuel_table(fuel_code: str, live: tuple[float, float], step: float) -> tuple[
     moist = np.arange(0.0, full.moisture_of_extinction_dead + step / 2, step)
     lines = [ANDREWS_HEADER]
     for i, m in enumerate(moist):
-        heat = HEAT_BTU_LB * no_wind_rate(full, float(m), *live) / reference
+        heat = HEAT_BTU_LB * max(no_wind_rate(full, float(m), *live), min_rate_m_h / 1000) / reference  # rates in km/h
         lines.append(f"{i + 1};{loads.sum() * T_AC_PER_KG_M2:.4f};{full.fuel_bed_depth / FT:.4f};100;"
                      f"{sigma * FT * 100:.2f};{heat:.3f};32;0.0555;0.010;0.0")
     return "\n".join(lines), moist
 
 
-def fuel_tables(codes: list[str], live: tuple[float, float], step: float) -> tuple[str, dict]:
+def fuel_tables(codes: list[str], live: tuple[float, float], step: float, min_rate_m_h: float) -> tuple[str, dict]:
     """Several fuel models in one ForeFire table (D-063): the rows of `fuel_table` of each model one after the other.
     Returns (table, {code: (offset, moistures)}): the row of `code` at moisture step i (0-based) has index
     offset + i + 1."""
     lines, where, offset = [ANDREWS_HEADER], {}, 0
     for code in codes:
-        text, moist = fuel_table(code, live, step)
+        text, moist = fuel_table(code, live, step, min_rate_m_h)
         for row in text.splitlines()[1:]:
             i, rest = row.split(";", 1)
             lines.append(f"{int(i) + offset};{rest}")
@@ -148,8 +152,29 @@ def hourly_fuel_index(moisture: np.ndarray, codes: list[str], where: dict) -> np
 
 
 def wind_cell(width_m: float, height_m: float, smallest_m: float) -> float:
-    """Wind layer cell (m): `smallest_m`, or larger for big domains so that the layer stays under 64 cells a side."""
+    """Cell (m) of the wind layer of the runs before D-069. Half of it is still the width of the band along the domain
+    edge where fronts stop (`edge_band`), so that the edge shares stay comparable."""
     return max(smallest_m, float(np.ceil(max(width_m, height_m) / 63.0)))
+
+
+def edge_band(models: np.ndarray, res: float, width_m: float) -> np.ndarray:
+    """`models` with -1 (does not burn) on the cells of the band of `width_m` along the domain edge: ForeFire loses a
+    front that gets too near the edge (D-069)."""
+    n, out = int(np.ceil(width_m / res)), np.array(models)
+    out[:n], out[-n:], out[:, :n], out[:, -n:] = -1, -1, -1, -1
+    return out
+
+
+def wind_grid(models: np.ndarray, factors: list[float]) -> np.ndarray:
+    """Mid-flame / 10 m wind of each cell (D-069): the factor of its fuel model (column of `factors`). A cell that does
+    not burn (-1) takes that of the nearest burnable cell, only so that interpolation makes no calm along its edge."""
+    from scipy.ndimage import distance_transform_edt
+
+    models = np.asarray(models)
+    if (models < 0).all():
+        raise ValueError("nothing burns in the domain")
+    r, c = distance_transform_edt(models < 0, return_distances=False, return_indices=True)
+    return np.asarray(factors, float)[models[r, c]]
 
 
 def moisture_index(moisture: float, moistures: np.ndarray) -> int:
@@ -182,11 +207,28 @@ def overlap(sim, obs) -> dict:
             "area_ratio": sim.area / obs.area if obs.area else np.nan}
 
 
+def refuse_test_fires(fires: pd.DataFrame, allowed: bool = False) -> None:
+    """Raise if `fires` holds a fire of the test years, kept for the gate (PLAN 4.5, D-067), unless `allowed`."""
+    test = sorted(fires.loc[fires["role"] == "test", "effis_id"].astype(str))
+    if test and not allowed:
+        raise ValueError(f"test fires, kept for the gate: {test}; --test-fires runs them")
+
+
+def pass_scores(simulated, observed, start, previous_ha: float) -> dict:
+    """Scores of one pass (D-067): `overlap`, the Jaccard of the growth alone (`start`, the area both begin with, taken
+    out of the simulated and the observed area; NaN if neither grew) and `stalled`: the simulated area grew by less than
+    0.1 % since the pass before (`previous_ha`)."""
+    return {**overlap(simulated, observed),
+            "growth_jaccard": overlap(simulated.difference(start), observed.difference(start))["jaccard"],
+            "stalled": bool(simulated.area / 1e4 < previous_ha * 1.001)}
+
+
 def run_fire(case: dict) -> list[dict]:
     """One ForeFire run; call it in a fresh process (see module docstring). Returns the simulated area (WKT) at each
-    requested time. `case["hours"]`: t (s), u, v (mid-flame wind, m/s) and fuel: table index of the hour, one value
-    (one fuel on the burnable cells) or one per model (hours x models) with `case["models"]`, the model of each cell
-    (column of `fuel`, -1 where nothing burns; then `burnable` is not used)."""
+    requested time. `case["hours"]`: t (s), u, v (wind, m/s; times `case["wind_factor"]`, a value per cell, rows
+    south to north, it is the mid-flame wind; without it u, v are mid-flame) and fuel: table index of the hour, one
+    value (one fuel on the burnable cells) or one per model (hours x models) with `case["models"]`, the model of each
+    cell (column of `fuel`, -1 where nothing burns; then `burnable` is not used)."""
     import pyforefire
     import shapely
     from pyforefire.helpers import printToPathe
@@ -208,6 +250,7 @@ def run_fire(case: dict) -> list[dict]:
 
     models = case.get("models")
     models = np.where(burnable, 0, -1) if models is None else np.asarray(models)
+    models = edge_band(models, dx, wind_cell(lx, ly, p["wind_cell_m"]) / 2)
     fuel = np.asarray(hours["fuel"], dtype=int)
     fuel = fuel[:, None] if fuel.ndim == 1 else fuel
 
@@ -217,14 +260,14 @@ def run_fire(case: dict) -> list[dict]:
 
     fuel_now = 0
     set_fuel(fuel_now)
-    cell = wind_cell(lx, ly, p["wind_cell_m"])
-    mx, my = (int(np.ceil(v / cell)) for v in (lx, ly))
-    if max(mx, my) >= 64:
-        raise ValueError(f"wind layer of {mx} x {my} cells: ForeFire loses the front from 64")
-    unit = np.zeros((2, 2, my, mx))  # uniform wind: u and v of each trigger, everywhere
-    unit[0, 0], unit[1, 1] = 1, 1
-    ff.addScalarLayer("windScalDir", "windU", w, s, 0, lx, ly, 0, unit[0:1])
-    ff.addScalarLayer("windScalDir", "windV", w, s, 0, lx, ly, 0, unit[1:2])
+    factor = np.asarray(case.get("wind_factor", np.ones(alt.shape)), float)
+
+    def set_wind(k: int) -> None:
+        for name, speed in (("windU", hours["u"][k]), ("windV", hours["v"][k])):
+            ff.addScalarLayer("data", name, w, s, 0, lx, ly, 0, (factor * speed)[None, None])
+
+    wind_now = 0
+    set_wind(wind_now)
     ff.addScalarLayer("data", "altitude", w, s, 0, lx, ly, 0, alt[None, None].astype(float))
 
     ff.execute("    FireFront[id=2;domain=0;t=0]")  # the indentation tells ForeFire which front a node belongs to
@@ -242,7 +285,9 @@ def run_fire(case: dict) -> list[dict]:
         if k != fuel_now and not np.array_equal(fuel[k], fuel[fuel_now]):
             set_fuel(k)
         fuel_now = k
-        ff.execute(f"trigger[wind;loc=(0.,0.,0.);vel=({hours['u'][k]},{hours['v'][k]},0);t={now}]")
+        if k != wind_now:
+            set_wind(k)
+        wind_now = k
         ff.execute(f"step[dt={t - now}]")
         now = t
         if t in case["times"]:
@@ -270,6 +315,49 @@ def fuel_scores(table: pd.DataFrame, early_h: float = 3.0) -> pd.DataFrame:
     out["early_passes"], out["early_jaccard_median"] = e.size(), e["jaccard"].median()
     out["early_area_ratio_median"] = e["area_ratio"].median()
     return out.reset_index()
+
+
+def band_scores(table: pd.DataFrame, bands_h: list[list[float]]) -> pd.DataFrame:
+    """Scores per fuel, live moisture scenario and band of hours since the first pass (D-067), on the fires that every
+    fuel ran: one value per fire and band (its first pass in the band), then the median over the fires. Where some runs
+    are at the domain edge (`at_edge_share`), the median area ratio is a lower bound and the median Jaccards upper
+    bounds. `too_large_share`, `too_small_share`: fires with an area ratio above 1.25 or under 0.8."""
+    ran = table.groupby("effis_id")["fuel"].nunique()
+    t = table[table["effis_id"].isin(ran[ran == table["fuel"].nunique()].index)]
+    t, out = t[t["overpass"] != "effis_outline"], []
+    for lo, hi in bands_h:
+        b = t[(t["hours"] >= lo) & (t["hours"] < hi)].sort_values("hours")
+        one = b.groupby(["fuel", "live_moisture", "effis_id"], sort=False).first().reset_index()
+        one["too_large"], one["too_small"] = one["area_ratio"] > 1.25, one["area_ratio"] < 0.8
+        g = one.groupby(["fuel", "live_moisture"], sort=False)
+        r = g.agg(fires=("effis_id", "nunique"), jaccard_median=("jaccard", "median"),
+                  growth_jaccard_median=("growth_jaccard", "median"), area_ratio_median=("area_ratio", "median"),
+                  too_large_share=("too_large", "mean"), too_small_share=("too_small", "mean"),
+                  at_edge_share=("reached_edge", "mean"), stalled_share=("stalled", "mean")).reset_index()
+        out.append(r.assign(from_h=lo, to_h=hi))
+    s = pd.concat(out, ignore_index=True)
+    keys = ["fuel", "live_moisture", "from_h", "to_h"]
+    return s[keys + [c for c in s if c not in keys]]
+
+
+def band_compare(table: pd.DataFrame, candidate: tuple[str, str], reference: tuple[str, str],
+                 bands_h: list[list[float]], max_edge: float) -> list[dict]:
+    """`candidate` against `reference`, each a (fuel, live moisture), per band, on the fires both ran (one pass per
+    fire): share of fires where the candidate's Jaccard is higher, with and without the start area. A band is
+    `comparable` only if at most `max_edge` of the fires of each are at the domain edge (D-067)."""
+    out = []
+    for lo, hi in bands_h:
+        b = table[(table["overpass"] != "effis_outline") & (table["hours"] >= lo) & (table["hours"] < hi)]
+        c, r = (b[(b["fuel"] == f) & (b["live_moisture"] == v)].sort_values("hours").groupby("effis_id").first()
+                for f, v in (candidate, reference))
+        j = c.join(r, lsuffix="_c", rsuffix="_r", how="inner")
+        if len(j):
+            edge = max(float(j["reached_edge_c"].mean()), float(j["reached_edge_r"].mean()))
+            out.append({"from_h": lo, "to_h": hi, "fires": len(j), "comparable": edge <= max_edge,
+                        "jaccard_medians": [float(j["jaccard_c"].median()), float(j["jaccard_r"].median())],
+                        "better_share": float((j["jaccard_c"] > j["jaccard_r"]).mean()),
+                        "growth_better_share": float((j["growth_jaccard_c"] > j["growth_jaccard_r"]).mean())})
+    return out
 
 
 def beats(table: pd.DataFrame, candidate: str, reference: str, live: str) -> dict:
