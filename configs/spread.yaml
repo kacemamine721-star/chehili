@@ -79,6 +79,12 @@ forefire:
   margin_m: 10000                 # around the outline and the areas seen (D-071; 3000 until D-070)
   score_bands_h: [[0, 3], [3, 9], [9, 15], [15, 27], [27, 51]]   # hours since the first pass, one pass per fire and band (D-067)
   max_edge_share: 0.1              # fuels compared only in bands with at most this share of fires at the domain edge (D-067)
+  arrival_cell_m: 75               # arrival times compared on cells of this size (D-073; a VIIRS pixel is 375 m)
+  ros_min_advance_m: 375           # rate of spread scored where the area seen advanced at least one VIIRS pixel (D-073)
+  calibration:                     # one rate factor fitted leaving years out (D-072); main fuel and live moisture only
+    tiers: [A, B]                  # fitted on tier A only; tier B shown
+    rate_factors: [1.0, 0.7, 0.5, 0.35, 0.25, 0.18, 0.12, 0.08, 0.05]
+    ratio_limits: [0.8, 1.25]      # one number is enough if every comparable band's median area ratio is inside (D-067 limits)
   spatialIncrement: 2
   minimalPropagativeFrontDepth: 20
   perimeterResolution: 20

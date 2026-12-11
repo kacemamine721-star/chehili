@@ -1,5 +1,7 @@
 """Inputs of the ForeFire runs: hourly FFMC, fuel moisture steps, pass areas (synthetic only)."""
 
+import json
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -168,3 +170,82 @@ def test_fields_are_stubble_from_the_harvest_day_and_nothing_else_changes():
     assert list(after.ravel()[1:]) == list(cls.ravel()[1:])
     grid = fu.model_grid(after, np.zeros((2, 2), bool), np.full((2, 2), "low"), "A", fm["crosswalk"])
     assert grid.tolist() == [["GR2", "GR2"], ["GR4", fu.NB]]  # the map drawn after the harvest
+
+
+def test_observed_arrival_window_and_unknown_outline():
+    import shapely
+
+    seen = [shapely.box(0, 0, 10, 10), shapely.box(0, 0, 20, 10), shapely.box(0, 0, 30, 10)]
+    pts = np.array([[5, 5], [15, 5], [25, 5], [35, 5], [45, 5]])
+    first, last, known = sim.observed_arrival(pts, seen, np.array([0.0, 2.0, 5.0]), shapely.box(0, 0, 40, 10))
+    assert list(last[:3]) == [0, 2, 5] and list(first[:3]) == [0, 0, 2] and np.isnan(last[3:]).all()
+    assert list(known) == [True, True, True, False, True]  # inside the outline, never seen: unknown
+
+
+def test_arrival_scores_against_hand_computed_values():
+    first, last = np.array([0, 0, 2, np.nan, np.nan]), np.array([0, 2, 5, np.nan, np.nan])
+    known = np.array([True, True, True, True, False])
+    exact = sim.arrival_scores(np.array([0, 2, 5, np.inf, 0]), first, last, known, 10)
+    assert exact["ata"] == 1 and exact["arrival_error_h"] == 0 and exact["in_window_share"] == 1
+    # point 2 three hours late, point 3 burned at 4 h though never seen, point 4 unknown: ignored
+    s = sim.arrival_scores(np.array([0, 1, 8, 4, 0]), first, last, known, 10)
+    assert s["ata"] == pytest.approx(1 - (3 + 6) / (4 * 10))  # Filippi et al. 2014, Eq. 24
+    assert s["late_share"] == 0.5 and s["in_window_share"] == 0.5 and s["arrival_error_h"] == 1.5
+    early = sim.arrival_scores(np.array([0, 0, 1, np.inf, 0]), first, last, known, 10)  # point 2 before 2 h
+    assert early["early_share"] == 0.5 and early["arrival_error_h"] == 0.5
+    never = sim.arrival_scores(np.array([0, np.inf, np.inf, np.inf, 0]), first, last, known, 10)
+    assert never["unreached_share"] == 1 and never["arrival_error_h"] == 6.5  # (10-2, 10-5): lower bounds
+    assert never["ata"] == pytest.approx(1 - (8 + 5) / (3 * 10))
+
+
+def test_forward_rate_is_the_farthest_new_point():
+    import shapely
+
+    assert sim.forward_rate(shapely.box(0, 0, 100, 100), shapely.box(0, 0, 400, 100), 2.0) == 150
+    assert sim.forward_rate(shapely.box(0, 0, 100, 100), shapely.box(0, 0, 100, 100), 2.0) == 0
+
+
+def _calibration_table(true_k: dict):
+    """Fires whose area ratio is (k / true k) ** 2 at every band; no_spread at 0.5."""
+    rows = []
+    for fid, kt in true_k.items():
+        for k in (1.0, 0.5, 0.25):
+            for h in (1.0, 12.0):
+                r = (k / kt) ** 2
+                rows.append({"effis_id": fid, "fuel": "map", "live_moisture": "L2", "rate_factor": k, "overpass": 1,
+                             "hours": h, "area_ratio": r, "jaccard": min(r, 1 / r), "growth_jaccard": 0.5,
+                             "reached_edge": False, "stalled": False, "interval_h": 2.0,
+                             "ros_observed_m_h": 400.0, "ros_simulated_m_h": 400.0 * k / kt})
+        for h in (1.0, 12.0):
+            rows.append({"effis_id": fid, "fuel": "no_spread", "live_moisture": "none", "rate_factor": np.nan,
+                         "overpass": 1, "hours": h, "area_ratio": 0.5, "jaccard": 0.5, "growth_jaccard": 0.0,
+                         "reached_edge": False, "stalled": False, "interval_h": 2.0, "ros_observed_m_h": 400.0,
+                         "ros_simulated_m_h": 0.0})
+    return pd.DataFrame(rows)
+
+
+def test_rate_factor_fit_leaves_the_year_out():
+    true_k = {"a1": 0.5, "a2": 0.25, "a3": 0.25, "b1": 0.5}
+    table = _calibration_table(true_k)
+    best, loss = sim.fit_rate_factor(table[table["fuel"] == "map"], [[0, 3], [9, 15]], ["a2", "a3"])
+    assert best == 0.25 and loss[0.25] == 0
+    best, loss = sim.fit_rate_factor(table[table["fuel"] == "map"], [[0, 3], [9, 15]], ["a1", "a2"])
+    assert best == 0.5 and loss[0.5] == loss[0.25]  # a tie goes to the smaller correction
+    year = {"a1": 2017, "a2": 2020, "a3": 2021, "b1": 2021}
+    tier = {"a1": "A", "a2": "A", "a3": "A", "b1": "B"}
+    arrival = pd.DataFrame([{"effis_id": f, "fuel": fu, "live_moisture": lm, "rate_factor": k, "ata": 0.5,
+                             "arrival_error_h": 1.0, "in_window_share": 0.5, "late_share": 0.2, "early_share": 0.3,
+                             "unreached_share": 0.0}
+                            for f in true_k for fu, lm, k in (("map", "L2", 1.0), ("map", "L2", 0.5),
+                                                              ("map", "L2", 0.25), ("no_spread", "none", np.nan))])
+    cal = {"ratio_limits": [0.8, 1.25]}
+    out = sim.calibrate(table, arrival, year, tier, ("map", "L2"), [[0, 3], [9, 15]], 0.1, cal, 375)
+    assert out["factor_by_year"] == {2017: 0.25, 2020: 0.5, 2021: 0.5}  # each fire left out of its own year
+    assert out["answers"]["B"]["one_number_enough"] is True and out["answers"]["B"]["beats_no_spread"] is True
+    # held out, a1 gets 0.25 (ratio 0.25), a2 and a3 get 0.5 (ratio 4): the median of tier A is 4
+    assert out["answers"]["A"]["one_number_enough"] is False
+    assert out["answers"]["A"]["area_ratio_median_by_band"] == {0: 4.0, 9: 4.0}
+    json.dumps({k: v for k, v in out.items() if k not in ("bands", "gate")}, default=float)  # as the command writes it
+    g = out["gate"]
+    assert set(g["fuel"]) == {"calibrated", "map", "no_spread"} and g["ros_within_35_share"].notna().all()
+

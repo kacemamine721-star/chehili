@@ -85,7 +85,8 @@ def seen_by_pass(dets: pd.DataFrame, outline) -> list:
     return out
 
 
-def fuel_table(fuel_code: str, live: tuple[float, float], step: float, min_rate_m_h: float) -> tuple[str, np.ndarray]:
+def fuel_table(fuel_code: str, live: tuple[float, float], step: float, min_rate_m_h: float,
+               rate_factor: float = 1.0) -> tuple[str, np.ndarray]:
     """One Scott & Burgan (2005) fuel model as ForeFire RothermelAndrews2018 rows, one per dead fuel moisture
     0, step, 2 step, ... up to the model's dead moisture of extinction (index i + 1 = moisture i * step). `live`:
     (herbaceous, woody) live fuel moisture as fractions. Returns (table, moistures).
@@ -100,6 +101,8 @@ def fuel_table(fuel_code: str, live: tuple[float, float], step: float, min_rate_
     The no-wind rate is never under `min_rate_m_h` (m per hour): a ForeFire front whose rate is zero (at extinction)
     stops for ever, and a node is updated only after it moved `spatialIncrement`, so a slower one misses the hourly
     weather (D-066, D-067).
+    `rate_factor` multiplies every rate of the table (D-072): the heat content scales the no-wind rate, and the wind and
+    slope factors multiply it. The floor is applied after it.
     """
     import copy
 
@@ -125,19 +128,21 @@ def fuel_table(fuel_code: str, live: tuple[float, float], step: float, min_rate_
     moist = np.arange(0.0, full.moisture_of_extinction_dead + step / 2, step)
     lines = [ANDREWS_HEADER]
     for i, m in enumerate(moist):
-        heat = HEAT_BTU_LB * max(no_wind_rate(full, float(m), *live), min_rate_m_h / 1000) / reference  # rates in km/h
+        rate = max(rate_factor * no_wind_rate(full, float(m), *live), min_rate_m_h / 1000)  # km/h
+        heat = HEAT_BTU_LB * rate / reference
         lines.append(f"{i + 1};{loads.sum() * T_AC_PER_KG_M2:.4f};{full.fuel_bed_depth / FT:.4f};100;"
                      f"{sigma * FT * 100:.2f};{heat:.3f};32;0.0555;0.010;0.0")
     return "\n".join(lines), moist
 
 
-def fuel_tables(codes: list[str], live: tuple[float, float], step: float, min_rate_m_h: float) -> tuple[str, dict]:
+def fuel_tables(codes: list[str], live: tuple[float, float], step: float, min_rate_m_h: float,
+                rate_factor: float = 1.0) -> tuple[str, dict]:
     """Several fuel models in one ForeFire table (D-063): the rows of `fuel_table` of each model one after the other.
     Returns (table, {code: (offset, moistures)}): the row of `code` at moisture step i (0-based) has index
-    offset + i + 1."""
+    offset + i + 1. `rate_factor`: see `fuel_table`."""
     lines, where, offset = [ANDREWS_HEADER], {}, 0
     for code in codes:
-        text, moist = fuel_table(code, live, step, min_rate_m_h)
+        text, moist = fuel_table(code, live, step, min_rate_m_h, rate_factor)
         for row in text.splitlines()[1:]:
             i, rest = row.split(";", 1)
             lines.append(f"{int(i) + offset};{rest}")
@@ -233,9 +238,90 @@ def run_isolated(case: dict) -> list[dict]:
         return one.submit(run_fire, case).result()
 
 
-def run_fire(case: dict) -> list[dict]:
-    """One ForeFire run; call it in a fresh process (see module docstring). Returns the simulated area (WKT) at each
-    requested time. `case["hours"]`: t (s), u, v (wind, m/s; times `case["wind_factor"]`, a value per cell, rows
+def arrival_points(west: float, south: float, width_m: float, height_m: float, cell_m: float) -> np.ndarray:
+    """(n, 2) centres of the cells of `cell_m` covering the domain: where arrival times are compared (D-073)."""
+    xs = west + (np.arange(int(width_m // cell_m)) + 0.5) * cell_m
+    ys = south + (np.arange(int(height_m // cell_m)) + 0.5) * cell_m
+    gx, gy = np.meshgrid(xs, ys)
+    return np.column_stack([gx.ravel(), gy.ravel()])
+
+
+def observed_arrival(points: np.ndarray, seen: list, pass_hours: np.ndarray, outline) -> tuple:
+    """Observed arrival window of each point (D-073), in hours since the first pass: (first, last, known). `last` is the
+    time of the first pass whose area seen holds the point (the fire came at that time or before) and `first` that of
+    the pass before (0 for the start area); NaN where never seen. `known` is False inside the EFFIS outline where no
+    pass saw fire: its arrival is not known, so it counts nowhere."""
+    import shapely
+
+    last = np.full(len(points), np.nan)
+    first = np.full(len(points), np.nan)
+    for k in range(len(seen) - 1, -1, -1):  # backwards: the earliest pass that holds the point wins
+        inside = shapely.contains_xy(seen[k], points[:, 0], points[:, 1])
+        last[inside] = pass_hours[k]
+        first[inside] = pass_hours[k - 1] if k else 0.0
+    known = ~(shapely.contains_xy(outline, points[:, 0], points[:, 1]) & np.isnan(last))
+    return first, last, known
+
+
+def arrival_scores(sim_h: np.ndarray, first: np.ndarray, last: np.ndarray, known: np.ndarray, end_h: float) -> dict:
+    """Arrival-time scores of one run (D-073), times in hours since the first pass, `end_h` the last pass.
+
+    `ata`: arrival time agreement of Filippi et al. (2014, NHESS 14:3077, Eq. 24) on the known points, with the observed
+    arrival T° = `last`: 1 minus the summed lateness (simulated later than observed, inside both areas), earliness of
+    burning outside the observed area and lateness of the observed area never reached, over |union| times `end_h`.
+    `arrival_error_h`: on the points seen after the start, the simulated arrival against the observed window
+    (`first`, `last`]: 0 inside it, negative if earlier, positive if later; never reached counts as `end_h` - `last` (a
+    lower bound, `unreached_share`). Median of the absolute error and shares early, late, in the window."""
+    sim_h, first, last = np.asarray(sim_h, float), np.asarray(first, float), np.asarray(last, float)
+    s = known & (sim_h <= end_h)
+    o = known & np.isfinite(last)
+    late_in = np.maximum(sim_h[s & o] - last[s & o], 0.0).sum()
+    early_out = np.maximum(end_h - sim_h[s & ~o], 0.0).sum()
+    missed = (end_h - last[o & ~s]).sum()
+    union = (s | o).sum()
+    ata = 1.0 - (late_in + early_out + missed) / (union * end_h) if union and end_h > 0 else np.nan
+    new = o & (last > 0)
+    t = np.minimum(sim_h[new], end_h)
+    err = np.where(t > last[new], t - last[new], np.where(t <= first[new], t - first[new], 0.0))
+    if not new.any():
+        return {"ata": ata, "arrival_points": 0, "arrival_error_h": np.nan, "early_share": np.nan,
+                "late_share": np.nan, "in_window_share": np.nan, "unreached_share": np.nan}
+    return {"ata": ata, "arrival_points": int(new.sum()), "arrival_error_h": float(np.median(np.abs(err))),
+            "early_share": float((err < 0).mean()), "late_share": float((err > 0).mean()),
+            "in_window_share": float((err == 0).mean()), "unreached_share": float((sim_h[new] > end_h).mean())}
+
+
+def forward_rate(previous, current, hours: float) -> float:
+    """Forward rate of spread (m/h) between two areas (D-073): the farthest point of the new part from the previous
+    area, over the time. 0 if nothing new."""
+    import shapely
+
+    new = current.difference(previous)
+    if new.is_empty or hours <= 0:
+        return 0.0
+    return float(shapely.distance(previous, shapely.points(shapely.get_coordinates(new))).max()) / hours
+
+
+def fit_rate_factor(table: pd.DataFrame, bands_h: list[list[float]], fires: list[str]) -> tuple[float, pd.Series]:
+    """D-072: the rate factor of `table` (rows of one fuel and live moisture, column `rate_factor`) that minimises, over
+    `fires`, the median of each fire's mean |log(area ratio)| over the score bands (its first pass in each band). Ties
+    go to the largest factor (the smallest correction). Returns (factor, loss of each factor)."""
+    t = table[table["effis_id"].astype(str).isin(fires) & (table["overpass"] != "effis_outline")]
+    per = []
+    for lo, hi in bands_h:
+        b = t[(t["hours"] >= lo) & (t["hours"] < hi)].sort_values("hours")
+        per.append(b.groupby(["rate_factor", "effis_id"]).first()["area_ratio"])
+    err = np.abs(np.log(pd.concat(per, axis=1)))
+    loss = err.mean(axis=1).groupby(level="rate_factor").median()
+    best = loss[np.isclose(loss, loss.min())].index.max()
+    return float(best), loss
+
+
+def run_fire(case: dict) -> dict:
+    """One ForeFire run; call it in a fresh process (see module docstring). Returns {"passes": the simulated area (WKT)
+    at each requested time, "arrival_s": the simulated arrival time (s) at each point of `case["arrival_xy"]` (an
+    (n, 2) array, optional; inf where the fire never came), checked at every step, so to the hour or better}.
+    `case["hours"]`: t (s), u, v (wind, m/s; times `case["wind_factor"]`, a value per cell, rows
     south to north, it is the mid-flame wind; without it u, v are mid-flame) and fuel: table index of the hour, one
     value (one fuel on the burnable cells) or one per model (hours x models) with `case["models"]`, the model of each
     cell (column of `fuel`, -1 where nothing burns; then `burnable` is not used)."""
@@ -289,6 +375,21 @@ def run_fire(case: dict) -> list[dict]:
         ff.execute(f"        FireNode[domain=0;id={2 * i + 4};fdepth={p['minimalPropagativeFrontDepth']};kappa=0;"
                    f"loc=({x},{y},0);vel=({vx},{vy},0);t=0;state=init;frontId=2]")
 
+    pts = case.get("arrival_xy")
+    arrival = None if pts is None else np.full(len(pts), np.inf)
+
+    def mark(t: float, area) -> None:  # first time each point is inside the burned area
+        if arrival is None or area.is_empty:
+            return
+        x0, y0, x1, y1 = area.bounds
+        todo = np.flatnonzero(~np.isfinite(arrival) & (pts[:, 0] >= x0) & (pts[:, 0] <= x1)
+                              & (pts[:, 1] >= y0) & (pts[:, 1] <= y1))
+        if len(todo):
+            shapely.prepare(area)
+            arrival[todo[shapely.contains_xy(area, pts[todo, 0], pts[todo, 1])]] = t
+
+    if arrival is not None:
+        mark(0.0, burned(printToPathe(ff.execute("print[]"))))
     out, now = [], 0.0
     for t in sorted(set(hours["t"][hours["t"] > 0]) | set(case["times"])):
         k = np.searchsorted(hours["t"], now, side="right") - 1  # the hour that holds `now`
@@ -300,12 +401,15 @@ def run_fire(case: dict) -> list[dict]:
         wind_now = k
         ff.execute(f"step[dt={t - now}]")
         now = t
-        if t in case["times"]:
+        if t in case["times"] or arrival is not None:
             paths = printToPathe(ff.execute("print[]"))
             if not paths:
                 raise RuntimeError(f"ForeFire lost the front at t = {t:.0f} s")
-            out.append({"t": t, "wkt": shapely.to_wkt(burned(paths))})
-    return out
+            area = burned(paths)
+            mark(t, area)
+            if t in case["times"]:
+                out.append({"t": t, "wkt": shapely.to_wkt(area)})
+    return {"passes": out, "arrival_s": arrival}
 
 
 def fuel_scores(table: pd.DataFrame, early_h: float = 3.0) -> pd.DataFrame:
@@ -379,6 +483,74 @@ def beats(table: pd.DataFrame, candidate: str, reference: str, live: str) -> dic
     c, r = float(j[candidate].median()), float(j[reference].median())
     return {"fires": len(j), "live_moisture": live, f"{candidate}_median": c, f"{reference}_median": r,
             "share_of_fires_better": share, "beats": bool(c > r and share > 0.5)}
+
+
+def gate_scores(table: pd.DataFrame, arrival: pd.DataFrame, min_advance_m: float) -> pd.DataFrame:
+    """Gate scores of PLAN 4.5 not given by the overlap (D-073), per fuel, live moisture and rate factor: arrival time
+    (median over the fires of `arrival_scores`) and forward rate of spread between successive passes, on the intervals
+    where the area seen advanced at least `min_advance_m` (one VIIRS pixel): mean absolute percent error, as in Cruz &
+    Alexander (2013, Environ. Model. Softw. 47:16), and the share within 35 %, the standard they propose. The observed
+    advance is a lower bound (a pass sees only burning ground)."""
+    keys = ["fuel", "live_moisture", "rate_factor"]
+    a = arrival.groupby(keys, dropna=False, sort=False).agg(
+        fires=("effis_id", "nunique"), ata_median=("ata", "median"),
+        arrival_error_h_median=("arrival_error_h", "median"),
+        in_window_share_median=("in_window_share", "median"), late_share_median=("late_share", "median"),
+        early_share_median=("early_share", "median"), unreached_share_median=("unreached_share", "median"))
+    p = table[(table["overpass"] != "effis_outline")
+              & (table["ros_observed_m_h"] * table["interval_h"] >= min_advance_m)].copy()
+    p["pct"] = 100 * (p["ros_simulated_m_h"] - p["ros_observed_m_h"]) / p["ros_observed_m_h"]
+    r = p.groupby(keys, dropna=False, sort=False).agg(
+        ros_intervals=("pct", "size"), ros_mean_abs_pct_error=("pct", lambda x: x.abs().mean()),
+        ros_median_pct_error=("pct", "median"), ros_within_35_share=("pct", lambda x: (x.abs() <= 35).mean()))
+    return a.join(r, how="outer").reset_index()
+
+
+def calibrate(table: pd.DataFrame, arrival: pd.DataFrame, year: dict, tier: dict, main: tuple[str, str],
+              bands_h: list[list[float]], max_edge: float, cal: dict, min_advance_m: float) -> dict:
+    """D-072: the rate factor of each year fitted on the tier A fires of the other years (`fit_rate_factor`), the runs
+    of that year's fires with it ("calibrated"), and the scores of those held-out runs per tier beside the factor 1 run
+    and the no-spread reference, with the fixed answers of D-072."""
+    fuel, live = main
+    t = table[(table["fuel"] == fuel) & (table["live_moisture"] == live)]
+    a_fires = sorted(f for f, v in tier.items() if v == "A")
+    by_year = {y: fit_rate_factor(t, bands_h, [f for f in a_fires if year[f] != y])[0]
+               for y in sorted(set(year.values()))}
+    factor = {f: by_year[year[f]] for f in tier}
+    ids = t["effis_id"].astype(str)
+    held = t[t["rate_factor"].to_numpy() == ids.map(factor).to_numpy()].assign(fuel="calibrated")
+    one = t[np.isclose(t["rate_factor"], 1.0)]
+    ref = table[table["fuel"] == "no_spread"]
+    h_all = pd.concat([held, one, ref], ignore_index=True)
+    ai = arrival[(arrival["fuel"] == fuel) & (arrival["live_moisture"] == live)]
+    a_held = ai[ai["rate_factor"].to_numpy() == ai["effis_id"].astype(str).map(factor).to_numpy()]
+    a_held = a_held.assign(fuel="calibrated")
+    a_all = pd.concat([a_held, ai[np.isclose(ai["rate_factor"], 1.0)], arrival[arrival["fuel"] == "no_spread"]],
+                      ignore_index=True)
+    lo, hi = cal["ratio_limits"]
+    bands, gates, answers, compare = [], [], {}, {}
+    for tr in sorted(set(tier.values())):
+        fires = [f for f, v in tier.items() if v == tr]
+        h = h_all[h_all["effis_id"].astype(str).isin(fires)]
+        b = band_scores(h, bands_h).assign(tier=tr)
+        bands.append(b)
+        gates.append(gate_scores(h, a_all[a_all["effis_id"].astype(str).isin(fires)], min_advance_m).assign(tier=tr))
+        vs_ref = band_compare(h, ("calibrated", live), ("no_spread", "none"), bands_h, max_edge)
+        vs_one = band_compare(h, ("calibrated", live), (fuel, live), bands_h, max_edge)
+        c = b[(b["fuel"] == "calibrated") & (b["at_edge_share"] <= max_edge)]
+        comparable = [x for x in vs_ref if x["comparable"]]
+        answers[tr] = {
+            "fires": len(fires),
+            "one_number_enough": bool(c["area_ratio_median"].between(lo, hi).all()) if len(c) else None,
+            "area_ratio_median_by_band": {int(h): round(float(r), 3)
+                                          for h, r in zip(c["from_h"], c["area_ratio_median"], strict=True)},
+            "beats_no_spread": bool(all(x["better_share"] > 0.5 for x in comparable)) if comparable else None,
+            "bands_compared": [x["from_h"] for x in comparable]}
+        compare[tr] = {"against_no_spread": vs_ref, "against_factor_1": vs_one}
+    best, loss = fit_rate_factor(t, bands_h, a_fires)
+    return {"factor_by_year": by_year, "factor_all_tier_a": best, "loss_all_tier_a": loss.round(4).to_dict(),
+            "answers": answers, "compare": compare, "bands": pd.concat(bands, ignore_index=True),
+            "gate": pd.concat(gates, ignore_index=True)}
 
 
 def hourly_weather(lon: float, lat: float, start: pd.Timestamp, end: pd.Timestamp, dataset: str) -> pd.DataFrame:

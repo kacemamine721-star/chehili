@@ -42,7 +42,7 @@ def _run(*cases, workers: int = 1):
     """Areas (shapely) at the requested times of each case, every case in a fresh process, as `chehili forefire`."""
     with ThreadPoolExecutor(workers) as ex:
         jobs = [ex.submit(sim.run_isolated, c) for c in cases]
-        return [[shapely.from_wkt(o["wkt"]) for o in j.result(timeout=600)] for j in jobs]
+        return [[shapely.from_wkt(o["wkt"]) for o in j.result(timeout=600)["passes"]] for j in jobs]
 
 
 def test_more_runs_than_workers_all_finish_and_an_error_comes_back():
@@ -265,3 +265,25 @@ def test_test_fires_are_refused():
         sim.refuse_test_fires(fires)
     sim.refuse_test_fires(fires, allowed=True)
     sim.refuse_test_fires(fires[fires["role"] == "calibration"])
+
+
+def test_rate_factor_scales_the_spread_rate():
+    """D-072: every rate of the table times the factor; the head fire then runs at half the speed with 0.5."""
+    half, _ = sim.fuel_table("SH5", (0.6, 0.9), 0.005, 2, rate_factor=0.5)
+    cases = [_case(1, u=2.0, times=[600.0, 1200.0]), {**_case(1, u=2.0, times=[600.0, 1200.0]), "fuel_table": half}]
+    (a1, b1), (a2, b2) = _run(*cases)
+    assert (b2.bounds[2] - a2.bounds[2]) == pytest.approx(0.5 * (b1.bounds[2] - a1.bounds[2]), rel=0.1)
+
+
+def test_arrival_times_follow_the_front():
+    """D-073: points east of the start are reached later the farther they are; the start at 0; never reached: inf."""
+    c = W + N * RES / 2, S + N * RES / 2
+    pts = np.array([[c[0], c[1]], [c[0] + 300, c[1]], [c[0] + 600, c[1]], [c[0], c[1] + 1500]])
+    case = {**_case(2, u=1.0, times=[3600.0, 7200.0]), "arrival_xy": pts}
+    with ThreadPoolExecutor(1) as ex:
+        res = ex.submit(sim.run_isolated, case).result(timeout=600)
+    t = res["arrival_s"]
+    area1 = shapely.from_wkt(res["passes"][0]["wkt"])
+    assert t[0] == 0 and 0 < t[1] < t[2] and np.isinf(t[3])
+    assert (t[1] <= 3600) == area1.contains(shapely.Point(pts[1]))  # agrees with the area at the first pass
+
