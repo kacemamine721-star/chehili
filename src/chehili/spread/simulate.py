@@ -513,6 +513,10 @@ def calibrate(table: pd.DataFrame, arrival: pd.DataFrame, year: dict, tier: dict
     and the no-spread reference, with the fixed answers of D-072."""
     fuel, live = main
     t = table[(table["fuel"] == fuel) & (table["live_moisture"] == live)]
+    ran = set(t["effis_id"].astype(str))  # fires with runs: not those skipped or failed, nor their no-spread rows
+    tier = {f: v for f, v in tier.items() if f in ran}
+    year = {f: year[f] for f in tier}
+    table, arrival = table[table["effis_id"].astype(str).isin(ran)], arrival[arrival["effis_id"].astype(str).isin(ran)]
     a_fires = sorted(f for f, v in tier.items() if v == "A")
     by_year = {y: fit_rate_factor(t, bands_h, [f for f in a_fires if year[f] != y])[0]
                for y in sorted(set(year.values()))}
@@ -634,6 +638,10 @@ def landcover(west: float, south: float, width: int, height: int, res: float, co
     return _pixels(img, f"b{year - 1999}", west, south, width, height, res).astype(int)
 
 
+class NoClimateError(ValueError):
+    """The domain centre has no ERA5-Land value (an island smaller than its land cells, D-074): no fuel regime."""
+
+
 def fuel_inputs(west: float, south: float, width: int, height: int, res: float, ds: dict, cgls_year: int | None,
                 regime: dict, map_years: list[int]) -> dict:
     """Inputs of the fuel models over a ForeFire domain (D-063), rows south to north: `cgls` (CGLS-LC100 class of
@@ -660,7 +668,7 @@ def fuel_inputs(west: float, south: float, width: int, height: int, res: float, 
                          c.select("temperature_2m").mean().subtract(273.15).rename("t")) \
             .reduceRegion(ee.Reducer.first(), centre, crs=era.first().projection()).getInfo()
         if v.get("p") is None or v.get("t") is None:
-            raise ValueError(f"no ERA5-Land climate at the domain centre ({west}, {south})")
+            raise NoClimateError(f"no ERA5-Land climate at the domain centre ({west}, {south})")
         p.append(v["p"])
         t.append(v["t"])
     out["p_mm"], out["t_c"] = np.array(p), np.array(t)

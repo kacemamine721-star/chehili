@@ -231,16 +231,19 @@ def test_rate_factor_fit_leaves_the_year_out():
     assert best == 0.25 and loss[0.25] == 0
     best, loss = sim.fit_rate_factor(table[table["fuel"] == "map"], [[0, 3], [9, 15]], ["a1", "a2"])
     assert best == 0.5 and loss[0.5] == loss[0.25]  # a tie goes to the smaller correction
-    year = {"a1": 2017, "a2": 2020, "a3": 2021, "b1": 2021}
-    tier = {"a1": "A", "a2": "A", "a3": "A", "b1": "B"}
+    year = {"a1": 2017, "a2": 2020, "a3": 2021, "b1": 2021, "a0": 2014, "b0": 2021}
+    tier = {"a1": "A", "a2": "A", "a3": "A", "b1": "B", "a0": "A", "b0": "B"}  # a0, b0: no runs (skipped or failed)
     arrival = pd.DataFrame([{"effis_id": f, "fuel": fu, "live_moisture": lm, "rate_factor": k, "ata": 0.5,
                              "arrival_error_h": 1.0, "in_window_share": 0.5, "late_share": 0.2, "early_share": 0.3,
                              "unreached_share": 0.0}
                             for f in true_k for fu, lm, k in (("map", "L2", 1.0), ("map", "L2", 0.5),
                                                               ("map", "L2", 0.25), ("no_spread", "none", np.nan))])
     cal = {"ratio_limits": [0.8, 1.25]}
-    out = sim.calibrate(table, arrival, year, tier, ("map", "L2"), [[0, 3], [9, 15]], 0.1, cal, 375)
+    b0 = _calibration_table({"b0": 1.0})
+    b0 = b0[b0["fuel"] == "no_spread"]  # like a fire whose runs all failed: its no-spread rows must not count
+    out = sim.calibrate(pd.concat([table, b0]), arrival, year, tier, ("map", "L2"), [[0, 3], [9, 15]], 0.1, cal, 375)
     assert out["factor_by_year"] == {2017: 0.25, 2020: 0.5, 2021: 0.5}  # each fire left out of its own year
+    assert out["answers"]["A"]["fires"] == 3 and out["answers"]["B"]["fires"] == 1  # only fires with runs
     assert out["answers"]["B"]["one_number_enough"] is True and out["answers"]["B"]["beats_no_spread"] is True
     # held out, a1 gets 0.25 (ratio 0.25), a2 and a3 get 0.5 (ratio 4): the median of tier A is 4
     assert out["answers"]["A"]["one_number_enough"] is False
@@ -248,4 +251,5 @@ def test_rate_factor_fit_leaves_the_year_out():
     json.dumps({k: v for k, v in out.items() if k not in ("bands", "gate")}, default=float)  # as the command writes it
     g = out["gate"]
     assert set(g["fuel"]) == {"calibrated", "map", "no_spread"} and g["ros_within_35_share"].notna().all()
+    assert (g.loc[g["tier"] == "B", "fires"] == 1).all()
 

@@ -842,6 +842,7 @@ def _forefire_simulate(fires, fuels: dict, factors: list[float], parts, keep_sha
             cgls_year = min(t0.year - 1, last_cgls) if t0.year - 1 >= first_cgls else None
             if cgls_year is None and set(fuels) <= {"map", "map_tall_fields"}:
                 log.warning("fire %s: no CGLS map before %d, none of the fuels can run: skipped", fid, t0.year)
+                info.append({"effis_id": fid, "skipped": f"no CGLS map before {t0.year}"})
                 continue
             b = shapely.union_all([fire.geometry, *seen]).bounds
             w, s = np.floor((b[0] - cfg["margin_m"]) / res) * res, np.floor((b[1] - cfg["margin_m"]) / res) * res
@@ -851,8 +852,13 @@ def _forefire_simulate(fires, fuels: dict, factors: list[float], parts, keep_sha
             lc = sim.landcover(w, s, nx, ny, res, ds[cfg["landcover"]], lc_year)
             burnable = (lc > 0) & ~np.isin(lc, cfg["unburnable_classes"])  # 0: no land-cover value (open sea)
             # fuel model per pixel (D-063): GLC_FCS30D of the year before, CGLS openness of the year before (from 2016)
-            fin = sim.fuel_inputs(w, s, nx, ny, res, ds, cgls_year, fm_cfg["regime"],
-                                  fm_cfg["shrub_depth"]["map_years"])
+            try:
+                fin = sim.fuel_inputs(w, s, nx, ny, res, ds, cgls_year, fm_cfg["regime"],
+                                      fm_cfg["shrub_depth"]["map_years"])
+            except sim.NoClimateError as e:  # marked unavailable, never given a borrowed climate (D-074)
+                log.warning("fire %s: %s: skipped", fid, e)
+                info.append({"effis_id": fid, "skipped": str(e)})
+                continue
             regime = "A" if fu.dry_summer(fin["p_mm"][None], fin["t_c"][None])[0] else "H"
             fuel_class = np.where(burnable, fu.glc_fuel_class(lc, fm_cfg["glc_classes"]), None)
             no_class = burnable & pd.isna(fuel_class)
