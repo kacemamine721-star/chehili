@@ -212,6 +212,45 @@ def overlap(sim, obs) -> dict:
             "area_ratio": sim.area / obs.area if obs.area else np.nan}
 
 
+def scar_scores(fronts, scars, edge: dict) -> pd.DataFrame:
+    """D-075: per fire and fuel, the simulated area at the last observed pass against the burn scar (`overlap`); fuel
+    `no_spread` is the start area. `fronts`: rows effis_id, fuel, overpass, kind (simulated, start), geometry, as
+    `forefire` writes them; `scars`: effis_id, flags, geometry; `edge`: (effis_id, fuel) -> the run reached its edge.
+    Fires without a scar are left out; `flagged`: the scar has a warning (D-035)."""
+    fronts = fronts.assign(effis_id=fronts["effis_id"].astype(str))
+    scar_of = {str(i): (g.buffer(0), bool(f)) for i, g, f in zip(scars["effis_id"], scars.geometry, scars["flags"],
+                                                                  strict=True)}
+    rows = []
+    for fid, f in fronts.groupby("effis_id", sort=False):
+        if fid not in scar_of:
+            continue
+        scar, flagged = scar_of[fid]
+        runs = [("no_spread", 0, f.loc[f["kind"] == "start"].geometry.iloc[0])]
+        sims = f[f["kind"] == "simulated"].sort_values("overpass")
+        runs += [(name, int(g["overpass"].iloc[-1]), g.geometry.iloc[-1]) for name, g in sims.groupby("fuel")]
+        for name, k_pass, shape in runs:
+            rows.append({"effis_id": fid, "fuel": name, "overpass": k_pass, "scar_ha": scar.area / 1e4,
+                         "simulated_ha": shape.area / 1e4, "flagged": flagged,
+                         "reached_edge": bool(edge.get((fid, name), False)), **overlap(shape, scar)})
+    return pd.DataFrame(rows)
+
+
+def scar_summary(t: pd.DataFrame) -> pd.DataFrame:
+    """D-075: per fuel over the unflagged scars: fires, median area ratio and Jaccard, share at the edge, and the share
+    of fires whose Jaccard is higher than the no-spread one (NaN where there is no Jaccard)."""
+    t = t[~t["flagged"].astype(bool)]
+    ref = t[t["fuel"] == "no_spread"].set_index("effis_id")["jaccard"]
+    out = []
+    for name, g in t.groupby("fuel", sort=False):
+        j = g.set_index("effis_id")["jaccard"]
+        both = j.dropna().index.intersection(ref.dropna().index)
+        out.append({"fuel": name, "fires": len(g), "area_ratio_median": g["area_ratio"].median(),
+                    "jaccard_median": j.median(), "at_edge_share": g["reached_edge"].mean(),
+                    "better_than_no_spread_share": (j[both] > ref[both]).mean() if len(both) and name != "no_spread"
+                    else np.nan})
+    return pd.DataFrame(out)
+
+
 def refuse_test_fires(fires: pd.DataFrame, allowed: bool = False) -> None:
     """Raise if `fires` holds a fire of the test years, kept for the gate (PLAN 4.5, D-067), unless `allowed`."""
     test = sorted(fires.loc[fires["role"] == "test", "effis_id"].astype(str))

@@ -253,3 +253,34 @@ def test_rate_factor_fit_leaves_the_year_out():
     assert set(g["fuel"]) == {"calibrated", "map", "no_spread"} and g["ros_within_35_share"].notna().all()
     assert (g.loc[g["tier"] == "B", "fires"] == 1).all()
 
+
+
+def test_scar_scores_against_hand_computed_values():
+    import geopandas as gpd
+    from shapely.geometry import box
+
+    fronts = gpd.GeoDataFrame([
+        {"effis_id": 1, "fuel": None, "overpass": 0, "kind": "start", "geometry": box(0, 0, 100, 100)},
+        {"effis_id": 1, "fuel": "map", "overpass": 2, "kind": "simulated", "geometry": box(0, 0, 300, 100)},
+        {"effis_id": 1, "fuel": "map", "overpass": 1, "kind": "simulated", "geometry": box(0, 0, 200, 100)},
+        {"effis_id": 1, "fuel": None, "overpass": 1, "kind": "observed", "geometry": box(0, 0, 900, 900)},
+        {"effis_id": 2, "fuel": None, "overpass": 0, "kind": "start", "geometry": box(0, 0, 100, 100)},
+        {"effis_id": 3, "fuel": None, "overpass": 0, "kind": "start", "geometry": box(0, 0, 100, 100)},
+        {"effis_id": 3, "fuel": "map", "overpass": 1, "kind": "simulated", "geometry": box(0, 0, 100, 100)}])
+    scars = gpd.GeoDataFrame([{"effis_id": "1", "flags": "", "geometry": box(0, 0, 200, 100)},
+                              {"effis_id": "3", "flags": "clouds", "geometry": box(0, 0, 100, 100)}])
+    t = sim.scar_scores(fronts, scars, {("1", "map"): True})
+    assert sorted(set(t["effis_id"])) == ["1", "3"]  # fire 2 has no scar
+    m = t[(t["effis_id"] == "1") & (t["fuel"] == "map")].iloc[0]  # the last pass (2), not the first row
+    assert m["overpass"] == 2 and m["reached_edge"] and not m["flagged"]
+    assert m["area_ratio"] == pytest.approx(1.5) and m["jaccard"] == pytest.approx(2 / 3)
+    assert m["sorensen"] == pytest.approx(0.8)
+    n = t[(t["effis_id"] == "1") & (t["fuel"] == "no_spread")].iloc[0]
+    assert n["area_ratio"] == pytest.approx(0.5) and n["jaccard"] == pytest.approx(0.5) and not n["reached_edge"]
+    t = pd.concat([t, pd.DataFrame([{"effis_id": "1", "fuel": "calibrated", "flagged": False, "reached_edge": False,
+                                     "area_ratio": 0.9}])], ignore_index=True).astype({"flagged": object})
+    s = sim.scar_summary(t).set_index("fuel")
+    assert s.loc["map", "fires"] == 1  # the flagged scar of fire 3 is kept apart
+    assert s.loc["map", "better_than_no_spread_share"] == 1.0 and s.loc["map", "at_edge_share"] == 1.0
+    assert np.isnan(s.loc["no_spread", "better_than_no_spread_share"])
+    assert s.loc["calibrated", "area_ratio_median"] == 0.9 and np.isnan(s.loc["calibrated", "jaccard_median"])

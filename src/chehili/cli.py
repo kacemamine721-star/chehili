@@ -679,6 +679,64 @@ def forefire_runs(test_fires: bool = False) -> None:
                  json.dumps(verdict, indent=1))
 
 
+@app.command("forefire-scar")
+def forefire_scar() -> None:
+    """Area of the ForeFire runs against the Sentinel-2 burn scar (D-075), from files only: `fronts.gpkg` of `forefire`
+    (each fuel at its main live moisture, factor 1, and the start area as no spread) with the edge flags of
+    `forefire_passes.csv`, and the held-out factor runs of `forefire-calibrate` (area ratio only: their shapes are not
+    kept). Tier A calibration fires.
+
+    Writes outputs/tables/forefire_scar.csv (per fire and fuel) and forefire_scar_summary.csv (unflagged scars).
+    """
+    import json
+
+    import geopandas as gpd
+    import numpy as np
+    import pandas as pd
+
+    from chehili.spread import simulate as sim
+
+    rep = get_settings().outputs_dir
+    fires = gpd.read_parquet(_interim("progression_fires.parquet"))
+    keep = set(fires.loc[(fires["tier"] == "A") & (fires["role"] == "calibration"), "effis_id"].astype(str))
+    fronts = gpd.read_file(_data("spread", "forefire", "fronts.gpkg"))
+    fronts = fronts[fronts["effis_id"].astype(str).isin(keep)]
+    scars = gpd.read_file(_data("scars", "scars_s2.gpkg"))
+    scars = scars[scars["effis_id"].astype(str).isin(keep)].to_crs(fronts.crs)
+    main_live = {f: v[0] for f, v in load_config("spread")["forefire"]["fuels"].items()}
+
+    def edge_of(path, extra=None):
+        p = pd.read_csv(path)
+        p = p[p["overpass"] == "effis_outline"]
+        if extra is not None:
+            p = p[extra(p)]
+        return p.assign(effis_id=p["effis_id"].astype(str))
+
+    outline = edge_of(rep / "tables" / "forefire_passes.csv",
+                      lambda p: p["live_moisture"] == p["fuel"].map(main_live).fillna("none"))
+    edge = {(i, f): e for i, f, e in zip(outline["effis_id"], outline["fuel"], outline["reached_edge"], strict=True)}
+    table = sim.scar_scores(fronts, scars, edge)
+    # the fitted factor (D-072): its held-out runs, area only
+    factor = json.loads((rep / "metrics" / "forefire_calibration.json").read_text(encoding="utf-8"))["factor_by_year"]
+    year = {str(f["effis_id"]): str(pd.Timestamp(f["first_seen_utc"]).year) for _, f in fires.iterrows()}
+    cal = edge_of(rep / "tables" / "forefire_calibration_passes.csv")
+    cal = cal[cal["effis_id"].isin(set(table["effis_id"]))]
+    cal = cal[np.isclose(cal["rate_factor"], cal["effis_id"].map(year).map(factor).astype(float))]
+    scar = table.drop_duplicates("effis_id").set_index("effis_id")
+    table = pd.concat([table, pd.DataFrame({
+        "effis_id": cal["effis_id"], "fuel": "calibrated", "scar_ha": cal["effis_id"].map(scar["scar_ha"]),
+        "simulated_ha": cal["simulated_ha"], "flagged": cal["effis_id"].map(scar["flagged"]),
+        "reached_edge": cal["reached_edge"].astype(bool),
+        "area_ratio": cal["simulated_ha"] / cal["effis_id"].map(scar["scar_ha"])})], ignore_index=True)
+    summary = sim.scar_summary(table)
+    (rep / "tables").mkdir(parents=True, exist_ok=True)
+    table.round(4).to_csv(rep / "tables" / "forefire_scar.csv", index=False)
+    summary.round(4).to_csv(rep / "tables" / "forefire_scar_summary.csv", index=False)
+    with pd.option_context("display.width", 200):
+        log.info("ForeFire against the Sentinel-2 scar (%d fires, %d flagged scars apart):\n%s",
+                 table["effis_id"].nunique(), int(scar["flagged"].sum()), summary.round(3).to_string(index=False))
+
+
 @app.command("forefire-calibrate")
 def forefire_calibrate(resume: bool = True) -> None:
     """One rate factor for ForeFire, fitted leaving years out (D-072): the main fuel and live moisture of
