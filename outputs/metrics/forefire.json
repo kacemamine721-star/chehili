@@ -88,6 +88,29 @@
       ]
     ],
     "max_edge_share": 0.1,
+    "arrival_cell_m": 75,
+    "ros_min_advance_m": 375,
+    "calibration": {
+      "tiers": [
+        "A",
+        "B"
+      ],
+      "rate_factors": [
+        1.0,
+        0.7,
+        0.5,
+        0.35,
+        0.25,
+        0.18,
+        0.12,
+        0.08,
+        0.05
+      ],
+      "ratio_limits": [
+        0.8,
+        1.25
+      ]
+    },
     "spatialIncrement": 2,
     "minimalPropagativeFrontDepth": 20,
     "perimeterResolution": 20,
@@ -566,7 +589,6 @@
         1514,
         1480
       ],
-      "failed": [],
       "cgls_year": null,
       "regime": "A",
       "rain_mm_range": [
@@ -603,7 +625,8 @@
       "ffmc_start": 99.24618570021127,
       "dead_moisture_min": 0.061981008020064225,
       "dead_moisture_max": 0.31151822871972934,
-      "wind_10m_mean_ms": 1.1158948261173662
+      "wind_10m_mean_ms": 1.1158948261173662,
+      "failed": []
     },
     {
       "effis_id": "10516",
@@ -623,7 +646,6 @@
         1651,
         1536
       ],
-      "failed": [],
       "cgls_year": null,
       "regime": "A",
       "rain_mm_range": [
@@ -661,7 +683,8 @@
       "ffmc_start": 95.6778696262403,
       "dead_moisture_min": 0.04801686808601868,
       "dead_moisture_max": 0.2115883614667383,
-      "wind_10m_mean_ms": 4.043232309207207
+      "wind_10m_mean_ms": 4.043232309207207,
+      "failed": []
     },
     {
       "effis_id": "10661",
@@ -681,7 +704,6 @@
         1518,
         1501
       ],
-      "failed": [],
       "cgls_year": null,
       "regime": "A",
       "rain_mm_range": [
@@ -720,7 +742,8 @@
       "ffmc_start": 95.44688449494426,
       "dead_moisture_min": 0.046078310485955995,
       "dead_moisture_max": 0.12102677780223331,
-      "wind_10m_mean_ms": 1.6579744459882781
+      "wind_10m_mean_ms": 1.6579744459882781,
+      "failed": []
     },
     {
       "effis_id": "9282",
@@ -740,7 +763,6 @@
         1563,
         1529
       ],
-      "failed": [],
       "cgls_year": null,
       "regime": "A",
       "rain_mm_range": [
@@ -779,7 +801,8 @@
       "ffmc_start": 98.1219587441033,
       "dead_moisture_min": 0.03160252223128356,
       "dead_moisture_max": 0.08402406815406806,
-      "wind_10m_mean_ms": 2.0411384927935465
+      "wind_10m_mean_ms": 2.0411384927935465,
+      "failed": []
     },
     {
       "effis_id": "68",
@@ -799,7 +822,6 @@
         1552,
         1469
       ],
-      "failed": [],
       "cgls_year": 2015,
       "regime": "A",
       "rain_mm_range": [
@@ -856,7 +878,8 @@
       "ffmc_start": 97.44436079190214,
       "dead_moisture_min": 0.03283914445973068,
       "dead_moisture_max": 0.26925665760915385,
-      "wind_10m_mean_ms": 1.6111043562735232
+      "wind_10m_mean_ms": 1.6111043562735232,
+      "failed": []
     },
     {
       "effis_id": "348",
@@ -876,7 +899,6 @@
         1589,
         1466
       ],
-      "failed": [],
       "cgls_year": 2015,
       "regime": "A",
       "rain_mm_range": [
@@ -933,7 +955,8 @@
       "ffmc_start": 97.15275919897316,
       "dead_moisture_min": 0.07497555746218723,
       "dead_moisture_max": 0.19567831178588135,
-      "wind_10m_mean_ms": 1.9922643632016774
+      "wind_10m_mean_ms": 1.9922643632016774,
+      "failed": []
     },
     {
       "effis_id": "11609",
@@ -953,7 +976,6 @@
         1589,
         1638
       ],
-      "failed": [],
       "cgls_year": 2016,
       "regime": "A",
       "rain_mm_range": [
@@ -1010,7 +1032,8 @@
       "ffmc_start": 98.48969277748922,
       "dead_moisture_min": 0.025359273374027293,
       "dead_moisture_max": 0.09796098268139015,
-      "wind_10m_mean_ms": 2.4577199985812808
+      "wind_10m_mean_ms": 2.4577199985812808,
+      "failed": []
     },
     {
       "effis_id": "11087",
@@ -1030,7 +1053,6 @@
         1510,
         1496
       ],
-      "failed": [],
       "cgls_year": 2016,
       "regime": "A",
       "rain_mm_range": [
@@ -1083,7 +1105,8 @@
       "ffmc_start": 93.66317423093722,
       "dead_moisture_min": 0.10701778138740646,
       "dead_moisture_max": 0.1798995520136043,
-      "wind_10m_mean_ms": 3.994043376084537
+      "wind_10m_mean_ms": 3.994043376084537,
+      "failed": []
     },
     {
       "effis_id": "13643",
@@ -1103,7 +1126,6 @@
         1506,
         1433
       ],
-      "failed": [],
       "cgls_year": 2016,
       "regime": "A",
       "rain_mm_range": [
@@ -1159,7 +1181,8 @@
       "ffmc_start": 97.83779430143304,
       "dead_moisture_min": 0.029600079754703877,
       "dead_moisture_max": 0.1272291161616508,
-      "wind_10m_mean_ms": 1.7445338302378617
+      "wind_10m_mean_ms": 1.7445338302378617,
+      "failed": []
     },
     {
       "effis_id": "11418",
@@ -1179,7 +1202,6 @@
         1622,
         1486
       ],
-      "failed": [],
       "cgls_year": 2016,
       "regime": "A",
       "rain_mm_range": [
@@ -1235,7 +1257,8 @@
       "ffmc_start": 93.73946555251939,
       "dead_moisture_min": 0.04248159441509031,
       "dead_moisture_max": 0.10550516282483159,
-      "wind_10m_mean_ms": 3.794158045973463
+      "wind_10m_mean_ms": 3.794158045973463,
+      "failed": []
     },
     {
       "effis_id": "12264",
@@ -1255,7 +1278,6 @@
         1705,
         1535
       ],
-      "failed": [],
       "cgls_year": 2016,
       "regime": "A",
       "rain_mm_range": [
@@ -1311,7 +1333,8 @@
       "ffmc_start": 94.78446219563742,
       "dead_moisture_min": 0.04563749964684177,
       "dead_moisture_max": 0.09240928717654644,
-      "wind_10m_mean_ms": 3.6348245224450237
+      "wind_10m_mean_ms": 3.6348245224450237,
+      "failed": []
     },
     {
       "effis_id": "10925",
@@ -1331,7 +1354,6 @@
         1506,
         1497
       ],
-      "failed": [],
       "cgls_year": 2016,
       "regime": "A",
       "rain_mm_range": [
@@ -1387,7 +1409,8 @@
       "ffmc_start": 95.98353223456908,
       "dead_moisture_min": 0.05208059982609342,
       "dead_moisture_max": 0.08800416555903859,
-      "wind_10m_mean_ms": 3.513859231099329
+      "wind_10m_mean_ms": 3.513859231099329,
+      "failed": []
     },
     {
       "effis_id": "12690",
@@ -1407,7 +1430,6 @@
         1545,
         1563
       ],
-      "failed": [],
       "cgls_year": 2016,
       "regime": "A",
       "rain_mm_range": [
@@ -1463,7 +1485,8 @@
       "ffmc_start": 96.83208117011304,
       "dead_moisture_min": 0.023522597402396258,
       "dead_moisture_max": 0.09323222577175423,
-      "wind_10m_mean_ms": 1.840955125736689
+      "wind_10m_mean_ms": 1.840955125736689,
+      "failed": []
     },
     {
       "effis_id": "11544",
@@ -1483,7 +1506,6 @@
         1763,
         1494
       ],
-      "failed": [],
       "cgls_year": 2016,
       "regime": "A",
       "rain_mm_range": [
@@ -1540,7 +1562,8 @@
       "ffmc_start": 97.0362492246126,
       "dead_moisture_min": 0.02452112594660909,
       "dead_moisture_max": 0.08352766580587431,
-      "wind_10m_mean_ms": 1.6261496652398324
+      "wind_10m_mean_ms": 1.6261496652398324,
+      "failed": []
     },
     {
       "effis_id": "13637",
@@ -1560,7 +1583,6 @@
         1523,
         1511
       ],
-      "failed": [],
       "cgls_year": 2016,
       "regime": "A",
       "rain_mm_range": [
@@ -1613,7 +1635,8 @@
       "ffmc_start": 97.30502847550791,
       "dead_moisture_min": 0.02586761276305632,
       "dead_moisture_max": 0.08591719590981993,
-      "wind_10m_mean_ms": 1.8887036150326246
+      "wind_10m_mean_ms": 1.8887036150326246,
+      "failed": []
     },
     {
       "effis_id": "13755",
@@ -1633,7 +1656,6 @@
         1488,
         1499
       ],
-      "failed": [],
       "cgls_year": 2016,
       "regime": "A",
       "rain_mm_range": [
@@ -1689,7 +1711,8 @@
       "ffmc_start": 95.3689017469505,
       "dead_moisture_min": 0.03847204222744012,
       "dead_moisture_max": 0.09968507050987452,
-      "wind_10m_mean_ms": 2.43721748229051
+      "wind_10m_mean_ms": 2.43721748229051,
+      "failed": []
     },
     {
       "effis_id": "16182",
@@ -1709,7 +1732,6 @@
         1830,
         1696
       ],
-      "failed": [],
       "cgls_year": 2018,
       "regime": "A",
       "rain_mm_range": [
@@ -1766,7 +1788,8 @@
       "ffmc_start": 95.19951976065322,
       "dead_moisture_min": 0.024063840684133312,
       "dead_moisture_max": 0.2756788089434003,
-      "wind_10m_mean_ms": 2.122454812099989
+      "wind_10m_mean_ms": 2.122454812099989,
+      "failed": []
     },
     {
       "effis_id": "26362",
@@ -1786,7 +1809,6 @@
         1779,
         1572
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -1843,7 +1865,8 @@
       "ffmc_start": 97.8114795891315,
       "dead_moisture_min": 0.02574564559787882,
       "dead_moisture_max": 0.1764107975924237,
-      "wind_10m_mean_ms": 2.717743988588897
+      "wind_10m_mean_ms": 2.717743988588897,
+      "failed": []
     },
     {
       "effis_id": "41623",
@@ -1863,7 +1886,6 @@
         1576,
         1730
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -1919,7 +1941,8 @@
       "ffmc_start": 96.36322038132704,
       "dead_moisture_min": 0.03191176076910963,
       "dead_moisture_max": 0.1677953238578825,
-      "wind_10m_mean_ms": 2.392245075348053
+      "wind_10m_mean_ms": 2.392245075348053,
+      "failed": []
     },
     {
       "effis_id": "40957",
@@ -1939,7 +1962,6 @@
         1493,
         1562
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -1995,7 +2017,8 @@
       "ffmc_start": 96.49362835864726,
       "dead_moisture_min": 0.029926827956830146,
       "dead_moisture_max": 0.1442424518171053,
-      "wind_10m_mean_ms": 2.626403806245033
+      "wind_10m_mean_ms": 2.626403806245033,
+      "failed": []
     },
     {
       "effis_id": "41310",
@@ -2015,7 +2038,6 @@
         1506,
         1632
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -2071,7 +2093,8 @@
       "ffmc_start": 96.36322038132704,
       "dead_moisture_min": 0.03191176076910963,
       "dead_moisture_max": 0.08561856842023921,
-      "wind_10m_mean_ms": 2.7763471901445227
+      "wind_10m_mean_ms": 2.7763471901445227,
+      "failed": []
     },
     {
       "effis_id": "41317",
@@ -2091,7 +2114,6 @@
         1453,
         1525
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -2147,7 +2169,8 @@
       "ffmc_start": 96.49362835864726,
       "dead_moisture_min": 0.029926827956830146,
       "dead_moisture_max": 0.07923376620542019,
-      "wind_10m_mean_ms": 2.980252275794643
+      "wind_10m_mean_ms": 2.980252275794643,
+      "failed": []
     },
     {
       "effis_id": "41316",
@@ -2167,7 +2190,6 @@
         1598,
         1536
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -2223,7 +2245,8 @@
       "ffmc_start": 97.04376152106344,
       "dead_moisture_min": 0.029875985107708055,
       "dead_moisture_max": 0.1442423041403824,
-      "wind_10m_mean_ms": 2.5350460808895137
+      "wind_10m_mean_ms": 2.5350460808895137,
+      "failed": []
     },
     {
       "effis_id": "41305",
@@ -2243,7 +2266,6 @@
         1699,
         1740
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -2300,7 +2322,8 @@
       "ffmc_start": 97.02922098539274,
       "dead_moisture_min": 0.028593172017059004,
       "dead_moisture_max": 0.16623827426229584,
-      "wind_10m_mean_ms": 2.355575772616
+      "wind_10m_mean_ms": 2.355575772616,
+      "failed": []
     },
     {
       "effis_id": "41449",
@@ -2320,7 +2343,6 @@
         1758,
         1648
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -2376,7 +2398,8 @@
       "ffmc_start": 96.79952401567168,
       "dead_moisture_min": 0.021123114238040315,
       "dead_moisture_max": 0.3566912622948108,
-      "wind_10m_mean_ms": 2.048671228732654
+      "wind_10m_mean_ms": 2.048671228732654,
+      "failed": []
     },
     {
       "effis_id": "41308",
@@ -2396,7 +2419,6 @@
         1461,
         1453
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -2449,7 +2471,8 @@
       "ffmc_start": 97.95320318405705,
       "dead_moisture_min": 0.024388667865534123,
       "dead_moisture_max": 0.09884914718022016,
-      "wind_10m_mean_ms": 1.8899836813125355
+      "wind_10m_mean_ms": 1.8899836813125355,
+      "failed": []
     },
     {
       "effis_id": "41445",
@@ -2469,7 +2492,6 @@
         1474,
         1485
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -2526,7 +2548,8 @@
       "ffmc_start": 98.38689047732299,
       "dead_moisture_min": 0.02112130113784805,
       "dead_moisture_max": 0.06165492908670016,
-      "wind_10m_mean_ms": 1.605115924045568
+      "wind_10m_mean_ms": 1.605115924045568,
+      "failed": []
     },
     {
       "effis_id": "41307",
@@ -2546,7 +2569,6 @@
         1516,
         1616
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -2603,7 +2625,8 @@
       "ffmc_start": 98.83595231062039,
       "dead_moisture_min": 0.05680965677210253,
       "dead_moisture_max": 0.29948092033342727,
-      "wind_10m_mean_ms": 1.9389793927468268
+      "wind_10m_mean_ms": 1.9389793927468268,
+      "failed": []
     },
     {
       "effis_id": "49832",
@@ -2623,7 +2646,6 @@
         1724,
         1635
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -2680,7 +2702,8 @@
       "ffmc_start": 95.76148601169105,
       "dead_moisture_min": 0.027431831174329714,
       "dead_moisture_max": 0.15714133281682086,
-      "wind_10m_mean_ms": 2.0130929009722323
+      "wind_10m_mean_ms": 2.0130929009722323,
+      "failed": []
     },
     {
       "effis_id": "49914",
@@ -2700,7 +2723,6 @@
         1504,
         1500
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -2757,7 +2779,8 @@
       "ffmc_start": 98.11981252815586,
       "dead_moisture_min": 0.027478798371426163,
       "dead_moisture_max": 0.10308685183723976,
-      "wind_10m_mean_ms": 2.3282985141864256
+      "wind_10m_mean_ms": 2.3282985141864256,
+      "failed": []
     },
     {
       "effis_id": "50146",
@@ -2777,7 +2800,6 @@
         1506,
         1506
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -2830,7 +2852,8 @@
       "ffmc_start": 97.8961303055254,
       "dead_moisture_min": 0.018134897071214736,
       "dead_moisture_max": 0.13932462916590097,
-      "wind_10m_mean_ms": 1.7010523516357843
+      "wind_10m_mean_ms": 1.7010523516357843,
+      "failed": []
     },
     {
       "effis_id": "50147",
@@ -2850,7 +2873,6 @@
         1575,
         1566
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -2907,7 +2929,8 @@
       "ffmc_start": 98.92124019522146,
       "dead_moisture_min": 0.02554804947829329,
       "dead_moisture_max": 0.13403064973360893,
-      "wind_10m_mean_ms": 1.81385973615658
+      "wind_10m_mean_ms": 1.81385973615658,
+      "failed": []
     },
     {
       "effis_id": "50690",
@@ -2927,7 +2950,6 @@
         1690,
         1635
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -2984,7 +3006,8 @@
       "ffmc_start": 95.17063728664947,
       "dead_moisture_min": 0.05244265718452366,
       "dead_moisture_max": 0.14337991526813457,
-      "wind_10m_mean_ms": 2.574590483891718
+      "wind_10m_mean_ms": 2.574590483891718,
+      "failed": []
     },
     {
       "effis_id": "51204",
@@ -3004,7 +3027,6 @@
         1531,
         1558
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -3057,7 +3079,8 @@
       "ffmc_start": 96.67376935292593,
       "dead_moisture_min": 0.034722102700465746,
       "dead_moisture_max": 0.0924823327089365,
-      "wind_10m_mean_ms": 2.640681419290361
+      "wind_10m_mean_ms": 2.640681419290361,
+      "failed": []
     },
     {
       "effis_id": "51128",
@@ -3077,7 +3100,6 @@
         1613,
         1625
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -3134,7 +3156,8 @@
       "ffmc_start": 98.16773126204087,
       "dead_moisture_min": 0.019105349645927333,
       "dead_moisture_max": 0.07130047721898408,
-      "wind_10m_mean_ms": 1.7888175696383353
+      "wind_10m_mean_ms": 1.7888175696383353,
+      "failed": []
     },
     {
       "effis_id": "50923",
@@ -3154,7 +3177,6 @@
         1801,
         2020
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -3211,7 +3233,8 @@
       "ffmc_start": 97.98648940394713,
       "dead_moisture_min": 0.02050965423809971,
       "dead_moisture_max": 0.12140306363503653,
-      "wind_10m_mean_ms": 1.7037135409303712
+      "wind_10m_mean_ms": 1.7037135409303712,
+      "failed": []
     },
     {
       "effis_id": "51683",
@@ -3231,7 +3254,6 @@
         1547,
         1515
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -3288,7 +3310,8 @@
       "ffmc_start": 97.6516774133038,
       "dead_moisture_min": 0.02073364305093889,
       "dead_moisture_max": 0.09299606233379688,
-      "wind_10m_mean_ms": 1.8639864625759486
+      "wind_10m_mean_ms": 1.8639864625759486,
+      "failed": []
     },
     {
       "effis_id": "52280",
@@ -3307,7 +3330,6 @@
         1719,
         1567
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -3360,7 +3382,8 @@
       "ffmc_start": 96.81680393921204,
       "dead_moisture_min": 0.025155619292581175,
       "dead_moisture_max": 0.10300040954458327,
-      "wind_10m_mean_ms": 1.9923600258849876
+      "wind_10m_mean_ms": 1.9923600258849876,
+      "failed": []
     },
     {
       "effis_id": "52176",
@@ -3380,7 +3403,6 @@
         1526,
         1460
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -3433,7 +3455,8 @@
       "ffmc_start": 96.64260129252878,
       "dead_moisture_min": 0.014238257330547358,
       "dead_moisture_max": 0.2235621605650863,
-      "wind_10m_mean_ms": 2.1549374554233465
+      "wind_10m_mean_ms": 2.1549374554233465,
+      "failed": []
     },
     {
       "effis_id": "52810",
@@ -3453,7 +3476,6 @@
         1623,
         1784
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -3510,7 +3532,8 @@
       "ffmc_start": 96.7315320517583,
       "dead_moisture_min": 0.015757555151558637,
       "dead_moisture_max": 0.13522005085635017,
-      "wind_10m_mean_ms": 1.799044671038585
+      "wind_10m_mean_ms": 1.799044671038585,
+      "failed": []
     },
     {
       "effis_id": "52140",
@@ -3530,7 +3553,6 @@
         1574,
         1551
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -3586,7 +3608,8 @@
       "ffmc_start": 94.61131677661189,
       "dead_moisture_min": 0.040948308629511106,
       "dead_moisture_max": 0.12239166219175188,
-      "wind_10m_mean_ms": 2.4306051188800772
+      "wind_10m_mean_ms": 2.4306051188800772,
+      "failed": []
     },
     {
       "effis_id": "52317",
@@ -3606,7 +3629,6 @@
         1613,
         2096
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -3662,7 +3684,8 @@
       "ffmc_start": 99.32676194077939,
       "dead_moisture_min": 0.014861530104157559,
       "dead_moisture_max": 0.1012951291467598,
-      "wind_10m_mean_ms": 2.1307255764191932
+      "wind_10m_mean_ms": 2.1307255764191932,
+      "failed": []
     },
     {
       "effis_id": "52856",
@@ -3682,7 +3705,6 @@
         1730,
         1687
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -3739,7 +3761,8 @@
       "ffmc_start": 99.27307697589688,
       "dead_moisture_min": 0.01431334012448776,
       "dead_moisture_max": 0.09788764627237562,
-      "wind_10m_mean_ms": 1.9372394079119621
+      "wind_10m_mean_ms": 1.9372394079119621,
+      "failed": []
     },
     {
       "effis_id": "52855",
@@ -3759,7 +3782,6 @@
         1479,
         1525
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -3816,7 +3838,8 @@
       "ffmc_start": 99.43588096586134,
       "dead_moisture_min": 0.027215647116179246,
       "dead_moisture_max": 0.07437705968334787,
-      "wind_10m_mean_ms": 2.7136383183915354
+      "wind_10m_mean_ms": 2.7136383183915354,
+      "failed": []
     },
     {
       "effis_id": "52593",
@@ -3836,7 +3859,6 @@
         1783,
         2018
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -3889,7 +3911,8 @@
       "ffmc_start": 99.73007667680163,
       "dead_moisture_min": 0.011048485310254104,
       "dead_moisture_max": 0.21882394838390692,
-      "wind_10m_mean_ms": 1.373040032697009
+      "wind_10m_mean_ms": 1.373040032697009,
+      "failed": []
     },
     {
       "effis_id": "52864",
@@ -3909,7 +3932,6 @@
         1590,
         1648
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -3962,7 +3984,8 @@
       "ffmc_start": 94.30941606756305,
       "dead_moisture_min": 0.06194394123776621,
       "dead_moisture_max": 0.17148798369478033,
-      "wind_10m_mean_ms": 2.0474346127433773
+      "wind_10m_mean_ms": 2.0474346127433773,
+      "failed": []
     },
     {
       "effis_id": "203974",
@@ -3982,7 +4005,6 @@
         1449,
         1494
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -4035,7 +4057,8 @@
       "ffmc_start": 97.0390578088,
       "dead_moisture_min": 0.036634832571470315,
       "dead_moisture_max": 0.1730389292335634,
-      "wind_10m_mean_ms": 2.271871727994121
+      "wind_10m_mean_ms": 2.271871727994121,
+      "failed": []
     },
     {
       "effis_id": "206688",
@@ -4055,7 +4078,6 @@
         1738,
         1752
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -4108,7 +4130,8 @@
       "ffmc_start": 95.95559486659835,
       "dead_moisture_min": 0.03365091776280221,
       "dead_moisture_max": 0.341118333644786,
-      "wind_10m_mean_ms": 1.5538880236293002
+      "wind_10m_mean_ms": 1.5538880236293002,
+      "failed": []
     },
     {
       "effis_id": "207591",
@@ -4128,7 +4151,6 @@
         1584,
         1592
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -4181,7 +4203,8 @@
       "ffmc_start": 94.13191918099506,
       "dead_moisture_min": 0.06608304053308783,
       "dead_moisture_max": 0.174412058053558,
-      "wind_10m_mean_ms": 2.4165784537474417
+      "wind_10m_mean_ms": 2.4165784537474417,
+      "failed": []
     },
     {
       "effis_id": "209148",
@@ -4201,7 +4224,6 @@
         1520,
         1496
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -4257,7 +4279,8 @@
       "ffmc_start": 95.68962770227814,
       "dead_moisture_min": 0.023981241451277478,
       "dead_moisture_max": 0.2377460608977698,
-      "wind_10m_mean_ms": 2.2748512918181745
+      "wind_10m_mean_ms": 2.2748512918181745,
+      "failed": []
     },
     {
       "effis_id": "209478",
@@ -4277,7 +4300,6 @@
         1498,
         1505
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -4334,7 +4356,8 @@
       "ffmc_start": 96.07564256673518,
       "dead_moisture_min": 0.017643937534242607,
       "dead_moisture_max": 0.15946258511485087,
-      "wind_10m_mean_ms": 3.1392460152257615
+      "wind_10m_mean_ms": 3.1392460152257615,
+      "failed": []
     },
     {
       "effis_id": "211546",
@@ -4354,7 +4377,6 @@
         1498,
         1566
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -4410,7 +4432,8 @@
       "ffmc_start": 91.02053275848627,
       "dead_moisture_min": 0.10180851355152534,
       "dead_moisture_max": 0.23433054514726964,
-      "wind_10m_mean_ms": 2.2729883489073637
+      "wind_10m_mean_ms": 2.2729883489073637,
+      "failed": []
     },
     {
       "effis_id": "217484",
@@ -4430,7 +4453,6 @@
         1683,
         1648
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -4486,7 +4508,8 @@
       "ffmc_start": 97.28667013932444,
       "dead_moisture_min": 0.032351101655459916,
       "dead_moisture_max": 0.17055599713842282,
-      "wind_10m_mean_ms": 3.8477100773226063
+      "wind_10m_mean_ms": 3.8477100773226063,
+      "failed": []
     },
     {
       "effis_id": "217485",
@@ -4506,7 +4529,6 @@
         1766,
         1765
       ],
-      "failed": [],
       "cgls_year": 2019,
       "regime": "A",
       "rain_mm_range": [
@@ -4563,7 +4585,8 @@
       "ffmc_start": 99.80353328164027,
       "dead_moisture_min": 0.014928431371043327,
       "dead_moisture_max": 0.1745966176430844,
-      "wind_10m_mean_ms": 3.1405312328989465
+      "wind_10m_mean_ms": 3.1405312328989465,
+      "failed": []
     }
   ]
 }

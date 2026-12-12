@@ -1,0 +1,8 @@
+fuel,fires,area_ratio_median,jaccard_median,at_edge_share,better_than_no_spread_share
+no_spread,38,0.1061,0.0758,0.0,
+SH5,38,48.8455,0.0199,0.8421,0.2105
+map,38,21.3632,0.0418,0.4211,0.3421
+map_closed,38,12.2195,0.0778,0.2895,0.4737
+map_open,38,30.1183,0.0333,0.5,0.3421
+map_tall_fields,38,33.5154,0.0286,0.6842,0.2105
+calibrated,38,1.1698,,0.0,
