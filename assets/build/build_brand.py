@@ -176,7 +176,7 @@ png(svg(1280, 640, poster(1280, 640, 118, 762, 34, 3.5, 80, 372)), 1280, 640).co
 
 STEPS = [("Data", "Open fire data", "Fires, burn scars, weather", "and predictors", "First layers"),
          ("When", "Daily danger", "Fire history, weather and", "forest, on a 1 km grid", "First baseline"),
-         ("How", "Fire spread", "Observed progressions,", "Rothermel, ForeFire", "In progress"),
+         ("How", "Fire spread", "Observed progressions,", "Rothermel, ForeFire", "Tested on 2026"),
          ("Fit", "Own engine", "JAX model fitted to", "Tunisian fires", "Research"),
          ("Use", "Platform", "Danger, detections and", "spread on one dated map", "Planned")]
 
@@ -194,7 +194,7 @@ def roadmap(t) -> str:
     body, ink = "", t["text"]
     for n, (big, title, l1, l2, state) in enumerate(STEPS):
         x = 50 + n * 264
-        dash = [None, None, "40 10", "22 16", "10 24"][n]  # wind streaks: sparser the further away the work is
+        dash = [None, None, None, "22 16", "10 24"][n]  # wind streaks: sparser the further away the work is
         body += f'<path d="M{x} 52h244" stroke="{ink}" stroke-width="12"' + (f' stroke-dasharray="{dash}"/>' if dash else "/>")
         body += text(big, x, 136, 76, ink, "handjet", 650) + text(title, x, 182, 23, ink, "rubik", 600)
         body += text(l1, x, 214, 17.5, t["text-soft"]) + text(l2, x, 238, 17.5, t["text-soft"])

@@ -28,7 +28,7 @@
   <img src="assets/brand/readme-fires-light.png" alt="Map of every forest fire detected by satellite from May to October, 2012 to 2026, in ten governorates, with a bar chart of fires per year" width="100%" />
 </picture>
 
-The goal is an open fire data set and an honest baseline that researchers, students, forest services and developers can use to protect Tunisian forests. A model is kept only if it beats two simple references: fire history and the Fire Weather Index. Fire spread comes next: the ForeFire simulator is first tested on well-observed Tunisian fires, and our own engine, simulations and a platform are built only after that test.
+The goal is an open fire data set and an honest baseline that researchers, students, forest services and developers can use to protect Tunisian forests. A model is kept only if it beats two simple references: fire history and the Fire Weather Index. Fire spread is the third part: the ForeFire simulator has been tested on well-observed Tunisian fires, the fires of 2026 run once at the end. Our own engine, simulations and a platform come after that test.
 
 ## The data
 
@@ -76,16 +76,17 @@ The result numbers in the pictures are read from files written by the pipeline (
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/brand/pipeline-roadmap-dark.png" />
-  <img src="assets/brand/pipeline-roadmap-light.png" alt="Five steps: open fire data (first layers), daily danger (first baseline), fire spread (in progress), own engine (research), platform (planned)" width="100%" />
+  <img src="assets/brand/pipeline-roadmap-light.png" alt="Five steps: open fire data (first layers), daily danger (first baseline), fire spread (tested on 2026), own engine (research), platform (planned)" width="100%" />
 </picture>
 
-In this order: the data set and the daily danger baseline are built; the ForeFire test on Tunisian fires is in progress; our own engine, simulations and the platform come only after that test.
+In this order: the data set and the daily danger baseline are built; the ForeFire test on Tunisian fires is done; our own engine, simulations and the platform come after it.
 
-Where the fire spread test stands: ForeFire runs on the well-observed fires before 2026, with a fuel model per pixel and the hourly weather. Its simulated fires come out round and far too large. Two causes are now separated:
-1. **The wind direction.** The 9 km wind does not blow the way the fires ran. None of the other winds tested does either: ERA5, ECMWF IFS 9 km, CERRA, the nearest stations, the slope or WindNinja. When the wind is turned along each fire's real direction, the simulated fires take the right, elongated shape.
-2. **The spread rate.** Even then they grow too fast. The likeliest cause is the fuel, which has no Tunisian measurements yet.
+What the fire spread test found ([2026 scores](outputs/metrics/forefire_gate2026_pixel.json)). ForeFire ran on the well-observed fires of 2016–2025 and, once, on those of 2026, with a fuel model per pixel and the hourly weather. As one fire, it never beats the simplest forecast, a fire that does not spread, at every hour. Three reasons are now separated:
+1. **The wind direction is too imprecise.** The 9 km wind points roughly the right way, but far from where the fires grew, even pass by pass. No other wind tested does better: ERA5, ECMWF IFS 9 km, CERRA, the nearest stations or WindNinja. Neither the fuel nor the slope explains the fires' direction better. With the wind turned along each fire's real direction, the simulated fires take the right, elongated shape.
+2. **The spread rate.** Even with the right direction they grow too fast. One speed factor fitted on 2016–2025 makes the 2026 fires too small at the end, so the speed is not the same every year. The fuels have no Tunisian measurements yet.
+3. **The observation.** A satellite sees a fire about twice a day at 375 m. Seen from the edge of its swath, its pixels are larger, so part of the growth between two passes is only apparent.
 
-The next step is a set of runs over many wind directions, judged as a burn probability rather than as one fire.
+Run over many wind directions and judged as a burn probability, ForeFire beats a fire that does not spread after the first hours and at the final burnt area, but its probabilities are not reliable yet ([table](outputs/tables/forefire_gate2026_pixel_scores.csv)). Next: spread the speed as well as the direction, and measure how much of the observed growth is real.
 
 A preview of the platform replays a real fire of July 2026 in English, French and Arabic: open `assets/ui/replay.html` in a browser. The interface kit is `assets/ui/kit.html`.
 
@@ -132,7 +133,7 @@ $run review                                   # checks the packed files and buil
 </details>
 
 <details>
-<summary><strong>Fire spread (in progress)</strong></summary>
+<summary><strong>Fire spread (the ForeFire test)</strong></summary>
 
 ```bash
 $run fire-weather                             # hourly ERA5-Land weather at fire starts
@@ -141,6 +142,10 @@ $run forefire                                 # ForeFire on the well-observed fi
 $run forefire-calibrate                       # one spread-rate factor, fitted leaving years out
 $run forefire-scar                            # simulated areas against the Sentinel-2 burn scars
 $run forefire-axiswind                        # diagnostic: the wind turned along each fire's observed direction
+$run forefire-ensemble                        # 12 wind directions per fire, judged as a burn probability
+$run forefire-ensemble-score --scale pixel    # its scores, at 75 m points or at the satellite's 375 m pixels
+$run forefire-ensemble --test-fires           # the 2026 fires, run once with everything frozen (the test)
+$run forefire-ensemble-score --test-fires --scale pixel
 $run fire-fronts                              # active fire pixels at 30 m (Landsat 8/9) and 20 m (Sentinel-2)
 $run mtg-fires                                # MTG fire pixels every 10 minutes (needs a free LSA SAF login in .env)
 $run fuel-train-years                         # one vegetation model for 2018-2024 (Earth Engine, points only)
@@ -168,7 +173,8 @@ Dependencies are pinned in `uv.lock` and random seeds are fixed (42).
 - **Small fires are missed.** VIIRS sees a place a few times a day, so short or small fires can go unseen.
 - **Some detections may not be forest fires.** One industrial site beside Menzel Bourguiba has been removed. Many small fires rest on a single detection and cannot be confirmed.
 - **Danger scores use the weather of the day itself,** not a forecast. A real forecast will score lower.
-- **Fire spread is not ready.** The hourly wind of a 9 km cell does not give the direction the fires ran, and the fuels come from European and US tables, not from Tunisian measurements. The simulated fires are far too large after the first hours. Firefighting is not modelled (the aim is the free fire), but the real fires were fought.
+- **Fire spread is not ready for use.** It fails its own tests, on 2026 too. The hourly wind of a 9 km cell is too imprecise for one simulated fire, the fuels come from European and US tables, not from Tunisian measurements, and one speed does not fit every year. Firefighting is not modelled (the aim is the free fire), but the real fires were fought.
+- **Fire growth per pass is partly apparent.** A pass that sees the fire from the edge of its swath has pixels up to about four times larger than at nadir, so the burning area can jump with no real growth. Compare passes with similar pixel sizes (`scan`, `track`).
 - **Burn severity uses international classes,** not yet checked on the ground in cork oak or Aleppo pine. Scars with a known problem (clouds, few images, sensors that disagree) say so in the column `flags`.
 
 ## Course version
