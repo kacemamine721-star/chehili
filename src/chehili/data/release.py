@@ -226,6 +226,11 @@ Every column is explained in `DICTIONARY.csv`. `SHA256SUMS.txt` checks the downl
 - Scars follow the EFFIS outlines, so their agreement with EFFIS is not an independent check.
 - Scars of fires after early October 2026 are provisional: the images after the fire are incomplete.
 - The drought codes (DMC, DC) never restart: after several dry years in the south they reach values far above the usual scale.
+- Cloud gaps in the monthly land temperature and vegetation layers are filled with the mean of nearby pixels (up to about 6 km for
+  land temperature). The filled cells are not marked.
+- The models behind `reference_scores.zip` fill a missing predictor with its median over their training years.
+- Fire growth per pass is partly apparent: a pass that sees the fire from the swath edge has pixels up to about four times larger
+  than at nadir, so the area seen jumps with no real growth. Compare passes with similar pixel sizes (`scan`, `track`).
 - No field check has been done.
 
 ## Sources

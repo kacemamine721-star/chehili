@@ -162,3 +162,52 @@ def test_control_compares_the_era5_member_with_the_d072_runs(tmp_path):
     assert c["passed"] and c["passes"] == 1 and c["checked_fires"] == ["7"]
     table.loc[0, "reached_edge"] = True
     assert not _ensemble_control(table, {"2020": 0.18}, fires, tmp_path / "cal.csv")["passed"]
+
+
+def test_jaccard_index():
+    assert ens.jaccard(np.array([1, 1, 0, 0]), np.array([1, 0, 1, 0])) == pytest.approx(1 / 3)
+    assert np.isnan(ens.jaccard(np.zeros(3), np.zeros(3)))
+
+
+def test_to_blocks_groups_points_as_a_coarser_sensor_sees_them():
+    """Blocks of 2 m on the tiny fire: A = points 0-1, B = points 2-3 (D-084)."""
+    b, scar = ens.to_blocks(_tiny_fire(), 2.0, np.array([0, 0, 1, 0], bool))
+    assert b["points"].tolist() == [[0.5, 0.0], [2.5, 0.0]]
+    assert b["arrival_h"].tolist() == [[0, np.inf], [0, 1], [0, np.inf]]  # earliest arrival of the block's points
+    assert b["first"][0] == 0 and b["last"][0] == 0 and np.isnan(b["first"][1]) and np.isnan(b["last"][1])
+    assert b["start"].tolist() == [True, False] and b["outline"].tolist() == [True, True]
+    assert b["known"].tolist() == [True, True] and b["inner"].tolist() == [True, True]
+    assert b["circle_dist"].tolist() == [0.0, 2.0] and scar.tolist() == [False, True]
+    d = _tiny_fire()
+    d["arrival_h"][1, 3] = np.nan  # a failed run stays failed
+    assert np.isnan(ens.to_blocks(d, 2.0)[0]["arrival_h"][1, 1])
+
+
+def test_score_fire_on_blocks_against_hand_computed_scores():
+    b, _ = ens.to_blocks(_tiny_fire(), 2.0)
+    edge = {(1.0, w, 1): False for w in ("era5", "0.0", "180.0")}
+    rows, rel, cover = ens.score_fire(b, edge, {"uniform": np.array([0.5, 0.5])}, np.array([0.0, 180.0]), 1.0, None,
+                                      [[0, 3]], 0.1, (0.1, 0.9))
+    s = pd.DataFrame(rows).set_index(["overpass", "forecast"])
+    assert s.loc[("1", "uniform"), "sse"] == pytest.approx(0.25)  # block B at P = 0.5, not burned
+    assert s.loc[("1", "era5_run"), "sse"] == 0 and s.loc[("1", "no_spread"), "sse"] == 0
+    assert s.loc[("1", "circle"), "sse"] == 1  # radius 2 at 1 h reaches block B's nearest point
+    assert s.loc[("1", "circle"), "jaccard"] == pytest.approx(0.5) and s.loc[("1", "era5_run"), "jaccard"] == 1
+    assert np.isnan(s.loc[("1", "uniform"), "jaccard"])
+    assert s.loc[("effis_outline", "uniform"), "sse"] == pytest.approx(0.25)
+    assert s.loc[("effis_outline", "no_spread"), "sse"] == 1 and s.loc[("effis_outline", "circle"), "sse"] == 0
+    hist, _ = rel[(1.0, "uniform", "band_0")]
+    assert hist[4].tolist() == pytest.approx([1.0, 0.5, 0.0])  # only block B: the start block is left out
+    assert cover[0]["points"] == 0  # no block first seen after the start
+
+
+def test_jaccard_answer_needs_more_than_half_of_the_fires_in_every_comparable_band():
+    rows = []
+    for i, (a, b) in enumerate([(0.5, 0.4), (0.5, 0.4), (0.3, 0.4)]):
+        rows += [{"effis_id": str(i), "band": "band_0", "forecast": "era5_run", "jaccard": a, "at_edge": False},
+                 {"effis_id": str(i), "band": "band_0", "forecast": "no_spread", "jaccard": b, "at_edge": False}]
+    s = pd.DataFrame(rows)
+    a = ens.jaccard_answer(s, ["band_0"], 0.1)
+    assert a["beats"] is True and a["by_band"]["band_0"]["better_share"] == pytest.approx(2 / 3)
+    s.loc[s["effis_id"] == "0", "jaccard"] = 0.4  # a tie is not a win
+    assert ens.jaccard_answer(s, ["band_0"], 0.1)["beats"] is False

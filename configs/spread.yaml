@@ -98,6 +98,7 @@ forefire:
     ece_limit: 0.1                 # "reliable" if the ECE is at most this in every comparable band (convention, W5)
     arrival_quantiles: [0.1, 0.9]  # arrival spread, reported only
     circle_max_h: 51               # passes used for the rate of the circle reference
+    pixel_m: 375                   # D-084: blocks of the VIIRS pixel at nadir for `--scale pixel` (5 x 5 points; convention, W5)
     sensitivity: {max_edge_share: [0.05, 0.2], prior_half_width_deg: [10, 22.5], ece_limit: [0.05, 0.15]}
   spatialIncrement: 2
   minimalPropagativeFrontDepth: 20

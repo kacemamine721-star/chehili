@@ -78,6 +78,59 @@ def circle_burned(points: np.ndarray, center, start_m2: float, rate_m_h: float, 
     return (np.hypot(points[:, 0] - center[0], points[:, 1] - center[1]) <= r).astype(float)
 
 
+def jaccard(forecast: np.ndarray, observed: np.ndarray) -> float:
+    """Jaccard index of two 0/1 arrays (NaN if both are empty)."""
+    a, b = np.asarray(forecast) > 0.5, np.asarray(observed) > 0.5
+    union = (a | b).sum()
+    return float((a & b).sum() / union) if union else float("nan")
+
+
+def to_blocks(d: dict, size_m: float, scar: np.ndarray | None = None) -> tuple[dict, np.ndarray | None]:
+    """A fire's `.npz` dict (75 m points) grouped in square blocks of `size_m` (D-084, the observation's scale), on a
+    grid from the south-west corner of the points' cells. A block: arrival of each run = the earliest of its points
+    (NaN rows stay NaN); `first`/`last` = the earliest window of its known points seen (NaN if none); `known` = any
+    point known; `inner` = every point inner; `start`, `outline` and `scar` = any point; `circle_dist` = the smallest
+    distance of its points from the start centroid; `points` = the mean of its points. Other keys are kept."""
+    pts = np.asarray(d["points"], float)
+    cell = float(np.min(np.diff(np.unique(pts[:, 0])))) if len(np.unique(pts[:, 0])) > 1 else size_m
+    x0, y0 = pts[:, 0].min() - cell / 2, pts[:, 1].min() - cell / 2
+    key = np.column_stack([np.floor((pts[:, 0] - x0) / size_m), np.floor((pts[:, 1] - y0) / size_m)]).astype(np.int64)
+    _, block = np.unique(key, axis=0, return_inverse=True)
+    block = block.ravel()
+    n = int(block.max()) + 1
+
+    def agg(values, how, fill=np.nan):
+        v = np.asarray(values, float)
+        out = np.full(n, fill)
+        getattr(np, how).at(out, block, v)
+        return out
+
+    known = np.asarray(d["known"], bool)
+    seen = known & np.isfinite(np.asarray(d["first"], float))
+    first = agg(np.where(seen, d["first"], np.inf), "minimum", np.inf)
+    last = agg(np.where(seen, d["last"], np.inf), "minimum", np.inf)
+    arr = np.asarray(d["arrival_h"], float)
+    arr_b = np.full((arr.shape[0], n), np.inf)
+    with np.errstate(invalid="ignore"):
+        for r in range(arr.shape[0]):
+            np.minimum.at(arr_b[r], block, arr[r])  # a NaN (failed run) propagates
+    counts = np.bincount(block, minlength=n)
+    mean_xy = np.column_stack([np.bincount(block, pts[:, i], n) / counts for i in (0, 1)])
+    centre = np.asarray(d["start_centroid"], float)
+    out = dict(d)
+    out.update({
+        "points": mean_xy,
+        "arrival_h": arr_b,
+        "first": np.where(np.isfinite(first), first, np.nan), "last": np.where(np.isfinite(last), last, np.nan),
+        "known": agg(known, "maximum", 0) > 0,
+        "inner": agg(np.asarray(d["inner"], bool), "minimum", 1) > 0,
+        "start": agg(np.asarray(d["start"], bool), "maximum", 0) > 0,
+        "outline": agg(np.asarray(d["outline"], bool), "maximum", 0) > 0,
+        "circle_dist": agg(np.hypot(pts[:, 0] - centre[0], pts[:, 1] - centre[1]), "minimum", np.inf),
+    })
+    return out, (None if scar is None else agg(np.asarray(scar, bool), "maximum", 0) > 0)
+
+
 def edge_flag(weights: np.ndarray, reached: np.ndarray, share: float) -> bool:
     """A fire is at the edge at a pass if members holding more than `share` of the weight reached the domain edge."""
     return bool(np.asarray(weights, float)[np.asarray(reached, bool)].sum() > share)
@@ -196,10 +249,16 @@ def score_fire(d: dict, edge: dict, weights: dict[str, np.ndarray], offsets: np.
                          for name, w in weights.items()}
             forecasts["era5_run"] = ((era_h <= t).astype(float), bool(edge[(k_rate, "era5", k_edge)]))
             forecasts["no_spread"] = (start.astype(float), False)
-            forecasts["circle"] = (circle_burned(d["points"], d["start_centroid"], float(d["start_m2"]),
-                                                 circle_rate_m_h, t), False)
+            if "circle_dist" in d:  # blocks (D-084): burned if any of its points is in the disc
+                r = np.sqrt(float(d["start_m2"]) / np.pi) + circle_rate_m_h * t
+                forecasts["circle"] = ((d["circle_dist"] <= r).astype(float), False)
+            else:
+                forecasts["circle"] = (circle_burned(d["points"], d["start_centroid"], float(d["start_m2"]),
+                                                     circle_rate_m_h, t), False)
             for name, (p, at_edge) in forecasts.items():
-                rows.append({**common, "forecast": name, "at_edge": at_edge, "sse": brier_sse(p[mask], o)})
+                jac = jaccard(p[mask], o) if name not in weights else float("nan")
+                rows.append({**common, "forecast": name, "at_edge": at_edge, "sse": brier_sse(p[mask], o),
+                             "jaccard": jac})
                 if name in weights and label is not None:
                     m = mask & ~start
                     rel[(k_rate, name, label)] = (fire_histogram(p[m], obs[m], width), zero_burned_share(p[m], obs[m]))
@@ -212,6 +271,26 @@ def score_fire(d: dict, edge: dict, weights: dict[str, np.ndarray], offsets: np.
 
 
 REFERENCES = ("no_spread", "circle", "era5_run")
+
+
+def jaccard_answer(scores: pd.DataFrame, pass_labels: list[str], max_edge: float, forecast: str = "era5_run",
+                   reference: str = "no_spread") -> dict:
+    """D-072 question 2 on these masks (D-084): in every comparable band, `forecast` has a higher Jaccard than
+    `reference` in more than half of the fires (ties are not wins). Per band: fires, edge share, share better."""
+    out, got = {}, []
+    for label in pass_labels:
+        s = scores[scores["band"] == label]
+        c = s[s["forecast"] == forecast].set_index("effis_id")
+        r = s[s["forecast"] == reference].set_index("effis_id")
+        j = c[["jaccard", "at_edge"]].join(r[["jaccard", "at_edge"]], lsuffix="_c", rsuffix="_r", how="inner")
+        if not len(j):
+            continue
+        edge = float(max(j["at_edge_c"].mean(), j["at_edge_r"].mean()))
+        better = float((j["jaccard_c"].fillna(0) > j["jaccard_r"].fillna(0)).mean())
+        out[label] = {"fires": len(j), "edge_share": edge, "comparable": edge <= max_edge, "better_share": better}
+        if edge <= max_edge:
+            got.append(better > 0.5)
+    return {"beats": bool(all(got)) if got else None, "by_band": out}
 
 
 def compare(scores: pd.DataFrame, forecast: str, reference: str, label: str, max_edge: float) -> dict | None:

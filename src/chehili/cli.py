@@ -829,13 +829,17 @@ def forefire_calibrate(resume: bool = True) -> None:
 
 
 @app.command("forefire-ensemble")
-def forefire_ensemble(only: str = "", resume: bool = True) -> None:
+def forefire_ensemble(only: str = "", resume: bool = True, test_fires: bool = False) -> None:
     """Ensemble over wind directions (D-083): the calibration fires of `forefire.ensemble.tiers` (never a test fire)
     with the main fuel and live moisture, the held-out D-072 rate factor of the fire's year (and factor 1 on
     `factor_1_tiers`), and 13 wind members: the hourly ERA5-Land wind as it is, and 12 steady directions every 30
     degrees from its mean direction, each hour at its ERA5-Land speed. Saved after every fire under
     data/spread/forefire/ensemble/ (`<fid>.pkl` and `<fid>.npz`, the arrival times of every run), so a stopped run goes
     on from there (`--no-resume` starts again). `--only`: comma-separated EFFIS ids (the pilot of D-083).
+
+    `--test-fires`: the gate (D-085), run once: the 2026 fires of the same tiers with the factor fitted on every tier A
+    calibration fire (`factor_all_tier_a`), parts in data/spread/forefire/ensemble_test/, outputs named
+    forefire_gate2026_* (no control: 2026 has no D-072 run).
 
     Writes outputs/tables/forefire_ensemble_passes.csv, forefire_ensemble_arrival.csv (per run) and
     outputs/metrics/forefire_ensemble_runs.json. Scores: `forefire-ensemble-score`.
@@ -851,39 +855,46 @@ def forefire_ensemble(only: str = "", resume: bool = True) -> None:
 
     cfg, rep = load_config("spread")["forefire"], get_settings().outputs_dir
     e = cfg["ensemble"]
+    role = "test" if test_fires else "calibration"
     fires = gpd.read_parquet(_interim("progression_fires.parquet"))
-    fires = fires[(fires["role"] == "calibration") & fires["tier"].isin(e["tiers"])]
+    fires = fires[(fires["role"] == role) & fires["tier"].isin(e["tiers"])]
     if only:
         wanted = [x.strip() for x in only.split(",") if x.strip()]
         missing = sorted(set(wanted) - set(fires["effis_id"].astype(str)))
         if missing:
-            raise ValueError(f"not calibration fires of tiers {e['tiers']}: {missing}")
+            raise ValueError(f"not {role} fires of tiers {e['tiers']}: {missing}")
         fires = fires[fires["effis_id"].astype(str).isin(wanted)]
-    sim.refuse_test_fires(fires)
-    factor_by_year = json.loads((rep / "metrics" / "forefire_calibration.json").read_text(encoding="utf-8"))[
-        "factor_by_year"]
+    sim.refuse_test_fires(fires, allowed=test_fires)
+    calibration = json.loads((rep / "metrics" / "forefire_calibration.json").read_text(encoding="utf-8"))
+    factor_by_year, factor_all = calibration["factor_by_year"], float(calibration["factor_all_tier_a"])
 
     def factors(fire) -> list[float]:
         y = str(pd.Timestamp(fire["first_seen_utc"]).year)
-        if y not in factor_by_year:  # never borrowed from another year
+        if test_fires:  # D-085: the factor of every tier A calibration fire, nothing else
+            k = factor_all
+        elif y not in factor_by_year:  # never borrowed from another year
             raise ValueError(f"fire {fire['effis_id']}: no held-out D-072 factor for {y}")
-        k = float(factor_by_year[y])
+        else:
+            k = float(factor_by_year[y])
         return [k] + ([1.0] if fire["tier"] in e["factor_1_tiers"] and k != 1.0 else [])
 
     members = ["era5", *ens.offsets_deg(e["directions"]).tolist()]
     main = next(iter(cfg["fuels"]))
     fuels = {main: [cfg["fuels"][main][0]]}
-    parts = _data("spread", "forefire", "ensemble")
+    parts = _data("spread", "forefire", "ensemble_test" if test_fires else "ensemble")
     if not resume and parts.exists():
         shutil.rmtree(parts)
     table, arrival, _, info = _forefire_simulate(fires, fuels, factors, parts, keep_shapes=False, members=members)
     for d in ("tables", "metrics"):
         (rep / d).mkdir(parents=True, exist_ok=True)
-    table.round(4).to_csv(rep / "tables" / "forefire_ensemble_passes.csv", index=False)
-    arrival.round(4).to_csv(rep / "tables" / "forefire_ensemble_arrival.csv", index=False)
-    control = _ensemble_control(table, factor_by_year, fires, rep / "tables" / "forefire_calibration_passes.csv")
-    (rep / "metrics" / "forefire_ensemble_runs.json").write_text(json.dumps(
-        {"rule": "D-083", "fuels": fuels, "members": members, "factor_by_year": factor_by_year,
+    name = "forefire_gate2026" if test_fires else "forefire_ensemble"
+    table.round(4).to_csv(rep / "tables" / f"{name}_passes.csv", index=False)
+    arrival.round(4).to_csv(rep / "tables" / f"{name}_arrival.csv", index=False)
+    control = {"passed": None, "why": "2026 has no D-072 run (D-085)"} if test_fires else _ensemble_control(
+        table, factor_by_year, fires, rep / "tables" / "forefire_calibration_passes.csv")
+    (rep / "metrics" / f"{name}_runs.json").write_text(json.dumps(
+        {"rule": "D-085" if test_fires else "D-083", "fuels": fuels, "members": members,
+         "factor_by_year": factor_by_year, "factor_all_tier_a": factor_all,
          "factor_1_tiers": e["factor_1_tiers"], "only": only or None, "control": control, "fires": info},
         indent=2, default=str), encoding="utf-8")
     log.info("ensemble: %d fires, %d failed runs; control (ERA5-Land member against D-072): %s", len(info),
@@ -892,15 +903,21 @@ def forefire_ensemble(only: str = "", resume: bool = True) -> None:
 
 
 @app.command("forefire-ensemble-score")
-def forefire_ensemble_score() -> None:
+def forefire_ensemble_score(scale: str = "point", test_fires: bool = False) -> None:
     """Scores of the wind ensemble (D-083), from files only (`forefire-ensemble` parts): burn probability of each
     weighting (prior of the other years' axis offsets, uniform, and the prior with moved windows) against no spread,
     the circle and the single ERA5-Land run, Brier sums per fire, reliability and arrival spread, with the fixed
     answers per tier and rate factor and the sensitivity of each verdict (W5). Refuses to score if the control of
     `forefire-ensemble` did not pass on every fire scored.
 
-    Writes outputs/tables/forefire_ensemble_scores.csv, forefire_ensemble_reliability.csv,
-    forefire_ensemble_coverage.csv and outputs/metrics/forefire_ensemble.json.
+    `--scale pixel` scores blocks of `ensemble.pixel_m` (the VIIRS pixel, D-084) instead of the 75 m points; both
+    scales also ask D-072 question 2 (the single run against no spread, Jaccard) on the same masks.
+
+    `--test-fires`: the gate (D-085): the 2026 runs of `forefire-ensemble --test-fires`, with the prior and the circle
+    from every tier A calibration fire, and the single run's D-072, D-073 and D-075 measures beside the calibration's.
+
+    Writes outputs/tables/forefire_ensemble{,_pixel}_scores.csv, _reliability.csv, _coverage.csv and
+    outputs/metrics/forefire_ensemble{,_pixel}.json (forefire_gate2026* with `--test-fires`).
     """
     import json
     import pickle
@@ -915,29 +932,46 @@ def forefire_ensemble_score() -> None:
 
     cfg, rep = load_config("spread")["forefire"], get_settings().outputs_dir
     e = cfg["ensemble"]
+    if scale not in ("point", "pixel"):
+        raise ValueError(f"--scale must be point or pixel, not {scale!r}")
+    out = "forefire_gate2026" if test_fires else "forefire_ensemble"
+    suffix = "" if scale == "point" else "_pixel"
     runs = json.loads((rep / "metrics" / "forefire_ensemble_runs.json").read_text(encoding="utf-8"))
     if not runs["control"]["passed"]:
         raise RuntimeError(f"the control of D-083 did not pass, no score is read: {runs['control']}")
+    test_runs = json.loads((rep / "metrics" / f"{out}_runs.json").read_text(encoding="utf-8")) if test_fires else None
     factor_by_year = runs["factor_by_year"]
-    fires = gpd.read_parquet(_interim("progression_fires.parquet"))
-    fires = fires[(fires["role"] == "calibration") & fires["tier"].isin(e["tiers"])]
+    all_fires = gpd.read_parquet(_interim("progression_fires.parquet"))
+    all_fires = all_fires[all_fires["tier"].isin(e["tiers"])]
+    fires = all_fires[all_fires["role"] == "calibration"]
     sim.refuse_test_fires(fires)
-    tier = {str(f["effis_id"]): f["tier"] for _, f in fires.iterrows()}
-    year = {str(f["effis_id"]): str(pd.Timestamp(f["first_seen_utc"]).year) for _, f in fires.iterrows()}
+    tier = {str(f["effis_id"]): f["tier"] for _, f in all_fires.iterrows()}
+    year = {str(f["effis_id"]): str(pd.Timestamp(f["first_seen_utc"]).year) for _, f in all_fires.iterrows()}
+
+    def load(folder, ids) -> dict:
+        out = {}
+        for fid in ids:
+            if (folder / f"{fid}.pkl").exists() and (folder / f"{fid}.npz").exists():
+                with open(folder / f"{fid}.pkl", "rb") as fh:
+                    f_rows, _, f_info = pickle.load(fh)[:3]
+                out[fid] = (pd.DataFrame(f_rows), f_info, folder)
+        return out
     parts = _data("spread", "forefire", "ensemble")
-    loaded = {}
-    for fid in tier:
-        if (parts / f"{fid}.pkl").exists() and (parts / f"{fid}.npz").exists():
-            with open(parts / f"{fid}.pkl", "rb") as fh:
-                f_rows, _, f_info = pickle.load(fh)[:3]
-            loaded[fid] = (pd.DataFrame(f_rows), f_info)
+    source = load(parts, fires["effis_id"].astype(str))  # the calibration fires: prior and circle (D-083, D-085)
     controlled = set(map(str, runs["control"].get("checked_fires", []))) or None
-    if controlled is not None and set(loaded) - controlled:
-        raise RuntimeError(f"fires not covered by the control: {sorted(set(loaded) - controlled)}")
+    if controlled is not None and set(source) - controlled:
+        raise RuntimeError(f"fires not covered by the control: {sorted(set(source) - controlled)}")
+    if test_fires:
+        test_ids = all_fires.loc[all_fires["role"] == "test", "effis_id"].astype(str)
+        loaded = load(_data("spread", "forefire", "ensemble_test"), test_ids)
+        if set(loaded) & set(source):
+            raise RuntimeError("a 2026 fire is among the calibration parts")
+    else:
+        loaded = source
     offsets = ens.offsets_deg(e["directions"])
-    # prior inputs and circle rates from the tier A fires (each used only for the other years' fires)
+    # prior inputs and circle rates from the tier A calibration fires (each used only for the other years' fires)
     delta, rate = {}, {}
-    for fid, (rows, info) in loaded.items():
+    for fid, (rows, info, _) in source.items():
         if tier[fid] != "A" or "era5_mean_direction" not in info:
             continue
         delta[fid] = ens.signed_angle(np.array(info["era5_mean_direction"]), np.array(info["observed_axis"]))
@@ -951,7 +985,9 @@ def forefire_ensemble_score() -> None:
     scar_of = {str(i): g.buffer(0) for i, g in zip(scars["effis_id"], scars.geometry, strict=True)}
     bands, width = cfg["score_bands_h"], e["reliability_bin"]
     rows_all, cover_all, hists, zeros, skipped, by_year = [], [], {}, {}, [], {}
-    for fid, (rows, _info) in loaded.items():
+    if test_fires and any(year[f] == "2026" for f in delta):
+        raise RuntimeError("a 2026 fire is in the prior or circle inputs (D-085)")
+    for fid, (rows, _info, folder) in loaded.items():
         others = [f for f in delta if year[f] != year[fid]]
         if not others or not np.isfinite([rate[f] for f in others]).any():  # never a prior or circle made of nothing
             raise ValueError(f"fire {fid}: no tier A fire of another year for the prior and the circle")
@@ -960,12 +996,14 @@ def forefire_ensemble_score() -> None:
         circle = float(np.nanmedian([rate[f] for f in others]))
         by_year[year[fid]] = {"prior_weights": weights["prior"].round(4).tolist(), "circle_rate_m_h": round(circle, 2),
                               "tier_a_fires_of_other_years": len(others)}
-        d = dict(np.load(parts / f"{fid}.npz"))
+        d = dict(np.load(folder / f"{fid}.npz"))
         r = rows[(rows["fuel"] != "no_spread") & (rows["overpass"] != "effis_outline")]
         edge = {(float(k), str(w), int(o)): bool(x) for k, w, o, x in
                 zip(r["rate_factor"], r["wind"], r["overpass"], r["reached_edge"], strict=True)}
         scar = None if fid not in scar_of else shapely.contains_xy(scar_of[fid], d["points"][:, 0],
                                                                    d["points"][:, 1])
+        if scale == "pixel":
+            d, scar = ens.to_blocks(d, e["pixel_m"], scar)
         s_rows, rel, cover = ens.score_fire(d, edge, weights, offsets, circle, scar, bands, e["edge_weight_share"],
                                             tuple(e["arrival_quantiles"]), width)
         ran = {x["factor"] for x in s_rows}
@@ -973,7 +1011,8 @@ def forefire_ensemble_score() -> None:
             skipped.append({"effis_id": fid, "factor": k, "why": "a member failed"})
 
         def kind(k: float, fid=fid) -> str:
-            return "held_out" if np.isclose(k, float(factor_by_year[year[fid]])) else "factor_1"
+            main_k = test_runs["factor_all_tier_a"] if test_fires else factor_by_year[year[fid]]
+            return "held_out" if np.isclose(k, float(main_k)) else "factor_1"
         rows_all += [{"effis_id": fid, "tier": tier[fid], "year": year[fid], "factor_kind": kind(x["factor"]), **x}
                      for x in s_rows]
         cover_all += [{"effis_id": fid, "tier": tier[fid], "factor_kind": kind(x["factor"]), **x} for x in cover]
@@ -984,7 +1023,7 @@ def forefire_ensemble_score() -> None:
     pass_labels = [f"band_{int(lo)}" for lo, _ in bands]
     end_labels = ["effis_outline", "scar"]
     limits = [e["ece_limit"], *e["sensitivity"]["ece_limit"]]
-    result, rel_tables = {}, []
+    result, rel_tables, single_run = {}, [], {}
     for (tr, kd), g in scores.groupby(["tier", "factor_kind"]):
         for name in [*widths, "uniform"]:
             for max_edge in [cfg["max_edge_share"], *e["sensitivity"]["max_edge_share"]]:
@@ -999,6 +1038,8 @@ def forefire_ensemble_score() -> None:
                 if max_edge == cfg["max_edge_share"]:
                     rel_tables += [v["reliability"].assign(tier=tr, factor_kind=kd, forecast=name, band=lb)
                                    for lb, v in a["by_label"].items()]
+        single_run[f"{tr}|{kd}"] = {f"edge{m:g}": ens.jaccard_answer(g, pass_labels, m)
+                                     for m in [cfg["max_edge_share"], *e["sensitivity"]["max_edge_share"]]}
     main = f"A|held_out|prior|edge{cfg['max_edge_share']:g}"
     fragile = {}
     if main in result:
@@ -1013,17 +1054,101 @@ def forefire_ensemble_score() -> None:
             for v in set(variants) if v in result)
     for d_ in ("tables", "metrics"):
         (rep / d_).mkdir(parents=True, exist_ok=True)
-    scores.round(4).to_csv(rep / "tables" / "forefire_ensemble_scores.csv", index=False)
+    scores.round(4).to_csv(rep / "tables" / f"{out}{suffix}_scores.csv", index=False)
     if rel_tables:
-        pd.concat(rel_tables, ignore_index=True).round(4).to_csv(rep / "tables" / "forefire_ensemble_reliability.csv",
-                                                                 index=False)
-    pd.DataFrame(cover_all).round(4).to_csv(rep / "tables" / "forefire_ensemble_coverage.csv", index=False)
-    (rep / "metrics" / "forefire_ensemble.json").write_text(json.dumps(
-        {"rule": "D-083", "main": main, "main_answers": result.get(main), "fragile": fragile,
+        pd.concat(rel_tables, ignore_index=True).round(4).to_csv(
+            rep / "tables" / f"{out}{suffix}_reliability.csv", index=False)
+    pd.DataFrame(cover_all).round(4).to_csv(rep / "tables" / f"{out}{suffix}_coverage.csv", index=False)
+    extra = _gate_single_run(rep, out, test_runs, factor_by_year, tier, year, cfg, loaded) if test_fires else {}
+    (rep / "metrics" / f"{out}{suffix}.json").write_text(json.dumps(
+        {"rule": ("D-085, " if test_fires else "") + ("D-083" if scale == "point" else "D-084 (pixel scale of D-083)"),
+         "scale": scale, **extra,
+         "pixel_m": e["pixel_m"] if scale == "pixel" else None, "main": main, "main_answers": result.get(main),
+         "fragile": fragile, "single_run_jaccard_d072_q2": single_run,
          "fires_scored": sorted(loaded), "skipped": skipped, "prior_and_circle_by_year": by_year, "results": result},
         indent=2, default=lambda o: o.item() if isinstance(o, np.generic) else str(o)), encoding="utf-8")
-    log.info("ensemble scores (%s): %s; fragile: %s", main,
-             json.dumps({k: v for k, v in (result.get(main) or {}).items() if k != "by_label"}, default=str), fragile)
+    log.info("ensemble scores, %s scale (%s): %s; fragile: %s; single run against no spread (Jaccard): %s", scale,
+             main, json.dumps({k: v for k, v in (result.get(main) or {}).items() if k != "by_label"}, default=str),
+             fragile, json.dumps(single_run.get("A|held_out", {}).get(f"edge{cfg['max_edge_share']:g}"), default=str))
+
+def _gate_single_run(rep, name: str, test_runs: dict, factor_by_year: dict, tier: dict, year: dict, cfg: dict,
+                     loaded: dict) -> dict:
+    """D-085, measures 2-4: the single run (ERA5-Land member at the factor) of the 2026 fires and, beside it, of the
+    calibration fires (held-out factor, the D-072 run): D-072 questions 1 and 2 per tier, the D-073 gate scores, the
+    D-075 area ratio against the Sentinel-2 scar, and per 2026 fire its fuel classes and wind (reported, not ruled on).
+    Writes outputs/tables/<name>_single_bands.csv, _single_gate.csv and _where.csv; returns the answers."""
+    import geopandas as gpd
+    import numpy as np
+    import pandas as pd
+
+    from chehili.spread import ensemble as ens
+    from chehili.spread import simulate as sim
+
+    bands, max_edge, (lo, hi) = cfg["score_bands_h"], cfg["max_edge_share"], cfg["calibration"]["ratio_limits"]
+    scars = gpd.read_file(_data("scars", "scars_s2.gpkg")).to_crs("EPSG:32632")
+    scar_ha = {str(i): (float(g.area) / 1e4, bool(f)) for i, g, f in  # rows with no geometry: no scar
+               zip(scars["effis_id"], scars.geometry, scars["flags"].astype(bool), strict=True) if g is not None}
+    answers, band_tables, gate_tables, single_rows = {}, [], [], {}
+    sets = {"calibration": ("forefire_ensemble", lambda f: float(factor_by_year[year[f]])),
+            "2026": (name, lambda f: float(test_runs["factor_all_tier_a"]))}
+    for label, (prefix, factor_of) in sets.items():
+        t = pd.read_csv(rep / "tables" / f"{prefix}_passes.csv").assign(effis_id=lambda x: x["effis_id"].astype(str))
+        a = pd.read_csv(rep / "tables" / f"{prefix}_arrival.csv").assign(effis_id=lambda x: x["effis_id"].astype(str))
+        t, a = (x[x["effis_id"].isin(tier)] for x in (t, a))
+
+        def single(x, factor_of=factor_of):
+            k = x["effis_id"].map(factor_of).astype(float)
+            keep = (x["wind"].astype(str) == "era5") & np.isclose(x["rate_factor"].astype(float), k)
+            return x[keep].assign(fuel="single_run")
+        t2 = pd.concat([single(t), t[t["fuel"] == "no_spread"]], ignore_index=True)
+        a2 = pd.concat([single(a), a[a["fuel"] == "no_spread"]], ignore_index=True)
+        t2 = t2[t2["effis_id"].isin(set(t2.loc[t2["fuel"] == "single_run", "effis_id"]))]
+        single_rows[label] = t2
+        live = t2.loc[t2["fuel"] == "single_run", "live_moisture"].iloc[0]
+        for tr in sorted({tier[f] for f in t2["effis_id"]}):
+            h = t2[t2["effis_id"].map(tier) == tr]
+            b = sim.band_scores(h, bands).assign(set=label, tier=tr)
+            band_tables.append(b)
+            gate_tables.append(sim.gate_scores(h, a2[a2["effis_id"].map(tier) == tr], cfg["ros_min_advance_m"])
+                               .assign(set=label, tier=tr))
+            vs = sim.band_compare(h, ("single_run", live), ("no_spread", "none"), bands, max_edge)
+            c = b[(b["fuel"] == "single_run") & (b["at_edge_share"] <= max_edge)]
+            comp = [x for x in vs if x["comparable"]]
+            end = h[(h["overpass"] == "effis_outline") & (h["fuel"] == "single_run")]
+            ratio = {False: [], True: []}
+            for f, sim_ha in zip(end["effis_id"], end["simulated_ha"], strict=True):
+                if f in scar_ha:
+                    ratio[scar_ha[f][1]].append(sim_ha / scar_ha[f][0])
+            answers[f"{label}|{tr}"] = {
+                "fires": int(h["effis_id"].nunique()),
+                "one_number_enough": bool(c["area_ratio_median"].between(lo, hi).all()) if len(c) else None,
+                "area_ratio_median_by_band": {int(x): round(float(r), 3)
+                                              for x, r in zip(c["from_h"], c["area_ratio_median"], strict=True)},
+                "beats_no_spread_jaccard": bool(all(x["better_share"] > 0.5 for x in comp)) if comp else None,
+                "against_no_spread_by_band": vs,
+                "scar_area_ratio_median": float(np.median(ratio[False])) if ratio[False] else None,
+                "scar_fires": len(ratio[False]), "flagged_scar_area_ratios": ratio[True]}
+    where = []
+    end = single_rows["2026"]
+    end = end[(end["overpass"] == "effis_outline") & (end["fuel"] == "single_run")].set_index("effis_id")
+    for fid, (_, info, _) in loaded.items():
+        row = {"effis_id": fid, "tier": tier[fid], "wind_10m_mean_ms": info.get("wind_10m_mean_ms")}
+        if "era5_mean_direction" in info:
+            row["wind_to_axis_deg"] = abs(ens.signed_angle(np.array(info["era5_mean_direction"]),
+                                                           np.array(info["observed_axis"])))
+        row.update({f"share_{k}": float(v) for k, v in info.get("fuel_class_shares_of_burnable", {}).items()})
+        if fid in end.index:
+            row.update({"outline_area_ratio": float(end.loc[fid, "area_ratio"]),
+                        "outline_jaccard": float(end.loc[fid, "jaccard"]),
+                        "reached_edge": bool(end.loc[fid, "reached_edge"])})
+        row["failed_runs"] = len(info.get("failed", []))
+        where.append(row)
+    pd.concat(band_tables, ignore_index=True).round(4).to_csv(rep / "tables" / f"{name}_single_bands.csv", index=False)
+    pd.concat(gate_tables, ignore_index=True).round(4).to_csv(rep / "tables" / f"{name}_single_gate.csv", index=False)
+    pd.DataFrame(where).round(4).to_csv(rep / "tables" / f"{name}_where.csv", index=False)
+    return {"single_run": answers, "factor": test_runs["factor_all_tier_a"],
+            "fires_failed": {f: info.get("failed") for f, (_, info, _) in loaded.items() if info.get("failed")}}
+
 
 def _ensemble_control(table, factor_by_year: dict, fires, calibration_csv) -> dict:
     """D-083 control: the ERA5-Land member at the held-out factor gives the same area (within the 4 decimals of the
@@ -1255,7 +1380,10 @@ def _forefire_simulate(fires, fuels: dict, factors, parts, keep_shapes: bool,
                 hours["u"], hours["v"] = sim.wind_along(hours["u"], hours["v"], axis)
             ens_info = {}
             if members is not None:  # D-083: the ERA5-Land mean direction from the first to the last pass (as D-080)
-                window_h = ((hw["time"] >= t0) & (hw["time"] <= passes["time"].iloc[-1])).to_numpy()
+                t_end = passes["time"].iloc[-1]
+                window_h = ((hw["time"] >= t0) & (hw["time"] <= t_end)).to_numpy()
+                if not window_h.any():  # D-085: passes within one hour, no whole hour between: the hours around them
+                    window_h = ((hw["time"] >= t0.floor("h")) & (hw["time"] <= t_end.ceil("h"))).to_numpy()
                 mean_dir = ens.mean_direction(hw["u10"].to_numpy()[window_h], hw["v10"].to_numpy()[window_h])
                 ens_info = {"era5_mean_direction": mean_dir.tolist(),
                             "observed_axis": sim.observed_axis(seen[0].convex_hull, fire.geometry).tolist()}
