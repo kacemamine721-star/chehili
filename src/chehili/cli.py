@@ -827,13 +827,241 @@ def forefire_calibrate(resume: bool = True) -> None:
                  json.dumps(res["answers"], indent=1, default=str))
 
 
-def _forefire_simulate(fires, fuels: dict, factors: list[float], parts, keep_shapes: bool,
-                       wind_axis: bool = False) -> tuple:
+
+@app.command("forefire-ensemble")
+def forefire_ensemble(only: str = "", resume: bool = True) -> None:
+    """Ensemble over wind directions (D-083): the calibration fires of `forefire.ensemble.tiers` (never a test fire)
+    with the main fuel and live moisture, the held-out D-072 rate factor of the fire's year (and factor 1 on
+    `factor_1_tiers`), and 13 wind members: the hourly ERA5-Land wind as it is, and 12 steady directions every 30
+    degrees from its mean direction, each hour at its ERA5-Land speed. Saved after every fire under
+    data/spread/forefire/ensemble/ (`<fid>.pkl` and `<fid>.npz`, the arrival times of every run), so a stopped run goes
+    on from there (`--no-resume` starts again). `--only`: comma-separated EFFIS ids (the pilot of D-083).
+
+    Writes outputs/tables/forefire_ensemble_passes.csv, forefire_ensemble_arrival.csv (per run) and
+    outputs/metrics/forefire_ensemble_runs.json. Scores: `forefire-ensemble-score`.
+    """
+    import json
+    import shutil
+
+    import geopandas as gpd
+    import pandas as pd
+
+    from chehili.spread import ensemble as ens
+    from chehili.spread import simulate as sim
+
+    cfg, rep = load_config("spread")["forefire"], get_settings().outputs_dir
+    e = cfg["ensemble"]
+    fires = gpd.read_parquet(_interim("progression_fires.parquet"))
+    fires = fires[(fires["role"] == "calibration") & fires["tier"].isin(e["tiers"])]
+    if only:
+        wanted = [x.strip() for x in only.split(",") if x.strip()]
+        missing = sorted(set(wanted) - set(fires["effis_id"].astype(str)))
+        if missing:
+            raise ValueError(f"not calibration fires of tiers {e['tiers']}: {missing}")
+        fires = fires[fires["effis_id"].astype(str).isin(wanted)]
+    sim.refuse_test_fires(fires)
+    factor_by_year = json.loads((rep / "metrics" / "forefire_calibration.json").read_text(encoding="utf-8"))[
+        "factor_by_year"]
+
+    def factors(fire) -> list[float]:
+        y = str(pd.Timestamp(fire["first_seen_utc"]).year)
+        if y not in factor_by_year:  # never borrowed from another year
+            raise ValueError(f"fire {fire['effis_id']}: no held-out D-072 factor for {y}")
+        k = float(factor_by_year[y])
+        return [k] + ([1.0] if fire["tier"] in e["factor_1_tiers"] and k != 1.0 else [])
+
+    members = ["era5", *ens.offsets_deg(e["directions"]).tolist()]
+    main = next(iter(cfg["fuels"]))
+    fuels = {main: [cfg["fuels"][main][0]]}
+    parts = _data("spread", "forefire", "ensemble")
+    if not resume and parts.exists():
+        shutil.rmtree(parts)
+    table, arrival, _, info = _forefire_simulate(fires, fuels, factors, parts, keep_shapes=False, members=members)
+    for d in ("tables", "metrics"):
+        (rep / d).mkdir(parents=True, exist_ok=True)
+    table.round(4).to_csv(rep / "tables" / "forefire_ensemble_passes.csv", index=False)
+    arrival.round(4).to_csv(rep / "tables" / "forefire_ensemble_arrival.csv", index=False)
+    control = _ensemble_control(table, factor_by_year, fires, rep / "tables" / "forefire_calibration_passes.csv")
+    (rep / "metrics" / "forefire_ensemble_runs.json").write_text(json.dumps(
+        {"rule": "D-083", "fuels": fuels, "members": members, "factor_by_year": factor_by_year,
+         "factor_1_tiers": e["factor_1_tiers"], "only": only or None, "control": control, "fires": info},
+        indent=2, default=str), encoding="utf-8")
+    log.info("ensemble: %d fires, %d failed runs; control (ERA5-Land member against D-072): %s", len(info),
+             sum(len(x.get("failed", [])) for x in info), control)
+
+
+
+@app.command("forefire-ensemble-score")
+def forefire_ensemble_score() -> None:
+    """Scores of the wind ensemble (D-083), from files only (`forefire-ensemble` parts): burn probability of each
+    weighting (prior of the other years' axis offsets, uniform, and the prior with moved windows) against no spread,
+    the circle and the single ERA5-Land run, Brier sums per fire, reliability and arrival spread, with the fixed
+    answers per tier and rate factor and the sensitivity of each verdict (W5). Refuses to score if the control of
+    `forefire-ensemble` did not pass on every fire scored.
+
+    Writes outputs/tables/forefire_ensemble_scores.csv, forefire_ensemble_reliability.csv,
+    forefire_ensemble_coverage.csv and outputs/metrics/forefire_ensemble.json.
+    """
+    import json
+    import pickle
+
+    import geopandas as gpd
+    import numpy as np
+    import pandas as pd
+    import shapely
+
+    from chehili.spread import ensemble as ens
+    from chehili.spread import simulate as sim
+
+    cfg, rep = load_config("spread")["forefire"], get_settings().outputs_dir
+    e = cfg["ensemble"]
+    runs = json.loads((rep / "metrics" / "forefire_ensemble_runs.json").read_text(encoding="utf-8"))
+    if not runs["control"]["passed"]:
+        raise RuntimeError(f"the control of D-083 did not pass, no score is read: {runs['control']}")
+    factor_by_year = runs["factor_by_year"]
+    fires = gpd.read_parquet(_interim("progression_fires.parquet"))
+    fires = fires[(fires["role"] == "calibration") & fires["tier"].isin(e["tiers"])]
+    sim.refuse_test_fires(fires)
+    tier = {str(f["effis_id"]): f["tier"] for _, f in fires.iterrows()}
+    year = {str(f["effis_id"]): str(pd.Timestamp(f["first_seen_utc"]).year) for _, f in fires.iterrows()}
+    parts = _data("spread", "forefire", "ensemble")
+    loaded = {}
+    for fid in tier:
+        if (parts / f"{fid}.pkl").exists() and (parts / f"{fid}.npz").exists():
+            with open(parts / f"{fid}.pkl", "rb") as fh:
+                f_rows, _, f_info = pickle.load(fh)[:3]
+            loaded[fid] = (pd.DataFrame(f_rows), f_info)
+    controlled = set(map(str, runs["control"].get("checked_fires", []))) or None
+    if controlled is not None and set(loaded) - controlled:
+        raise RuntimeError(f"fires not covered by the control: {sorted(set(loaded) - controlled)}")
+    offsets = ens.offsets_deg(e["directions"])
+    # prior inputs and circle rates from the tier A fires (each used only for the other years' fires)
+    delta, rate = {}, {}
+    for fid, (rows, info) in loaded.items():
+        if tier[fid] != "A" or "era5_mean_direction" not in info:
+            continue
+        delta[fid] = ens.signed_angle(np.array(info["era5_mean_direction"]), np.array(info["observed_axis"]))
+        ns = rows[(rows["fuel"] == "no_spread") & (rows["overpass"] != "effis_outline")]
+        rate[fid] = ens.circle_rate(ns["hours"], ns["observed_ha"], float(ns["simulated_ha"].iloc[0]),
+                                    e["circle_max_h"])
+    widths = {"prior": e["prior_half_width_deg"],
+              **{f"prior_hw{w:g}": w for w in e["sensitivity"]["prior_half_width_deg"]}}
+    scars = gpd.read_file(_data("scars", "scars_s2.gpkg"))
+    scars = scars[~scars["flags"].astype(bool)].to_crs(fires.crs)
+    scar_of = {str(i): g.buffer(0) for i, g in zip(scars["effis_id"], scars.geometry, strict=True)}
+    bands, width = cfg["score_bands_h"], e["reliability_bin"]
+    rows_all, cover_all, hists, zeros, skipped, by_year = [], [], {}, {}, [], {}
+    for fid, (rows, _info) in loaded.items():
+        others = [f for f in delta if year[f] != year[fid]]
+        if not others or not np.isfinite([rate[f] for f in others]).any():  # never a prior or circle made of nothing
+            raise ValueError(f"fire {fid}: no tier A fire of another year for the prior and the circle")
+        weights = {name: ens.prior_weights([delta[f] for f in others], offsets, w) for name, w in widths.items()}
+        weights["uniform"] = ens.uniform_weights(len(offsets))
+        circle = float(np.nanmedian([rate[f] for f in others]))
+        by_year[year[fid]] = {"prior_weights": weights["prior"].round(4).tolist(), "circle_rate_m_h": round(circle, 2),
+                              "tier_a_fires_of_other_years": len(others)}
+        d = dict(np.load(parts / f"{fid}.npz"))
+        r = rows[(rows["fuel"] != "no_spread") & (rows["overpass"] != "effis_outline")]
+        edge = {(float(k), str(w), int(o)): bool(x) for k, w, o, x in
+                zip(r["rate_factor"], r["wind"], r["overpass"], r["reached_edge"], strict=True)}
+        scar = None if fid not in scar_of else shapely.contains_xy(scar_of[fid], d["points"][:, 0],
+                                                                   d["points"][:, 1])
+        s_rows, rel, cover = ens.score_fire(d, edge, weights, offsets, circle, scar, bands, e["edge_weight_share"],
+                                            tuple(e["arrival_quantiles"]), width)
+        ran = {x["factor"] for x in s_rows}
+        for k in sorted(set(d["rate_factor"].tolist()) - ran):
+            skipped.append({"effis_id": fid, "factor": k, "why": "a member failed"})
+
+        def kind(k: float, fid=fid) -> str:
+            return "held_out" if np.isclose(k, float(factor_by_year[year[fid]])) else "factor_1"
+        rows_all += [{"effis_id": fid, "tier": tier[fid], "year": year[fid], "factor_kind": kind(x["factor"]), **x}
+                     for x in s_rows]
+        cover_all += [{"effis_id": fid, "tier": tier[fid], "factor_kind": kind(x["factor"]), **x} for x in cover]
+        for (k, name, label), (h, zero) in rel.items():
+            hists.setdefault((tier[fid], kind(k), name), {}).setdefault(label, []).append(h)
+            zeros.setdefault((tier[fid], kind(k), name), {}).setdefault(label, []).append(zero)
+    scores = pd.DataFrame(rows_all)
+    pass_labels = [f"band_{int(lo)}" for lo, _ in bands]
+    end_labels = ["effis_outline", "scar"]
+    limits = [e["ece_limit"], *e["sensitivity"]["ece_limit"]]
+    result, rel_tables = {}, []
+    for (tr, kd), g in scores.groupby(["tier", "factor_kind"]):
+        for name in [*widths, "uniform"]:
+            for max_edge in [cfg["max_edge_share"], *e["sensitivity"]["max_edge_share"]]:
+                a = ens.answers(g, hists.get((tr, kd, name), {}), name, pass_labels, end_labels, max_edge, limits,
+                                width)
+                z = zeros.get((tr, kd, name), {})
+                result[f"{tr}|{kd}|{name}|edge{max_edge:g}"] = {
+                    **a["answers"], "by_label": {lb: {"against": v["against"], "ece": v["ece"],
+                                                      "zero_burned_share_mean": float(np.nanmean(z[lb]))
+                                                      if lb in z and np.isfinite(z[lb]).any() else None}
+                                                 for lb, v in a["by_label"].items()}}
+                if max_edge == cfg["max_edge_share"]:
+                    rel_tables += [v["reliability"].assign(tier=tr, factor_kind=kd, forecast=name, band=lb)
+                                   for lb, v in a["by_label"].items()]
+    main = f"A|held_out|prior|edge{cfg['max_edge_share']:g}"
+    fragile = {}
+    if main in result:
+        m = result[main]
+        variants = [k for k in result if k.startswith("A|held_out|prior")] + [
+            f"A|held_out|{n}|edge{cfg['max_edge_share']:g}" for n in widths if n != "prior"]
+        for q in ("beats_no_spread", "beats_circle", "beats_era5_run"):
+            got = {result[v][q] for v in set(variants) if v in result} | {m[q]}
+            fragile[q] = len(got - {None}) > 1
+        fragile["reliable"] = len(set(m["reliable"].values()) - {None}) > 1 or any(
+            result[v]["reliable"][str(e["ece_limit"])] != m["reliable"][str(e["ece_limit"])]
+            for v in set(variants) if v in result)
+    for d_ in ("tables", "metrics"):
+        (rep / d_).mkdir(parents=True, exist_ok=True)
+    scores.round(4).to_csv(rep / "tables" / "forefire_ensemble_scores.csv", index=False)
+    if rel_tables:
+        pd.concat(rel_tables, ignore_index=True).round(4).to_csv(rep / "tables" / "forefire_ensemble_reliability.csv",
+                                                                 index=False)
+    pd.DataFrame(cover_all).round(4).to_csv(rep / "tables" / "forefire_ensemble_coverage.csv", index=False)
+    (rep / "metrics" / "forefire_ensemble.json").write_text(json.dumps(
+        {"rule": "D-083", "main": main, "main_answers": result.get(main), "fragile": fragile,
+         "fires_scored": sorted(loaded), "skipped": skipped, "prior_and_circle_by_year": by_year, "results": result},
+        indent=2, default=lambda o: o.item() if isinstance(o, np.generic) else str(o)), encoding="utf-8")
+    log.info("ensemble scores (%s): %s; fragile: %s", main,
+             json.dumps({k: v for k, v in (result.get(main) or {}).items() if k != "by_label"}, default=str), fragile)
+
+def _ensemble_control(table, factor_by_year: dict, fires, calibration_csv) -> dict:
+    """D-083 control: the ERA5-Land member at the held-out factor gives the same area (within the 4 decimals of the
+    CSV, in ha) and edge flag as the D-072 held-out run at every pass of every fire both have."""
+    import numpy as np
+    import pandas as pd
+
+    year = {str(f["effis_id"]): str(pd.Timestamp(f["first_seen_utc"]).year) for _, f in fires.iterrows()}
+    t = table[(table["fuel"] != "no_spread") & (table["wind"] == "era5")].copy()
+    t["effis_id"] = t["effis_id"].astype(str)
+    t = t[np.isclose(t["rate_factor"].astype(float), t["effis_id"].map(year).map(factor_by_year).astype(float))]
+    cal = pd.read_csv(calibration_csv)
+    cal = cal[cal["fuel"] != "no_spread"].assign(effis_id=lambda x: x["effis_id"].astype(str))
+    t, cal = (x.assign(overpass=x["overpass"].astype(str), rate_factor=x["rate_factor"].astype(float).round(4))
+              for x in (t, cal))
+    j = t.merge(cal, on=["effis_id", "fuel", "live_moisture", "rate_factor", "overpass"], suffixes=("", "_d072"))
+    if not len(j):
+        return {"passed": False, "passes": 0, "why": "no common pass with the D-072 runs"}
+    area = (j["simulated_ha"].round(4) - j["simulated_ha_d072"]).abs()
+    edge = j["reached_edge"].astype(bool) != j["reached_edge_d072"].astype(bool)
+    missing = sorted(set(t["effis_id"]) - set(j["effis_id"]))
+    passed = bool((area <= 1e-3).all() and not edge.any() and not missing and len(j) == len(t))
+    return {"passed": passed, "fires": int(j["effis_id"].nunique()), "passes": len(j),
+            "max_area_difference_ha": float(area.max()), "edge_flag_differences": int(edge.sum()),
+            "fires_not_in_d072": missing, "checked_fires": sorted(set(j["effis_id"]))}
+
+def _forefire_simulate(fires, fuels: dict, factors, parts, keep_shapes: bool,
+                       wind_axis: bool = False, members: list | None = None) -> tuple:
     """Runs of `fires` with every fuel and live moisture of `fuels` and every rate factor of `factors` (D-072), each run
     in a fresh process (`forefire.workers` side by side); the inputs of the next fire are fetched while the runs of the
     one before go on. With `parts` (a folder), each fire is saved there when done and skipped next time.
     Returns (pass table, arrival table, shapes, fire info). The table holds the no-spread reference (D-067).
-    With `wind_axis` (diagnostic of D-080, never a model input), every hour's wind blows along the observed axis."""
+    With `wind_axis` (diagnostic of D-080, never a model input), every hour's wind blows along the observed axis.
+    `factors`: a list, or a function of the fire row giving its list. With `members` (ensemble of D-083): each run
+    also has a wind member, "era5" (the hourly ERA5-Land wind as it is) or an offset in degrees from the fire's
+    ERA5-Land mean direction (every hour keeps its speed and blows that one way); the rows get a `wind` column
+    and, with `parts`, each fire's arrival times (hours, one row per run) are saved in `<fid>.npz` for
+    `forefire-ensemble-score`."""
     import pickle
     from concurrent.futures import ThreadPoolExecutor
 
@@ -844,6 +1072,7 @@ def _forefire_simulate(fires, fuels: dict, factors: list[float], parts, keep_sha
 
     from chehili.danger import weather as wx
     from chehili.data import gee
+    from chehili.spread import ensemble as ens
     from chehili.spread import fuels as fu
     from chehili.spread import simulate as sim
 
@@ -874,19 +1103,23 @@ def _forefire_simulate(fires, fuels: dict, factors: list[float], parts, keep_sha
         """Read the runs of one fire, score them and keep (and save) the result."""
         fid, seen, passes, start, inner, t_end = p["fid"], p["seen"], p["passes"], p["start"], p["inner"], p["t_end"]
         f_rows, f_arr, f_shapes, failed = list(p["rows"]), list(p["arrival"]), [], []
-        for (name, live, k), job in zip(p["runs"], p["jobs"], strict=True):
+        arrival_h = np.full((len(p["runs"]), len(p["points"])), np.nan, np.float32)  # failed runs stay NaN
+        for r_i, ((name, live, k, member), job) in enumerate(zip(p["runs"], p["jobs"], strict=True)):
+            tag = {} if members is None else {"wind": str(member)}
             try:
                 res = job.result()
             except Exception as e:  # one failed run is reported, not hidden, and does not stop the others
-                log.error("fire %s (fuel %s, live moisture %s, rate factor %s) failed: %s", fid, name, live, k, e)
-                failed.append({"fuel": name, "live_moisture": live, "rate_factor": k, "error": str(e)})
+                log.error("fire %s (fuel %s, live moisture %s, rate factor %s%s) failed: %s", fid, name, live, k,
+                          f", wind {member}" if members is not None else "", e)
+                failed.append({"fuel": name, "live_moisture": live, "rate_factor": k, **tag, "error": str(e)})
                 continue
+            arrival_h[r_i] = res["arrival_s"] / 3600
             out = res["passes"]
             previous, previous_ha = start, start.area / 1e4
             for k_pass, o in enumerate(out, start=1):
                 simulated, observed = shapely.from_wkt(o["wkt"]), seen[k_pass]
                 dt = (passes["time"].iloc[k_pass] - passes["time"].iloc[k_pass - 1]).total_seconds() / 3600
-                f_rows.append({"effis_id": fid, "fuel": name, "live_moisture": live, "rate_factor": k,
+                f_rows.append({"effis_id": fid, "fuel": name, "live_moisture": live, "rate_factor": k, **tag,
                                "overpass": k_pass, "time_utc": passes["time"].iloc[k_pass], "hours": o["t"] / 3600,
                                "satellite": passes["satellite"].iloc[k_pass], "interval_h": dt,
                                "observed_ha": observed.area / 1e4, "simulated_ha": simulated.area / 1e4,
@@ -899,12 +1132,12 @@ def _forefire_simulate(fires, fuels: dict, factors: list[float], parts, keep_sha
                     f_shapes.append({"effis_id": fid, "fuel": name, "overpass": k_pass, "kind": "simulated",
                                      "geometry": simulated})
             last = shapely.from_wkt(out[-1]["wkt"])
-            f_rows.append({"effis_id": fid, "fuel": name, "live_moisture": live, "rate_factor": k,
+            f_rows.append({"effis_id": fid, "fuel": name, "live_moisture": live, "rate_factor": k, **tag,
                            "overpass": "effis_outline", "time_utc": passes["time"].iloc[-1],
                            "hours": out[-1]["t"] / 3600, "observed_ha": p["outline"].area / 1e4,
                            "simulated_ha": last.area / 1e4, "reached_edge": not inner.contains(last),
                            **sim.pass_scores(last, p["outline"], start, start.area / 1e4)})
-            f_arr.append({"effis_id": fid, "fuel": name, "live_moisture": live, "rate_factor": k,
+            f_arr.append({"effis_id": fid, "fuel": name, "live_moisture": live, "rate_factor": k, **tag,
                           **sim.arrival_scores(res["arrival_s"] / 3600, *p["window"], t_end)})
         if keep_shapes:
             f_shapes += [{"effis_id": fid, "fuel": None, "overpass": k_pass, "kind": "observed",
@@ -913,6 +1146,15 @@ def _forefire_simulate(fires, fuels: dict, factors: list[float], parts, keep_sha
                          {"effis_id": fid, "fuel": None, "overpass": -1, "kind": "effis_outline",
                           "geometry": p["outline"]}]
         f_info = {**p["info"], "failed": failed}
+        if parts is not None and members is not None:  # written before the pickle: a fire with a pickle has both
+            np.savez_compressed(
+                parts / f"{fid}.npz", arrival_h=arrival_h, points=p["points"],
+                rate_factor=np.array([r[2] for r in p["runs"]], float),
+                wind=np.array([str(r[3]) for r in p["runs"]]), first=p["window"][0], last=p["window"][1],
+                known=p["window"][2], inner=shapely.contains_xy(inner, p["points"][:, 0], p["points"][:, 1]),
+                start=shapely.contains_xy(start, p["points"][:, 0], p["points"][:, 1]),
+                outline=shapely.contains_xy(p["outline"], p["points"][:, 0], p["points"][:, 1]),
+                pass_h=p["pass_h"], start_centroid=np.array(start.centroid.coords[0]), start_m2=start.area)
         if parts is not None:
             with open(parts / f"{fid}.pkl", "wb") as fh:  # shapes kept only when asked (older parts have 3 items)
                 pickle.dump((f_rows, f_arr, f_info, *([f_shapes] if keep_shapes else [])), fh)
@@ -1011,6 +1253,12 @@ def _forefire_simulate(fires, fuels: dict, factors: list[float], parts, keep_sha
             axis = sim.observed_axis(seen[0].convex_hull, fire.geometry) if wind_axis else None
             if axis is not None:  # D-080 diagnostic: same speeds, along the observed axis
                 hours["u"], hours["v"] = sim.wind_along(hours["u"], hours["v"], axis)
+            ens_info = {}
+            if members is not None:  # D-083: the ERA5-Land mean direction from the first to the last pass (as D-080)
+                window_h = ((hw["time"] >= t0) & (hw["time"] <= passes["time"].iloc[-1])).to_numpy()
+                mean_dir = ens.mean_direction(hw["u10"].to_numpy()[window_h], hw["v10"].to_numpy()[window_h])
+                ens_info = {"era5_mean_direction": mean_dir.tolist(),
+                            "observed_axis": sim.observed_axis(seen[0].convex_hull, fire.geometry).tolist()}
             # share of the EFFIS outline on land the land-cover map calls unburnable (cell centres)
             yy, xx = np.mgrid[0:ny, 0:nx]
             inside = shapely.contains_xy(fire.geometry, w + (xx + 0.5) * res, s + (yy + 0.5) * res)
@@ -1048,17 +1296,22 @@ def _forefire_simulate(fires, fuels: dict, factors: list[float], parts, keep_sha
             start_h = np.where(shapely.contains_xy(start, points[:, 0], points[:, 1]), 0.0, np.inf)
             f_arr = [{"effis_id": fid, "fuel": "no_spread", "live_moisture": "none", "rate_factor": np.nan,
                       **sim.arrival_scores(start_h, *window, t_end)}]
-            runs = [(name, live, k) for name in fuel_runs for live in fuels[name] for k in factors]
+            fire_factors = factors(fire) if callable(factors) else factors
+            runs = [(name, live, k, member) for name in fuel_runs for live in fuels[name] for k in fire_factors
+                    for member in (members or [None])]
             wind = {name: sim.wind_grid(m, [fu.wind_factor(c, cfg["wind"]) for c in codes])
                     for name, (codes, m) in fuel_runs.items()}
             jobs = []  # the runs of a fire side by side, each in its own process; read in order in `finish`
-            for name, live, k in runs:
+            for name, live, k, member in runs:
                 codes, models = fuel_runs[name]
+                uv = {}
+                if member is not None and member != "era5":  # D-083: one steady direction, the hourly speeds
+                    uv["u"], uv["v"] = sim.wind_along(hours["u"], hours["v"], ens.rotate(mean_dir, float(member)))
                 table_text, where = tables_of(codes, live, k)
                 case = {"params": params, "fuel_table": table_text, "west": w, "south": s, "res": res,
                         "altitude": alt, "burnable": burnable, "models": models,
                         "wind_factor": wind[name], "start_nodes": sim.front_nodes(seen[0], cfg["perimeterResolution"]),
-                        "hours": {**hours, "fuel": sim.hourly_fuel_index(moisture, list(codes), where)},
+                        "hours": {**hours, **uv, "fuel": sim.hourly_fuel_index(moisture, list(codes), where)},
                         "times": [(t - t0).total_seconds() for t in passes["time"].iloc[1:]],
                         "arrival_xy": points}
                 jobs.append(ex.submit(sim.run_isolated, case))
@@ -1079,11 +1332,12 @@ def _forefire_simulate(fires, fuels: dict, factors: list[float], parts, keep_sha
                       "dead_moisture_min": float(moisture[during].min()),
                       "dead_moisture_max": float(moisture[during].max()),
                       "wind_10m_mean_ms": float(np.hypot(hw["u10"], hw["v10"])[during].mean()),
-                      **({"wind_along_axis": axis.tolist()} if axis is not None else {})}
+                      **({"wind_along_axis": axis.tolist()} if axis is not None else {}), **ens_info}
             if pending is not None:
                 finish(pending)  # the runs of the fire before, while this fire's runs go on
             pending = {"fid": fid, "seen": seen, "passes": passes, "start": start, "inner": inner, "t_end": t_end,
                        "outline": fire.geometry, "window": window, "rows": f_rows, "arrival": f_arr,
+                       "points": points, "pass_h": pass_h,
                        "runs": runs, "jobs": jobs, "info": f_info}
         if pending is not None:
             finish(pending)
