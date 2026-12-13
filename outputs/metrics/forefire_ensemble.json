@@ -1,5 +1,7 @@
 {
   "rule": "D-083",
+  "scale": "point",
+  "pixel_m": null,
   "main": "A|held_out|prior|edge0.1",
   "main_answers": {
     "beats_no_spread": false,
@@ -262,6 +264,275 @@
     "beats_circle": false,
     "beats_era5_run": false,
     "reliable": false
+  },
+  "single_run_jaccard_d072_q2": {
+    "A|factor_1": {
+      "edge0.1": {
+        "beats": false,
+        "by_band": {
+          "band_0": {
+            "fires": 34,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.2647058823529412
+          },
+          "band_9": {
+            "fires": 39,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.38461538461538464
+          },
+          "band_15": {
+            "fires": 43,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.37209302325581395
+          },
+          "band_27": {
+            "fires": 45,
+            "edge_share": 0.022222222222222223,
+            "comparable": true,
+            "better_share": 0.3333333333333333
+          }
+        }
+      },
+      "edge0.05": {
+        "beats": false,
+        "by_band": {
+          "band_0": {
+            "fires": 34,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.2647058823529412
+          },
+          "band_9": {
+            "fires": 39,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.38461538461538464
+          },
+          "band_15": {
+            "fires": 43,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.37209302325581395
+          },
+          "band_27": {
+            "fires": 45,
+            "edge_share": 0.022222222222222223,
+            "comparable": true,
+            "better_share": 0.3333333333333333
+          }
+        }
+      },
+      "edge0.2": {
+        "beats": false,
+        "by_band": {
+          "band_0": {
+            "fires": 34,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.2647058823529412
+          },
+          "band_9": {
+            "fires": 39,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.38461538461538464
+          },
+          "band_15": {
+            "fires": 43,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.37209302325581395
+          },
+          "band_27": {
+            "fires": 45,
+            "edge_share": 0.022222222222222223,
+            "comparable": true,
+            "better_share": 0.3333333333333333
+          }
+        }
+      }
+    },
+    "A|held_out": {
+      "edge0.1": {
+        "beats": false,
+        "by_band": {
+          "band_0": {
+            "fires": 34,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.29411764705882354
+          },
+          "band_9": {
+            "fires": 39,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.5641025641025641
+          },
+          "band_15": {
+            "fires": 43,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.7209302325581395
+          },
+          "band_27": {
+            "fires": 45,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.8
+          }
+        }
+      },
+      "edge0.05": {
+        "beats": false,
+        "by_band": {
+          "band_0": {
+            "fires": 34,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.29411764705882354
+          },
+          "band_9": {
+            "fires": 39,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.5641025641025641
+          },
+          "band_15": {
+            "fires": 43,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.7209302325581395
+          },
+          "band_27": {
+            "fires": 45,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.8
+          }
+        }
+      },
+      "edge0.2": {
+        "beats": false,
+        "by_band": {
+          "band_0": {
+            "fires": 34,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.29411764705882354
+          },
+          "band_9": {
+            "fires": 39,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.5641025641025641
+          },
+          "band_15": {
+            "fires": 43,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.7209302325581395
+          },
+          "band_27": {
+            "fires": 45,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.8
+          }
+        }
+      }
+    },
+    "B|held_out": {
+      "edge0.1": {
+        "beats": false,
+        "by_band": {
+          "band_0": {
+            "fires": 34,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.38235294117647056
+          },
+          "band_9": {
+            "fires": 41,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.43902439024390244
+          },
+          "band_15": {
+            "fires": 34,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.6470588235294118
+          },
+          "band_27": {
+            "fires": 30,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.6333333333333333
+          }
+        }
+      },
+      "edge0.05": {
+        "beats": false,
+        "by_band": {
+          "band_0": {
+            "fires": 34,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.38235294117647056
+          },
+          "band_9": {
+            "fires": 41,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.43902439024390244
+          },
+          "band_15": {
+            "fires": 34,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.6470588235294118
+          },
+          "band_27": {
+            "fires": 30,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.6333333333333333
+          }
+        }
+      },
+      "edge0.2": {
+        "beats": false,
+        "by_band": {
+          "band_0": {
+            "fires": 34,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.38235294117647056
+          },
+          "band_9": {
+            "fires": 41,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.43902439024390244
+          },
+          "band_15": {
+            "fires": 34,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.6470588235294118
+          },
+          "band_27": {
+            "fires": 30,
+            "edge_share": 0.0,
+            "comparable": true,
+            "better_share": 0.6333333333333333
+          }
+        }
+      }
+    }
   },
   "fires_scored": [
     "10172",

@@ -1,0 +1,1377 @@
+{
+  "rule": "D-085",
+  "fuels": {
+    "map": [
+      "L2"
+    ]
+  },
+  "members": [
+    "era5",
+    0.0,
+    30.0,
+    60.0,
+    90.0,
+    120.0,
+    150.0,
+    180.0,
+    210.0,
+    240.0,
+    270.0,
+    300.0,
+    330.0
+  ],
+  "factor_by_year": {
+    "2016": 0.18,
+    "2017": 0.18,
+    "2019": 0.18,
+    "2020": 0.18,
+    "2021": 0.18,
+    "2022": 0.18,
+    "2023": 0.18,
+    "2025": 0.18
+  },
+  "factor_all_tier_a": 0.18,
+  "factor_1_tiers": [
+    "A"
+  ],
+  "only": null,
+  "control": {
+    "passed": null,
+    "why": "2026 has no D-072 run (D-085)"
+  },
+  "fires": [
+    {
+      "effis_id": "561415",
+      "fuel_class_shares_of_burnable": {
+        "broadleaf_forest": 0.007408317543073826,
+        "conifer_forest": 0.0032450072139288658,
+        "grass_steppe": 0.013273904191139085,
+        "mixed_forest": 0.0018975819240536274,
+        "orchard": 0.030088524787077922,
+        "scrub": 0.042203890799409685,
+        "stubble": 0.9007861279838547,
+        "wetland": 0.0010966455574622559
+      },
+      "sparse_share_of_burnable": 0.013159288225685255,
+      "first_pass_utc": "2026-07-14 11:57:00+00:00",
+      "start_pass": 0,
+      "domain_cells": [
+        1500,
+        1485
+      ],
+      "cgls_year": 2019,
+      "regime": "A",
+      "rain_mm_range": [
+        460.07672119140625,
+        555.514892578125
+      ],
+      "fuel_model_shares_of_burnable": {
+        "map": {
+          "GR2": 0.9308746527709326,
+          "GR4": 0.013273904191139085,
+          "GR7": 0.0010966455574622559,
+          "SH7": 0.054380690969224696,
+          "TU1": 0.00036998033648496674,
+          "TU5": 4.1261747563379194e-06
+        }
+      },
+      "unburnable_share": 0.020786980920314252,
+      "landcover_year": 2022,
+      "outline_unburnable_share": 0.00053156146179402,
+      "burnable_with_srtm_terrain": 0.0015156815271614623,
+      "weather_cell_lonlat": [
+        9.6,
+        36.7
+      ],
+      "ffmc_start": 97.82462340634967,
+      "dead_moisture_min": 0.021388515339486543,
+      "dead_moisture_max": 0.0884363969044668,
+      "wind_10m_mean_ms": 1.747243651865469,
+      "era5_mean_direction": [
+        0.9800517859887171,
+        0.19874228734802774
+      ],
+      "observed_axis": [
+        -0.8993846520862977,
+        -0.4371581494054631
+      ],
+      "failed": []
+    },
+    {
+      "effis_id": "562356",
+      "fuel_class_shares_of_burnable": {
+        "broadleaf_forest": 0.002624792601419571,
+        "conifer_forest": 0.009084068566045893,
+        "grass_steppe": 0.05409874600404548,
+        "mixed_forest": 0.003293882660425837,
+        "orchard": 0.010956833162802031,
+        "scrub": 0.18772166025437453,
+        "stubble": 0.7314108346178688,
+        "wetland": 0.000809182133017854
+      },
+      "sparse_share_of_burnable": 0.05404975675117026,
+      "first_pass_utc": "2026-07-14 11:57:00+00:00",
+      "start_pass": 0,
+      "domain_cells": [
+        1546,
+        1541
+      ],
+      "cgls_year": 2019,
+      "regime": "A",
+      "rain_mm_range": [
+        462.46002197265625,
+        614.4569702148438
+      ],
+      "fuel_model_shares_of_burnable": {
+        "map": {
+          "GR2": 0.7423676677806709,
+          "GR4": 0.05409874600404548,
+          "GR7": 0.000809182133017854,
+          "SH7": 0.20235612522512494,
+          "TU1": 0.000316281492247021,
+          "TU5": 5.199736489387166e-05
+        }
+      },
+      "unburnable_share": 0.023230912203144244,
+      "landcover_year": 2022,
+      "outline_unburnable_share": 0.0014998421218819073,
+      "burnable_with_srtm_terrain": 0.0006278359513218718,
+      "weather_cell_lonlat": [
+        8.6,
+        36.1
+      ],
+      "ffmc_start": 99.63042490680031,
+      "dead_moisture_min": 0.012128147470542739,
+      "dead_moisture_max": 0.06341033064786004,
+      "wind_10m_mean_ms": 2.0440505229178956,
+      "era5_mean_direction": [
+        0.7887937042672496,
+        -0.6146580285885402
+      ],
+      "observed_axis": [
+        -0.8514080524776566,
+        -0.5245038876654816
+      ],
+      "failed": []
+    },
+    {
+      "effis_id": "562254",
+      "fuel_class_shares_of_burnable": {
+        "broadleaf_forest": 0.026459491750048497,
+        "conifer_forest": 0.006378959314984798,
+        "grass_steppe": 0.00038117839874251923,
+        "mixed_forest": 0.0008348758745347448,
+        "orchard": 0.023773113189588437,
+        "scrub": 0.019124640350702257,
+        "stubble": 0.9229670636481809,
+        "wetland": 8.067747321779836e-05
+      },
+      "sparse_share_of_burnable": 0.0003730200025744272,
+      "first_pass_utc": "2026-07-20 11:26:00+00:00",
+      "start_pass": 0,
+      "domain_cells": [
+        1518,
+        1459
+      ],
+      "cgls_year": 2019,
+      "regime": "A",
+      "rain_mm_range": [
+        555.514892578125,
+        750.9208374023438
+      ],
+      "fuel_model_shares_of_burnable": {
+        "map": {
+          "GR2": 0.9467401768377693,
+          "GR4": 0.00038117839874251923,
+          "GR7": 8.067747321779836e-05,
+          "SH5": 0.014242293488330775,
+          "SH7": 0.037621990684924556,
+          "TU1": 0.0009282441862362418,
+          "TU5": 5.438930778727979e-06
+        }
+      },
+      "unburnable_share": 0.0038135023086002017,
+      "landcover_year": 2022,
+      "outline_unburnable_share": 0.0,
+      "burnable_with_srtm_terrain": 0.000263788142768307,
+      "weather_cell_lonlat": [
+        9.4,
+        36.9
+      ],
+      "ffmc_start": 99.14046997750012,
+      "dead_moisture_min": 0.017086467003539763,
+      "dead_moisture_max": 0.08014010713095152,
+      "wind_10m_mean_ms": 1.7033425688749184,
+      "era5_mean_direction": [
+        0.17932396100178502,
+        -0.9837900777150734
+      ],
+      "observed_axis": [
+        -0.9002167608422956,
+        -0.43544205527096846
+      ],
+      "failed": []
+    },
+    {
+      "effis_id": "562345",
+      "fuel_class_shares_of_burnable": {
+        "broadleaf_forest": 0.49036007750615235,
+        "conifer_forest": 0.07108838507361948,
+        "grass_steppe": 0.0018480704987467816,
+        "mixed_forest": 0.009113798294409623,
+        "orchard": 0.08387699500608597,
+        "scrub": 0.03782122015311636,
+        "stubble": 0.28348519837252245,
+        "wetland": 0.022406255095346977
+      },
+      "sparse_share_of_burnable": 0.0018480704987467816,
+      "first_pass_utc": "2026-07-20 13:07:00+00:00",
+      "start_pass": 0,
+      "domain_cells": [
+        1671,
+        1676
+      ],
+      "cgls_year": 2019,
+      "regime": "A",
+      "rain_mm_range": [
+        822.2506103515625,
+        1213.1329345703125
+      ],
+      "fuel_model_shares_of_burnable": {
+        "map": {
+          "GR2": 0.3673621933786084,
+          "GR4": 0.0018480704987467816,
+          "GR7": 0.022406255095346977,
+          "SH5": 0.03782122015311636,
+          "SH7": 0.22266571490325002,
+          "TU1": 0.34514837650395686,
+          "TU5": 0.002748169466974568
+        }
+      },
+      "unburnable_share": 0.24667177986400038,
+      "landcover_year": 2022,
+      "outline_unburnable_share": 8.479247042862594e-05,
+      "burnable_with_srtm_terrain": 0.014669859434781454,
+      "weather_cell_lonlat": [
+        9.1,
+        37.1
+      ],
+      "ffmc_start": 96.91100887440953,
+      "dead_moisture_min": 0.027915520655178373,
+      "dead_moisture_max": 0.10936194250178027,
+      "wind_10m_mean_ms": 2.4621622139676482,
+      "era5_mean_direction": [
+        0.9347154237731269,
+        0.3553970688689256
+      ],
+      "observed_axis": [
+        0.6517279265869296,
+        -0.7584528394743485
+      ],
+      "failed": []
+    },
+    {
+      "effis_id": "562253",
+      "fuel_class_shares_of_burnable": {
+        "broadleaf_forest": 0.02170702737305088,
+        "conifer_forest": 0.0044790403979759474,
+        "grass_steppe": 0.0006787259950875041,
+        "mixed_forest": 0.0009176973866293341,
+        "orchard": 0.029874573483309207,
+        "scrub": 0.017419321565337417,
+        "stubble": 0.9244200809983099,
+        "wetland": 0.0005035328002998363
+      },
+      "sparse_share_of_burnable": 0.0006700647584912599,
+      "first_pass_utc": "2026-07-21 01:27:00+00:00",
+      "start_pass": 0,
+      "domain_cells": [
+        1613,
+        1588
+      ],
+      "cgls_year": 2019,
+      "regime": "A",
+      "rain_mm_range": [
+        492.5664367675781,
+        620.0087890625
+      ],
+      "fuel_model_shares_of_burnable": {
+        "map": {
+          "GR2": 0.9542946544816191,
+          "GR4": 0.0006787259950875041,
+          "GR7": 0.0005035328002998363,
+          "SH7": 0.04268099917600145,
+          "TU1": 0.0018326389252507724,
+          "TU5": 9.448621741357366e-06
+        }
+      },
+      "unburnable_share": 0.008351148805127108,
+      "landcover_year": 2022,
+      "outline_unburnable_share": 0.0,
+      "burnable_with_srtm_terrain": 0.0015176848672055268,
+      "weather_cell_lonlat": [
+        9.9,
+        37.0
+      ],
+      "ffmc_start": 95.85642374042519,
+      "dead_moisture_min": 0.03342504116999715,
+      "dead_moisture_max": 0.2154626301687375,
+      "wind_10m_mean_ms": 2.6183240765914073,
+      "era5_mean_direction": [
+        0.9891868169648449,
+        0.1466609734829224
+      ],
+      "observed_axis": [
+        0.9236994011976399,
+        -0.3831180186667307
+      ],
+      "failed": []
+    },
+    {
+      "effis_id": "562384",
+      "fuel_class_shares_of_burnable": {
+        "broadleaf_forest": 0.5027068339806293,
+        "conifer_forest": 0.09065452868564507,
+        "grass_steppe": 0.0021335367032305863,
+        "mixed_forest": 0.009584422147351255,
+        "orchard": 0.04703808501556611,
+        "scrub": 0.021226183258532004,
+        "stubble": 0.325277593972264,
+        "wetland": 0.0013788162367816715
+      },
+      "sparse_share_of_burnable": 0.0021335367032305863,
+      "first_pass_utc": "2026-07-21 11:26:00+00:00",
+      "start_pass": 0,
+      "domain_cells": [
+        1691,
+        1827
+      ],
+      "cgls_year": 2019,
+      "regime": "A",
+      "rain_mm_range": [
+        868.952880859375,
+        1155.3717041015625
+      ],
+      "fuel_model_shares_of_burnable": {
+        "map": {
+          "GR2": 0.37231567898783013,
+          "GR4": 0.0021335367032305863,
+          "GR7": 0.0013788162367816715,
+          "SH5": 0.021226183258532004,
+          "SH7": 0.3402921770980602,
+          "TU1": 0.2604712516814631,
+          "TU5": 0.0021823560341022816
+        }
+      },
+      "unburnable_share": 0.01873177066390631,
+      "landcover_year": 2022,
+      "outline_unburnable_share": 3.279064810715984e-05,
+      "burnable_with_srtm_terrain": 0.00032425271788430216,
+      "weather_cell_lonlat": [
+        8.2,
+        36.7
+      ],
+      "ffmc_start": 99.60739479112034,
+      "dead_moisture_min": 0.012484102275519746,
+      "dead_moisture_max": 0.15367977720674347,
+      "wind_10m_mean_ms": 1.7068911216077933,
+      "era5_mean_direction": [
+        0.36274435518403203,
+        -0.9318886911976778
+      ],
+      "observed_axis": [
+        -0.6346940553235151,
+        -0.772763518896299
+      ],
+      "failed": []
+    },
+    {
+      "effis_id": "562337",
+      "skipped": "no ERA5-Land climate at the domain centre (599145.0, 4104375.0)"
+    },
+    {
+      "effis_id": "562357",
+      "fuel_class_shares_of_burnable": {
+        "broadleaf_forest": 0.03901866507226037,
+        "conifer_forest": 0.07078147297876415,
+        "grass_steppe": 0.049240128005459634,
+        "mixed_forest": 0.008555086913512769,
+        "orchard": 0.04058211934745098,
+        "scrub": 0.19395816646296213,
+        "stubble": 0.5974959567356243,
+        "wetland": 0.0003684044839657233
+      },
+      "sparse_share_of_burnable": 0.04921949332807904,
+      "first_pass_utc": "2026-07-22 01:08:00+00:00",
+      "start_pass": 0,
+      "domain_cells": [
+        1914,
+        2091
+      ],
+      "cgls_year": 2019,
+      "regime": "A",
+      "rain_mm_range": [
+        490.3531188964844,
+        1010.7880859375
+      ],
+      "fuel_model_shares_of_burnable": {
+        "map": {
+          "GR2": 0.6380780760830752,
+          "GR4": 0.049240128005459634,
+          "GR7": 0.0003684044839657233,
+          "SH5": 0.08440061169236313,
+          "SH7": 0.21307694998330354,
+          "TU1": 0.014296560073459452,
+          "TU5": 0.0005392696783733231
+        }
+      },
+      "unburnable_share": 0.007066409406487574,
+      "landcover_year": 2022,
+      "outline_unburnable_share": 0.002651241262954929,
+      "burnable_with_srtm_terrain": 0.00021792232453163687,
+      "weather_cell_lonlat": [
+        8.4,
+        36.2
+      ],
+      "ffmc_start": 99.88025104510598,
+      "dead_moisture_min": 0.020321966572601,
+      "dead_moisture_max": 0.11654365912352088,
+      "wind_10m_mean_ms": 2.058444902810672,
+      "era5_mean_direction": [
+        0.843148542775604,
+        -0.5376806996865104
+      ],
+      "observed_axis": [
+        -0.05323415766231956,
+        -0.9985820569477418
+      ],
+      "failed": []
+    },
+    {
+      "effis_id": "572438",
+      "fuel_class_shares_of_burnable": {
+        "broadleaf_forest": 0.012783411188333144,
+        "conifer_forest": 0.015074854733963769,
+        "grass_steppe": 0.060582431354676995,
+        "mixed_forest": 0.002599521476586533,
+        "orchard": 0.014023470434089096,
+        "scrub": 0.09106710721203144,
+        "stubble": 0.8038546200296228,
+        "wetland": 1.4583570696137633e-05
+      },
+      "sparse_share_of_burnable": 0.06058060840833998,
+      "first_pass_utc": "2026-07-23 01:08:00+00:00",
+      "start_pass": 0,
+      "domain_cells": [
+        1506,
+        1472
+      ],
+      "cgls_year": 2019,
+      "regime": "A",
+      "rain_mm_range": [
+        612.8917846679688,
+        864.3712158203125
+      ],
+      "fuel_model_shares_of_burnable": {
+        "map": {
+          "GR2": 0.817878090463712,
+          "GR4": 0.060582431354676995,
+          "GR7": 1.4583570696137633e-05,
+          "SH5": 0.06616155861911815,
+          "SH7": 0.05075082602255896,
+          "TU1": 0.004536857696251567,
+          "TU5": 7.565227298621397e-05
+        }
+      },
+      "unburnable_share": 0.01018660863791212,
+      "landcover_year": 2022,
+      "outline_unburnable_share": 0.006342062193126023,
+      "burnable_with_srtm_terrain": 6.334738521134785e-05,
+      "weather_cell_lonlat": [
+        8.2,
+        36.2
+      ],
+      "ffmc_start": 99.63828610789699,
+      "dead_moisture_min": 0.029727809013839715,
+      "dead_moisture_max": 0.24508623933230372,
+      "wind_10m_mean_ms": 2.187008933286221,
+      "era5_mean_direction": [
+        0.8776384691149265,
+        -0.47932318693091436
+      ],
+      "observed_axis": [
+        0.7513841255072101,
+        0.6598650588838337
+      ],
+      "failed": []
+    },
+    {
+      "effis_id": "567375",
+      "fuel_class_shares_of_burnable": {
+        "broadleaf_forest": 0.014328944540155212,
+        "conifer_forest": 0.034851284716541066,
+        "grass_steppe": 0.00596240652159267,
+        "mixed_forest": 0.006923257074843681,
+        "orchard": 0.024565451728087315,
+        "scrub": 0.16808428215320353,
+        "stubble": 0.7413218672903372,
+        "wetland": 0.00396250597523925
+      },
+      "sparse_share_of_burnable": 0.005901451060785427,
+      "first_pass_utc": "2026-07-23 12:10:00+00:00",
+      "start_pass": 0,
+      "domain_cells": [
+        1629,
+        1548
+      ],
+      "cgls_year": 2019,
+      "regime": "A",
+      "rain_mm_range": [
+        443.9849548339844,
+        556.2706298828125
+      ],
+      "fuel_model_shares_of_burnable": {
+        "map": {
+          "GR2": 0.7658873190184246,
+          "GR4": 0.00596240652159267,
+          "GR7": 0.00396250597523925,
+          "SH7": 0.21767555974758024,
+          "TU1": 0.006316509626150535,
+          "TU5": 0.00019569911101272687
+        }
+      },
+      "unburnable_share": 0.01113062182058713,
+      "landcover_year": 2022,
+      "outline_unburnable_share": 7.599939200486396e-05,
+      "burnable_with_srtm_terrain": 0.00219760477120849,
+      "weather_cell_lonlat": [
+        8.8,
+        36.3
+      ],
+      "ffmc_start": 99.38963437510876,
+      "dead_moisture_min": 0.013329022393928896,
+      "dead_moisture_max": 0.14479689760748993,
+      "wind_10m_mean_ms": 2.0209322713016413,
+      "era5_mean_direction": [
+        0.7308427975414405,
+        -0.6825458265067635
+      ],
+      "observed_axis": [
+        -0.8955211857940844,
+        -0.44501888251394134
+      ],
+      "failed": []
+    },
+    {
+      "effis_id": "595794",
+      "fuel_class_shares_of_burnable": {
+        "broadleaf_forest": 0.27071405545939353,
+        "conifer_forest": 0.017074839347157304,
+        "grass_steppe": 0.00035695765212089784,
+        "mixed_forest": 0.0031994793236112375,
+        "orchard": 0.0566244332476051,
+        "scrub": 0.03004619864189658,
+        "stubble": 0.6087709093967022,
+        "wetland": 0.013213126931513185
+      },
+      "sparse_share_of_burnable": 0.00035345377332707305,
+      "first_pass_utc": "2026-08-03 12:23:00+00:00",
+      "start_pass": 0,
+      "domain_cells": [
+        1516,
+        1553
+      ],
+      "cgls_year": 2019,
+      "regime": "A",
+      "rain_mm_range": [
+        679.1615600585938,
+        939.499755859375
+      ],
+      "fuel_model_shares_of_burnable": {
+        "map": {
+          "GR2": 0.6653953426443072,
+          "GR4": 0.00035695765212089784,
+          "GR7": 0.013213126931513185,
+          "SH5": 0.03004619864189658,
+          "SH7": 0.14876461993426723,
+          "TU1": 0.14169685842227345,
+          "TU5": 0.0005268957736213989
+        }
+      },
+      "unburnable_share": 0.0302266274994181,
+      "landcover_year": 2022,
+      "outline_unburnable_share": 0.0,
+      "burnable_with_srtm_terrain": 0.008082134422806047,
+      "weather_cell_lonlat": [
+        9.1,
+        37.0
+      ],
+      "ffmc_start": 96.18786069211374,
+      "dead_moisture_min": 0.04412447299728272,
+      "dead_moisture_max": 0.16260454535398552,
+      "wind_10m_mean_ms": 1.6624549824700365,
+      "era5_mean_direction": [
+        0.4185333538605954,
+        -0.9082014268355901
+      ],
+      "observed_axis": [
+        -0.6776069357252399,
+        -0.7354242589533273
+      ],
+      "failed": []
+    },
+    {
+      "effis_id": "606002",
+      "fuel_class_shares_of_burnable": {
+        "broadleaf_forest": 0.03036414236522462,
+        "conifer_forest": 0.04066114502289207,
+        "grass_steppe": 0.001584054513950269,
+        "mixed_forest": 0.004933692299247563,
+        "orchard": 0.03801903718011499,
+        "scrub": 0.07182444613198956,
+        "stubble": 0.8120135731645174,
+        "wetland": 0.000599909322063567
+      },
+      "sparse_share_of_burnable": 0.0014569843837725393,
+      "first_pass_utc": "2026-08-05 13:26:00+00:00",
+      "start_pass": 0,
+      "domain_cells": [
+        1522,
+        1538
+      ],
+      "cgls_year": 2019,
+      "regime": "A",
+      "rain_mm_range": [
+        471.7312316894531,
+        656.351806640625
+      ],
+      "fuel_model_shares_of_burnable": {
+        "map": {
+          "GR2": 0.8500326103446324,
+          "GR4": 0.001584054513950269,
+          "GR7": 0.000599909322063567,
+          "SH5": 0.0030129451614590245,
+          "SH7": 0.135882919138015,
+          "TU1": 0.00877000003889902,
+          "TU5": 0.00011756148098075666
+        }
+      },
+      "unburnable_share": 0.01159970198681155,
+      "landcover_year": 2022,
+      "outline_unburnable_share": 0.0,
+      "burnable_with_srtm_terrain": 0.0003284806086227024,
+      "weather_cell_lonlat": [
+        9.0,
+        36.5
+      ],
+      "ffmc_start": 94.56738634278958,
+      "dead_moisture_min": 0.06211959009891535,
+      "dead_moisture_max": 0.2563139566826489,
+      "wind_10m_mean_ms": 2.5557764692119114,
+      "era5_mean_direction": [
+        0.7028525748160811,
+        -0.7113355453472046
+      ],
+      "observed_axis": [
+        0.03853899148670495,
+        -0.9992570971152458
+      ],
+      "failed": []
+    },
+    {
+      "effis_id": "606003",
+      "fuel_class_shares_of_burnable": {
+        "broadleaf_forest": 0.035650359040633336,
+        "conifer_forest": 0.049318152191738775,
+        "grass_steppe": 0.0019132948057900645,
+        "mixed_forest": 0.005730072649135373,
+        "orchard": 0.042033615117972496,
+        "scrub": 0.0835556166065579,
+        "stubble": 0.7811447717058506,
+        "wetland": 0.0006541178823213896
+      },
+      "sparse_share_of_burnable": 0.0018404073846171097,
+      "first_pass_utc": "2026-08-06 01:46:00+00:00",
+      "start_pass": 0,
+      "domain_cells": [
+        1460,
+        1482
+      ],
+      "cgls_year": 2019,
+      "regime": "A",
+      "rain_mm_range": [
+        471.7312316894531,
+        651.5362548828125
+      ],
+      "fuel_model_shares_of_burnable": {
+        "map": {
+          "GR2": 0.8231783868238232,
+          "GR4": 0.0019132948057900645,
+          "GR7": 0.0006541178823213896,
+          "SH5": 0.0014927904528691713,
+          "SH7": 0.1603294324546194,
+          "TU1": 0.012282464921760492,
+          "TU5": 0.00014951265881631764
+        }
+      },
+      "unburnable_share": 0.01082995951417004,
+      "landcover_year": 2022,
+      "outline_unburnable_share": 0.0,
+      "burnable_with_srtm_terrain": 0.0003597648352767643,
+      "weather_cell_lonlat": [
+        9.0,
+        36.4
+      ],
+      "ffmc_start": 95.33614643932776,
+      "dead_moisture_min": 0.10528758206713885,
+      "dead_moisture_max": 0.23587099740963027,
+      "wind_10m_mean_ms": 2.854550350670821,
+      "era5_mean_direction": [
+        0.7626685945385737,
+        -0.6467894672183189
+      ],
+      "observed_axis": [
+        -0.5510953169812985,
+        -0.8344422997435366
+      ],
+      "failed": []
+    },
+    {
+      "effis_id": "616576",
+      "fuel_class_shares_of_burnable": {
+        "broadleaf_forest": 0.03558399386994479,
+        "conifer_forest": 0.030565762402140262,
+        "grass_steppe": 0.012026758892946587,
+        "mixed_forest": 0.0036378421980304567,
+        "orchard": 0.03244008688001037,
+        "scrub": 0.08806883541158607,
+        "stubble": 0.7976720251437436,
+        "wetland": 4.6952015978710075e-06
+      },
+      "sparse_share_of_burnable": 0.012024880812307438,
+      "first_pass_utc": "2026-08-10 11:33:00+00:00",
+      "start_pass": 0,
+      "domain_cells": [
+        1474,
+        1457
+      ],
+      "cgls_year": 2019,
+      "regime": "A",
+      "rain_mm_range": [
+        666.0911254882812,
+        960.5700073242188
+      ],
+      "fuel_model_shares_of_burnable": {
+        "map": {
+          "GR2": 0.830112112023754,
+          "GR4": 0.012026758892946587,
+          "GR7": 4.6952015978710075e-06,
+          "SH5": 0.08806883541158607,
+          "SH7": 0.058793314408540756,
+          "TU1": 0.010835116727406925,
+          "TU5": 0.00015916733416782716
+        }
+      },
+      "unburnable_share": 0.008280802265579819,
+      "landcover_year": 2022,
+      "outline_unburnable_share": 0.0,
+      "burnable_with_srtm_terrain": 9.859923355529116e-05,
+      "weather_cell_lonlat": [
+        8.2,
+        36.3
+      ],
+      "ffmc_start": 96.8371161278318,
+      "dead_moisture_min": 0.03621043585560618,
+      "dead_moisture_max": 0.038168854247063656,
+      "wind_10m_mean_ms": 3.0942220012587462,
+      "era5_mean_direction": [
+        -0.3678020126219206,
+        -0.9299041238274323
+      ],
+      "observed_axis": [
+        0.43667022100207314,
+        -0.899621652746309
+      ],
+      "failed": []
+    },
+    {
+      "effis_id": "643415",
+      "fuel_class_shares_of_burnable": {
+        "broadleaf_forest": 0.48559071447912516,
+        "conifer_forest": 0.09651669466529622,
+        "grass_steppe": 0.002337250053954352,
+        "mixed_forest": 0.012188280466301455,
+        "orchard": 0.054715425140227286,
+        "scrub": 0.026734188596010497,
+        "stubble": 0.32055152926240155,
+        "wetland": 0.0013659173366834946
+      },
+      "sparse_share_of_burnable": 0.002337250053954352,
+      "first_pass_utc": "2026-08-25 12:11:00+00:00",
+      "start_pass": 0,
+      "domain_cells": [
+        1732,
+        1924
+      ],
+      "cgls_year": 2019,
+      "regime": "A",
+      "rain_mm_range": [
+        809.1597900390625,
+        1155.3717041015625
+      ],
+      "fuel_model_shares_of_burnable": {
+        "map": {
+          "GR2": 0.37526695440262886,
+          "GR4": 0.002337250053954352,
+          "GR7": 0.0013659173366834946,
+          "SH5": 0.026734188596010497,
+          "SH7": 0.3548590872868726,
+          "TU1": 0.23673193779642088,
+          "TU5": 0.002704664527429343
+        }
+      },
+      "unburnable_share": 0.028063827284381556,
+      "landcover_year": 2022,
+      "outline_unburnable_share": 7.91792505118373e-05,
+      "burnable_with_srtm_terrain": 0.0009540426244014463,
+      "weather_cell_lonlat": [
+        8.2,
+        36.7
+      ],
+      "ffmc_start": 90.20859175403955,
+      "dead_moisture_min": 0.01859095160591487,
+      "dead_moisture_max": 0.14287191484189238,
+      "wind_10m_mean_ms": 2.5684549836835555,
+      "era5_mean_direction": [
+        -0.37493817178355227,
+        0.9270498192328216
+      ],
+      "observed_axis": [
+        -0.11813685842808869,
+        -0.9929973225949513
+      ],
+      "failed": []
+    },
+    {
+      "effis_id": "643414",
+      "fuel_class_shares_of_burnable": {
+        "broadleaf_forest": 0.5613751318479403,
+        "conifer_forest": 0.042557928756007654,
+        "grass_steppe": 0.00013269131726493957,
+        "mixed_forest": 0.007394279879723192,
+        "orchard": 0.046799103096655505,
+        "scrub": 0.01724627283583835,
+        "stubble": 0.3243803427933996,
+        "wetland": 0.00011424947317049035
+      },
+      "sparse_share_of_burnable": 0.00013269131726493957,
+      "first_pass_utc": "2026-08-26 01:53:00+00:00",
+      "start_pass": 0,
+      "domain_cells": [
+        1512,
+        1477
+      ],
+      "cgls_year": 2019,
+      "regime": "A",
+      "rain_mm_range": [
+        885.7444458007812,
+        1235.9981689453125
+      ],
+      "fuel_model_shares_of_burnable": {
+        "map": {
+          "GR2": 0.37117944589005514,
+          "GR4": 0.00013269131726493957,
+          "GR7": 0.00011424947317049035,
+          "SH5": 0.01724627283583835,
+          "SH7": 0.34192528354335294,
+          "TU1": 0.26749220157385395,
+          "TU5": 0.0019098553664641813
+        }
+      },
+      "unburnable_share": 0.0044863390327168256,
+      "landcover_year": 2022,
+      "outline_unburnable_share": 0.0,
+      "burnable_with_srtm_terrain": 0.00015113316135938881,
+      "weather_cell_lonlat": [
+        8.2,
+        36.6
+      ],
+      "ffmc_start": 92.68747463115035,
+      "dead_moisture_min": 0.019324078805015677,
+      "dead_moisture_max": 0.1392027908416399,
+      "wind_10m_mean_ms": 2.5711751132926017,
+      "era5_mean_direction": [
+        0.4851316998365684,
+        0.874441097966971
+      ],
+      "observed_axis": [
+        0.9302608559944326,
+        -0.36689881412251163
+      ],
+      "failed": []
+    },
+    {
+      "effis_id": "650517",
+      "fuel_class_shares_of_burnable": {
+        "broadleaf_forest": 0.3371951413706129,
+        "conifer_forest": 0.04719351309550349,
+        "grass_steppe": 0.0005207788986311275,
+        "mixed_forest": 0.0040258317099176304,
+        "orchard": 0.07648272839698333,
+        "scrub": 0.03821871188636344,
+        "stubble": 0.4815688677387565,
+        "wetland": 0.014794426903231565
+      },
+      "sparse_share_of_burnable": 0.0005127048071794821,
+      "first_pass_utc": "2026-08-27 01:34:00+00:00",
+      "start_pass": 0,
+      "domain_cells": [
+        1505,
+        1524
+      ],
+      "cgls_year": 2019,
+      "regime": "A",
+      "rain_mm_range": [
+        737.2075805664062,
+        1019.9099731445312
+      ],
+      "fuel_model_shares_of_burnable": {
+        "map": {
+          "GR2": 0.5580515961357398,
+          "GR4": 0.0005207788986311275,
+          "GR7": 0.014794426903231565,
+          "SH5": 0.03821871188636344,
+          "SH7": 0.1773061511568603,
+          "TU1": 0.2101250901046178,
+          "TU5": 0.0009832449145559272
+        }
+      },
+      "unburnable_share": 0.028019898675456265,
+      "landcover_year": 2022,
+      "outline_unburnable_share": 0.0,
+      "burnable_with_srtm_terrain": 0.00797495955104463,
+      "weather_cell_lonlat": [
+        9.0,
+        36.9
+      ],
+      "ffmc_start": 98.39309880047291,
+      "dead_moisture_min": 0.02460696741949171,
+      "dead_moisture_max": 0.08966001978430473,
+      "wind_10m_mean_ms": 2.6648058147483535,
+      "era5_mean_direction": [
+        -0.6457706852017389,
+        0.7635314152895588
+      ],
+      "observed_axis": [
+        -0.43215160955995435,
+        0.9018009682600373
+      ],
+      "failed": []
+    },
+    {
+      "effis_id": "651174",
+      "fuel_class_shares_of_burnable": {
+        "broadleaf_forest": 0.5644758452983015,
+        "conifer_forest": 0.10467208874618766,
+        "grass_steppe": 0.00292558543602499,
+        "mixed_forest": 0.010691617615407123,
+        "orchard": 0.04697932995080951,
+        "scrub": 0.024616235538229118,
+        "stubble": 0.24342195962782637,
+        "wetland": 0.0022173377872137636
+      },
+      "sparse_share_of_burnable": 0.00292558543602499,
+      "first_pass_utc": "2026-08-27 01:34:00+00:00",
+      "start_pass": 0,
+      "domain_cells": [
+        1552,
+        1618
+      ],
+      "cgls_year": 2019,
+      "regime": "A",
+      "rain_mm_range": [
+        874.21630859375,
+        1155.3717041015625
+      ],
+      "fuel_model_shares_of_burnable": {
+        "map": {
+          "GR2": 0.29040128957863587,
+          "GR4": 0.00292558543602499,
+          "GR7": 0.0022173377872137636,
+          "SH5": 0.024616235538229118,
+          "SH7": 0.4007101406988894,
+          "TU1": 0.27635773872698965,
+          "TU5": 0.0027716722340172047
+        }
+      },
+      "unburnable_share": 0.032333971557096074,
+      "landcover_year": 2022,
+      "outline_unburnable_share": 0.0,
+      "burnable_with_srtm_terrain": 0.0022387374837496052,
+      "weather_cell_lonlat": [
+        8.3,
+        36.7
+      ],
+      "ffmc_start": 98.96400245812275,
+      "dead_moisture_min": 0.020001400540637974,
+      "dead_moisture_max": 0.05370116578841319,
+      "wind_10m_mean_ms": 2.7644889177363643,
+      "era5_mean_direction": [
+        -0.5355124616631348,
+        0.8445273254332801
+      ],
+      "observed_axis": [
+        -0.47643566936593473,
+        -0.879209333979021
+      ],
+      "failed": []
+    },
+    {
+      "effis_id": "646806",
+      "fuel_class_shares_of_burnable": {
+        "broadleaf_forest": 0.043580126384602055,
+        "conifer_forest": 0.029077930111662383,
+        "grass_steppe": 0.031934423316938375,
+        "mixed_forest": 0.006956359572811456,
+        "orchard": 0.04643308978672047,
+        "scrub": 0.1502819577347253,
+        "stubble": 0.6913457756933636,
+        "wetland": 0.00039033739917632046
+      },
+      "sparse_share_of_burnable": 0.03192854031167574,
+      "first_pass_utc": "2026-08-27 11:33:00+00:00",
+      "start_pass": 0,
+      "domain_cells": [
+        1843,
+        1856
+      ],
+      "cgls_year": 2019,
+      "regime": "A",
+      "rain_mm_range": [
+        385.0697326660156,
+        488.599853515625
+      ],
+      "fuel_model_shares_of_burnable": {
+        "map": {
+          "GR2": 0.7377788654800841,
+          "GR4": 0.031934423316938375,
+          "GR7": 0.00039033739917632046,
+          "SH7": 0.21249032613322125,
+          "TU1": 0.016607135555913113,
+          "TU5": 0.0007989121146668322
+        }
+      },
+      "unburnable_share": 0.006134874267966397,
+      "landcover_year": 2022,
+      "outline_unburnable_share": 0.0004557405784399649,
+      "burnable_with_srtm_terrain": 0.0005447662873206824,
+      "weather_cell_lonlat": [
+        9.7,
+        36.1
+      ],
+      "ffmc_start": 98.67049187077892,
+      "dead_moisture_min": 0.02058704418275656,
+      "dead_moisture_max": 0.4780673369428788,
+      "wind_10m_mean_ms": 1.371497123974268,
+      "era5_mean_direction": [
+        -0.8154083242075093,
+        0.5788862278661512
+      ],
+      "observed_axis": [
+        0.3936289172319833,
+        -0.9192694248797664
+      ],
+      "failed": []
+    },
+    {
+      "effis_id": "650512",
+      "fuel_class_shares_of_burnable": {
+        "broadleaf_forest": 0.30548636822618647,
+        "conifer_forest": 0.04008114475970417,
+        "grass_steppe": 0.0007254814558752627,
+        "mixed_forest": 0.011710043938249929,
+        "orchard": 0.06246918409489934,
+        "scrub": 0.0500541268296233,
+        "stubble": 0.5251594239813695,
+        "wetland": 0.004314226714092079
+      },
+      "sparse_share_of_burnable": 0.0007209329827976748,
+      "first_pass_utc": "2026-08-27 11:34:00+00:00",
+      "start_pass": 0,
+      "domain_cells": [
+        1500,
+        1487
+      ],
+      "cgls_year": 2019,
+      "regime": "A",
+      "rain_mm_range": [
+        676.49267578125,
+        878.9594116210938
+      ],
+      "fuel_model_shares_of_burnable": {
+        "map": {
+          "GR2": 0.5876286080762688,
+          "GR4": 0.0007254814558752627,
+          "GR7": 0.004314226714092079,
+          "SH5": 0.0500541268296233,
+          "SH7": 0.2249028900997935,
+          "TU1": 0.13174561299771667,
+          "TU5": 0.0006290538266304002
+        }
+      },
+      "unburnable_share": 0.014328625868639318,
+      "landcover_year": 2022,
+      "outline_unburnable_share": 0.0,
+      "burnable_with_srtm_terrain": 0.004286935875626553,
+      "weather_cell_lonlat": [
+        9.3,
+        37.1
+      ],
+      "ffmc_start": 99.20036388994167,
+      "dead_moisture_min": 0.013825933279884324,
+      "dead_moisture_max": 0.07039519374521587,
+      "wind_10m_mean_ms": 2.86680966414968,
+      "era5_mean_direction": [
+        -0.863323538131001,
+        0.5046508382128875
+      ],
+      "observed_axis": [
+        0.47676473491224614,
+        0.8790309366251313
+      ],
+      "failed": []
+    },
+    {
+      "effis_id": "651160",
+      "fuel_class_shares_of_burnable": {
+        "broadleaf_forest": 0.2627456836481809,
+        "conifer_forest": 0.03162212028382684,
+        "grass_steppe": 0.0008425130721288198,
+        "mixed_forest": 0.0093650331104582,
+        "orchard": 0.05740431881519594,
+        "scrub": 0.04125144126641249,
+        "stubble": 0.5925276805263759,
+        "wetland": 0.004241209277420917
+      },
+      "sparse_share_of_burnable": 0.000838693883225244,
+      "first_pass_utc": "2026-08-27 11:34:00+00:00",
+      "start_pass": 0,
+      "domain_cells": [
+        1753,
+        1519
+      ],
+      "cgls_year": 2019,
+      "regime": "A",
+      "rain_mm_range": [
+        621.5062255859375,
+        854.5006103515625
+      ],
+      "fuel_model_shares_of_burnable": {
+        "map": {
+          "GR2": 0.6499319993415719,
+          "GR4": 0.0008425130721288198,
+          "GR7": 0.004241209277420917,
+          "SH5": 0.040908860021761737,
+          "SH7": 0.20077399682319866,
+          "TU1": 0.10282325901319034,
+          "TU5": 0.00047816245072768913
+        }
+      },
+      "unburnable_share": 0.01669291090191666,
+      "landcover_year": 2022,
+      "outline_unburnable_share": 0.0,
+      "burnable_with_srtm_terrain": 0.0038940450060858775,
+      "weather_cell_lonlat": [
+        9.4,
+        37.1
+      ],
+      "ffmc_start": 99.12252473452378,
+      "dead_moisture_min": 0.013520351437284419,
+      "dead_moisture_max": 0.18556596749273807,
+      "wind_10m_mean_ms": 2.1728204409428566,
+      "era5_mean_direction": [
+        0.9867009170145562,
+        -0.1625463022115049
+      ],
+      "observed_axis": [
+        0.9820521852624657,
+        0.18860939907972657
+      ],
+      "failed": []
+    },
+    {
+      "effis_id": "658650",
+      "fuel_class_shares_of_burnable": {
+        "broadleaf_forest": 0.5017556081603742,
+        "conifer_forest": 0.07286103940080212,
+        "grass_steppe": 0.0024969167155953612,
+        "mixed_forest": 0.013304721696691798,
+        "orchard": 0.07175431892810433,
+        "scrub": 0.022473803732249758,
+        "stubble": 0.27458006753713143,
+        "wetland": 0.04077352382905091
+      },
+      "sparse_share_of_burnable": 0.0024953634237038554,
+      "first_pass_utc": "2026-08-29 12:17:00+00:00",
+      "start_pass": 0,
+      "domain_cells": [
+        1668,
+        1676
+      ],
+      "cgls_year": 2019,
+      "regime": "A",
+      "rain_mm_range": [
+        829.6680908203125,
+        1169.5596923828125
+      ],
+      "fuel_model_shares_of_burnable": {
+        "map": {
+          "GR2": 0.3463343864652358,
+          "GR4": 0.0024969167155953612,
+          "GR7": 0.04077352382905091,
+          "SH5": 0.022473803732249758,
+          "SH7": 0.35696356287880904,
+          "TU1": 0.22818168544596565,
+          "TU5": 0.002776120933093505
+        }
+      },
+      "unburnable_share": 0.07883621503751653,
+      "landcover_year": 2022,
+      "outline_unburnable_share": 0.00011906888134785973,
+      "burnable_with_srtm_terrain": 0.008352827146571729,
+      "weather_cell_lonlat": [
+        8.4,
+        36.8
+      ],
+      "ffmc_start": 92.58510148154335,
+      "dead_moisture_min": 0.07720393018160675,
+      "dead_moisture_max": 0.0907444823351306,
+      "wind_10m_mean_ms": 4.292161129315039,
+      "era5_mean_direction": [
+        -0.6948689591813629,
+        0.7191363775850929
+      ],
+      "observed_axis": [
+        -0.5199566340353065,
+        0.8541926590194243
+      ],
+      "failed": []
+    },
+    {
+      "effis_id": "658651",
+      "fuel_class_shares_of_burnable": {
+        "broadleaf_forest": 0.5049709787880636,
+        "conifer_forest": 0.06511133583619716,
+        "grass_steppe": 0.00214733802419372,
+        "mixed_forest": 0.012610764961986633,
+        "orchard": 0.06623086389460552,
+        "scrub": 0.020952856427618113,
+        "stubble": 0.2971325803939812,
+        "wetland": 0.03084328167335405
+      },
+      "sparse_share_of_burnable": 0.0021454469295004628,
+      "first_pass_utc": "2026-08-29 12:17:00+00:00",
+      "start_pass": 0,
+      "domain_cells": [
+        1552,
+        1455
+      ],
+      "cgls_year": 2019,
+      "regime": "A",
+      "rain_mm_range": [
+        829.6680908203125,
+        1169.5596923828125
+      ],
+      "fuel_model_shares_of_burnable": {
+        "map": {
+          "GR2": 0.36336344428858675,
+          "GR4": 0.00214733802419372,
+          "GR7": 0.03084328167335405,
+          "SH5": 0.020952856427618113,
+          "SH7": 0.3579449852187311,
+          "TU1": 0.2224173201580766,
+          "TU5": 0.002330774209439683
+        }
+      },
+      "unburnable_share": 0.06331836539483474,
+      "landcover_year": 2022,
+      "outline_unburnable_share": 0.0,
+      "burnable_with_srtm_terrain": 0.007483534474892645,
+      "weather_cell_lonlat": [
+        8.5,
+        36.8
+      ],
+      "ffmc_start": 92.09436259091859,
+      "dead_moisture_min": 0.07599438891261703,
+      "dead_moisture_max": 0.25636278605774465,
+      "wind_10m_mean_ms": 2.7120015473723464,
+      "era5_mean_direction": [
+        0.8947940245022532,
+        -0.4464791750071451
+      ],
+      "observed_axis": [
+        0.9994300590245133,
+        -0.03375732688258807
+      ],
+      "failed": []
+    },
+    {
+      "effis_id": "816135",
+      "fuel_class_shares_of_burnable": {
+        "broadleaf_forest": 0.11665602727719107,
+        "conifer_forest": 0.012706338115947973,
+        "grass_steppe": 0.0012496470682873582,
+        "mixed_forest": 0.0024929224498020596,
+        "orchard": 0.03195639854741471,
+        "scrub": 0.028264802523506546,
+        "stubble": 0.804355764723873,
+        "wetland": 0.0023180992939772827
+      },
+      "sparse_share_of_burnable": 0.0012400895381283728,
+      "first_pass_utc": "2026-10-04 12:06:00+00:00",
+      "start_pass": 0,
+      "domain_cells": [
+        1566,
+        1642
+      ],
+      "cgls_year": 2019,
+      "regime": "A",
+      "rain_mm_range": [
+        630.6925659179688,
+        1018.2650756835938
+      ],
+      "fuel_model_shares_of_burnable": {
+        "map": {
+          "GR2": 0.8363121632712877,
+          "GR4": 0.0012496470682873582,
+          "GR7": 0.0023180992939772827,
+          "SH5": 0.028249669767421486,
+          "SH7": 0.07645227666341843,
+          "TU1": 0.0551521260128493,
+          "TU5": 0.00026601792275843066
+        }
+      },
+      "unburnable_share": 0.02343612670589864,
+      "landcover_year": 2022,
+      "outline_unburnable_share": 0.0,
+      "burnable_with_srtm_terrain": 0.002363895792655755,
+      "weather_cell_lonlat": [
+        9.1,
+        36.8
+      ],
+      "ffmc_start": 90.54769695820373,
+      "dead_moisture_min": 0.10294664828596155,
+      "dead_moisture_max": 0.32671224417779327,
+      "wind_10m_mean_ms": 1.6586911524214465,
+      "era5_mean_direction": [
+        0.6303594112380292,
+        0.776303428218403
+      ],
+      "observed_axis": [
+        0.6169912330678656,
+        0.7869700237730755
+      ],
+      "failed": []
+    }
+  ]
+}

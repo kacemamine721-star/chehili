@@ -1,0 +1,9 @@
+fuel,live_moisture,rate_factor,fires,ata_median,arrival_error_h_median,in_window_share_median,late_share_median,early_share_median,unreached_share_median,ros_intervals,ros_mean_abs_pct_error,ros_median_pct_error,ros_within_35_share,set,tier
+no_spread,none,,50,0.4572,37.7084,0.0137,0.9815,0.0014,0.9941,272,100.0,-100.0,0.0,calibration,A
+single_run,L2,0.18,50,0.6804,24.9417,0.0619,0.8693,0.0568,0.5564,272,75.5283,-78.8124,0.1213,calibration,A
+no_spread,none,,57,0.7075,12.35,0.2451,0.744,0.0,0.9648,177,100.0,-100.0,0.0,calibration,B
+single_run,L2,0.18,57,0.7191,8.65,0.288,0.6693,0.0235,0.723,177,71.9742,-79.9709,0.1525,calibration,B
+no_spread,none,,10,0.6888,13.3584,0.0484,0.9482,0.0046,0.9798,40,100.0,-100.0,0.0,2026,A
+single_run,L2,0.18,10,0.7131,12.5166,0.0642,0.9046,0.0487,0.8087,40,79.9759,-85.2915,0.05,2026,A
+no_spread,none,,13,0.8548,0.3167,0.1061,0.8723,0.0043,0.9478,47,100.0,-100.0,0.0,2026,B
+single_run,L2,0.18,13,0.7111,0.3167,0.2,0.7348,0.0378,0.6393,47,76.6631,-84.2031,0.0638,2026,B
