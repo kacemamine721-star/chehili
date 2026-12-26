@@ -112,6 +112,46 @@ def cube(
         raise typer.Exit(1)
 
 
+@app.command("filled-cells")
+def filled_cells(workers: int = 3) -> None:
+    """Cells of the monthly rasters whose value was filled after clouds (D-098) -> data/cube/filled_YYYY_MM.tif, one per
+    cube file: 1 = filled, 0 = observed. Files already there are kept. Writes outputs/tables/filled_cells.csv (share of
+    the forest cells)."""
+    import tempfile
+    from pathlib import Path
+
+    import pandas as pd
+
+    from chehili.data import gee
+    from chehili.geo.grid import read_raster, write_raster
+
+    gee.init()
+    grid, veg = _grid(), _region().get("vegetation_past_only")
+    forest = _fire_and_hotspots()[0].astype(bool)
+
+    def job(p) -> dict:
+        y, m = map(int, p.stem.split("_")[1:])
+        out = p.with_name(f"filled_{y}_{m:02d}.tif")
+        if not out.exists():
+            cube, names = read_raster(p, grid)
+            with tempfile.TemporaryDirectory() as t:
+                gee.download(gee.filled_image(y, m, veg), grid, ["filled"], Path(t) / "bits.tif")
+                bits = read_raster(Path(t) / "bits.tif", grid)[0][0]
+            flags = gee.filled_flags(bits, cube[[names.index(b) for b in gee.FILLED_BANDS]])
+            write_raster(out, grid, flags, gee.FILLED_BANDS, nodata=255)
+        flags = read_raster(out, grid)[0]
+        share = {b: float((flags[k][forest] == 1).mean()) for k, b in enumerate(gee.FILLED_BANDS)}
+        return {"year": y, "month": m, **share}
+
+    with ThreadPoolExecutor(workers) as ex:
+        rows = list(ex.map(job, sorted(_data("cube").glob("cube_[0-9]*.tif"))))
+    t = pd.DataFrame(rows)
+    out = get_settings().outputs_dir / "tables" / "filled_cells.csv"
+    t.round(4).to_csv(out, index=False)
+    log.info("share of forest cells filled, mean over %d months: %s", len(t),
+             t[gee.FILLED_BANDS].mean().round(3).to_dict())
+
+
 @app.command()
 def burned(years: str = ",".join(map(str, range(2012, 2027))), product: str = "modis") -> None:
     """Monthly burned flags (May-Oct) from MCD64A1 (modis) or VNP64A1 (viirs) -> data/cube/burned[_viirs]_YYYY.tif."""

@@ -263,6 +263,61 @@ def assert_month_complete(year: int, month: int) -> None:
         raise RuntimeError(f"{year}-{month:02d} incomplete: " + "; ".join(problems))
 
 
+def _land_surface(year: int, month: int, past_only: dict | None):
+    """(lst_day, [ndvi, ndvi_anom, nbr]) of `monthly_image` before its gaps are filled: masked where no clear image."""
+    import ee
+
+    ds = _ds()
+    start = ee.Date.fromYMD(year, month, 1)
+    end = start.advance(1, "month")
+
+    # --- MODIS LST (Terra), QC bits 0-1 <= 1 ---
+    lst_c = ee.ImageCollection(ds["lst"]).filterDate(start, end)
+
+    def lst_ok(img):
+        qc = img.select("QC_Day").bitwiseAnd(3)
+        return img.select("LST_Day_1km").updateMask(qc.lte(1)).multiply(0.02).subtract(273.15)
+
+    lst = lst_c.map(lst_ok).mean().rename("lst_day").setDefaultProjection(lst_c.first().projection())
+
+    # --- MODIS NDVI / NBR (16-day, SummaryQA <= 1) ---
+    vi_all = ee.ImageCollection(ds["ndvi"])
+
+    def vi_ok(img):
+        ok = img.select("SummaryQA").lte(1)
+        ndvi = img.select("NDVI").multiply(1e-4)
+        nir = img.select("sur_refl_b02").toFloat()
+        swir2 = img.select("sur_refl_b07").toFloat()
+        nbr = nir.subtract(swir2).divide(nir.add(swir2))
+        return ee.Image.cat([ndvi.rename("ndvi"), nbr.rename("nbr")]).updateMask(ok)
+
+    vi_proj = vi_all.first().projection()
+    if past_only:
+        # D-028. A composite is stamped with its first day and covers 16 days: keep the last two that END inside
+        # the month, so no image of the sample month is used. Baseline: the same window in the years before.
+        s, e = ee.Date(end).advance(-47, "day"), ee.Date(end).advance(-15, "day")
+        vi = vi_all.filterDate(s, e).map(vi_ok).mean()
+        ndvi_clim = ee.ImageCollection(
+            [
+                vi_all.filterDate(s.advance(-k, "year"), e.advance(-k, "year")).map(vi_ok).select("ndvi").mean()
+                for k in range(1, past_only["baseline_years"] + 1)
+            ]
+        ).mean()
+    else:  # submitted version: month by first day, baseline 2003-2019
+        vi = vi_all.filterDate(start, end).map(vi_ok).mean()
+        ndvi_clim = (
+            vi_all.filter(ee.Filter.calendarRange(2003, 2019, "year"))
+            .filter(ee.Filter.calendarRange(month, month, "month"))
+            .map(vi_ok)
+            .select("ndvi")
+            .mean()
+        )
+    vi_m = ee.Image.cat(
+        [vi.select("ndvi"), vi.select("ndvi").subtract(ndvi_clim).rename("ndvi_anom"), vi.select("nbr")]
+    ).setDefaultProjection(vi_proj)
+    return lst, vi_m
+
+
 def monthly_image(year: int, month: int, past_only: dict | None = None):
     """Predictors for calendar month (year, month). Used as inputs for samples of the FOLLOWING month.
 
@@ -340,56 +395,32 @@ def monthly_image(year: int, month: int, past_only: dict | None = None):
         ).setDefaultProjection(ch_proj)
     )
 
-    # --- MODIS LST (Terra), QC bits 0-1 <= 1 ---
-    lst_c = ee.ImageCollection(ds["lst"]).filterDate(start, end)
+    lst, vi_m = _land_surface(year, month, past_only)
+    return ee.Image.cat([era_m, ch_m, _fill_gaps(lst), _fill_gaps(vi_m)]).select(MONTHLY_BANDS).toFloat()
 
-    def lst_ok(img):
-        qc = img.select("QC_Day").bitwiseAnd(3)
-        return img.select("LST_Day_1km").updateMask(qc.lte(1)).multiply(0.02).subtract(273.15)
 
-    lst = _fill_gaps(
-        lst_c.map(lst_ok).mean().rename("lst_day").setDefaultProjection(lst_c.first().projection())
-    )
+FILLED_BANDS = ["lst_day", "ndvi", "ndvi_anom", "nbr"]
 
-    # --- MODIS NDVI / NBR (16-day, SummaryQA <= 1) ---
-    vi_all = ee.ImageCollection(ds["ndvi"])
 
-    def vi_ok(img):
-        ok = img.select("SummaryQA").lte(1)
-        ndvi = img.select("NDVI").multiply(1e-4)
-        nir = img.select("sur_refl_b02").toFloat()
-        swir2 = img.select("sur_refl_b07").toFloat()
-        nbr = nir.subtract(swir2).divide(nir.add(swir2))
-        return ee.Image.cat([ndvi.rename("ndvi"), nbr.rename("nbr")]).updateMask(ok)
+def filled_image(year: int, month: int, past_only: dict | None = None):
+    """One band `filled` (bits 0 to 3 = FILLED_BANDS): the bit is 1 where `monthly_image` had no clear image, so its
+    value is a mean of nearby pixels (`_fill_gaps`, D-047)."""
+    import ee
 
-    vi_proj = vi_all.first().projection()
-    if past_only:
-        # D-028. A composite is stamped with its first day and covers 16 days: keep the last two that END inside
-        # the month, so no image of the sample month is used. Baseline: the same window in the years before.
-        s, e = ee.Date(end).advance(-47, "day"), ee.Date(end).advance(-15, "day")
-        vi = vi_all.filterDate(s, e).map(vi_ok).mean()
-        ndvi_clim = ee.ImageCollection(
-            [
-                vi_all.filterDate(s.advance(-k, "year"), e.advance(-k, "year")).map(vi_ok).select("ndvi").mean()
-                for k in range(1, past_only["baseline_years"] + 1)
-            ]
-        ).mean()
-    else:  # submitted version: month by first day, baseline 2003-2019
-        vi = vi_all.filterDate(start, end).map(vi_ok).mean()
-        ndvi_clim = (
-            vi_all.filter(ee.Filter.calendarRange(2003, 2019, "year"))
-            .filter(ee.Filter.calendarRange(month, month, "month"))
-            .map(vi_ok)
-            .select("ndvi")
-            .mean()
-        )
-    vi_m = _fill_gaps(
-        ee.Image.cat(
-            [vi.select("ndvi"), vi.select("ndvi").subtract(ndvi_clim).rename("ndvi_anom"), vi.select("nbr")]
-        ).setDefaultProjection(vi_proj)
-    )
+    lst, vi = _land_surface(year, month, past_only)
+    gap = [i.select(b).mask().unmask(0, False).eq(0).multiply(2**k)
+           for k, (i, b) in enumerate([(lst, "lst_day"), *((vi, b) for b in FILLED_BANDS[1:])])]
+    return ee.Image.cat(gap).reduce(ee.Reducer.sum()).toInt16().rename("filled")
 
-    return ee.Image.cat([era_m, ch_m, lst, vi_m]).select(MONTHLY_BANDS).toFloat()
+
+def filled_flags(bits: np.ndarray, cube: np.ndarray) -> np.ndarray:
+    """Bits of `filled_image` as (bands, rows, cols) uint8 beside the cube layers of FILLED_BANDS: 1 = filled,
+    0 = observed, 255 = the cube has no value there."""
+    if not np.isfinite(bits).all():
+        raise ValueError("cells without a flag")
+    out = np.stack([(bits.astype(int) >> k) & 1 for k in range(len(FILLED_BANDS))]).astype("uint8")
+    out[~np.isfinite(cube)] = 255
+    return out
 
 
 ERA5_HOURLY_BANDS = [
