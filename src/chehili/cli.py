@@ -2598,8 +2598,11 @@ def fuel_models() -> None:
 
 
 @app.command()
-def release() -> None:
-    """Public data set -> release/chehili-data-<version>/ (D-038). Nothing is uploaded."""
+def release(trial: bool = typer.Option(False, help="write to chehili-data-<version>-trial/ instead")) -> None:
+    """Public data set -> release/chehili-data-<version>/ (D-038). Nothing is uploaded.
+
+    A published version is never built again."""
+    import json
     import shutil
     import tempfile
 
@@ -2607,12 +2610,17 @@ def release() -> None:
     import numpy as np
     import pandas as pd
 
+    from chehili.danger import daily as dd
     from chehili.danger import weather as wx
     from chehili.data import release as rl
     from chehili.data.gee import MONTHLY_BANDS
     from chehili.geo.grid import read_raster, write_raster
 
     cfg, grid, tables = load_config("release"), _grid(), get_settings().outputs_dir / "tables"
+    if trial:
+        cfg = {**cfg, "version": f"{cfg['version']}-trial"}
+    elif cfg["version"] in cfg["published"]:
+        raise typer.BadParameter(f"{cfg['version']} is published: raise it in configs/release.yaml or use --trial")
     out = get_settings().release_dir / f"chehili-data-{cfg['version']}"
     # empty the folder rather than remove it: on Windows a folder open in an explorer or a browser cannot be removed
     out.mkdir(parents=True, exist_ok=True)
@@ -2624,11 +2632,11 @@ def release() -> None:
     gov = dict(enumerate(_region()["boundaries"]["points"], 1))
 
     heat = rl.steady_heat(hot, **cfg["steady_heat"])
-    ev = rl.fire_events(pd.read_parquet(_interim("events.parquet")), st[names.index("gov_id")], gov, mask, grid, season,
-                        heat)
-    ev.to_parquet(out / "fire_events.parquet")
+    ev = rl.first_pixels(pd.read_parquet(_interim("events.parquet")), hot)
+    ev = rl.fire_events(ev, st[names.index("gov_id")], gov, mask, grid, season, heat)
+    ev.to_parquet(out / "fire_events.parquet", index=False)
     ev.drop(columns="geometry").to_csv(out / "fire_events.csv", index=False)
-    rl.detections(hot, ev["event"]).to_parquet(out / "detections.parquet", index=False)
+    rl.detections(hot, ev).to_parquet(out / "detections.parquet", index=False)
 
     fires = gpd.read_parquet(_interim("progression_fires.parquet"))
     fires.to_file(out / "progression_fires.gpkg", driver="GPKG")
@@ -2661,29 +2669,96 @@ def release() -> None:
                 {"dist_road_250m.tif": tmp / "road.tif", "LICENCE.txt": tmp / "licence.txt"}, private)
     cubes = {p.name: p for p in _data("cube").glob("cube_[0-9]*.tif")}
     rl.pack(out / "monthly_predictors_250m.zip", cubes, private)
+    filled = {p.name: p for p in _data("cube").glob("filled_[0-9]*.tif")}
+    if {n.replace("filled_", "cube_") for n in filled} != set(cubes):
+        raise ValueError("filled-cell masks and monthly rasters do not cover the same months: run `filled-cells`")
+    rl.pack(out / "filled_cells_250m.zip", filled, private)
     pd.read_parquet(_interim("samples.parquet")).drop(columns=["dist_road_m", "lc_major"]).to_parquet(
         out / "monthly_samples.parquet", index=False)
+    dcfg, blocks, daily, dfires, _ = _daily_inputs(load_config("danger")["daily"]["external_year"])
+    d_rows, d_months = rl.daily_tables(
+        dd.samples(daily, dfires, season, dcfg, dcfg["external_year"]), blocks, daily.days, grid)
+    d_rows.to_parquet(out / "daily_samples.parquet", index=False)
+    d_months.to_parquet(out / "daily_fire_months.parquet", index=False)
     rl.pack(out / "reference_scores.zip", {f"{n}.csv": tables / f"{n}.csv" for n in
-            ("daily", "daily_years", "forward", "forward_years")}, private, compress=True)
+            ("daily", "daily_years", "forward", "forward_years", "daily_complex_models",
+             "daily_complex_models_years")}, private, compress=True)
+    shutil.copy(Path(rl.__file__).with_name("baseline.py"), out / "baseline.py")
+    (out / "baseline.json").write_text(json.dumps(rl.baseline_settings(dcfg, season), indent=1), encoding="utf-8")
 
-    rl.dictionary({"fire_events": rl.EVENTS, "detections": rl.DETECTIONS, "progression_fires": rl.PROGRESSION_FIRES,
+    monthly = pd.read_parquet(out / "monthly_samples.parquet").columns
+    in_months = rl.SAMPLES | {c: d for c, d in (rl.STATIC | rl.MONTHLY).items() if c in monthly}
+    rl.dictionary({"fire_events": rl.EVENTS | rl.EVENTS_GEOMETRY, "detections": rl.DETECTIONS,
+                   "daily_samples": rl.DAILY,
+                   "daily_fire_months": rl.DAILY_MONTHS, "progression_fires": rl.PROGRESSION_FIRES,
                    "progression_steps": rl.PROGRESSION_STEPS, "progression_detections": rl.PROGRESSION_DETECTIONS,
-                   "burn_scars": rl.SCARS, "fire_weather_daily": rl.WEATHER,
-                   "static_250m": rl.STATIC, "monthly_predictors_250m": rl.MONTHLY, "monthly_samples": rl.SAMPLES}
+                   "burn_scars": rl.SCARS, "burn_severity": rl.SEVERITY, "fire_weather_daily": rl.WEATHER,
+                   "static_250m": rl.STATIC, "monthly_predictors_250m": rl.MONTHLY, "filled_cells_250m": rl.FILLED,
+                   "monthly_samples": in_months, "blind_days": rl.BLIND, "sentinel3_only": rl.SENTINEL3,
+                   "reference_scores": rl.SCORES}
                   ).to_csv(out / "DICTIONARY.csv", index=False)
     missing = [set(fires.columns) - set(rl.PROGRESSION_FIRES) - {"geometry"},
-               set(scars["s2"].columns) - set(rl.SCARS) - {"geometry"}, set(MONTHLY_BANDS) - set(rl.MONTHLY)]
+               set(scars["s2"].columns) - set(rl.SCARS) - {"geometry"}, set(MONTHLY_BANDS) - set(rl.MONTHLY),
+               set(monthly) - set(in_months), set(ev.columns) - set(rl.EVENTS) - {"geometry"}]
     if any(missing):
         raise ValueError(f"columns without a description: {missing}")
-    (out / "README.md").write_text(rl.card(cfg, ev, fires, scars, data["days"], sorted(cubes)), encoding="utf-8")
+    s3 = pd.read_csv(tables / "sentinel3_only.csv")[list(rl.SENTINEL3)]  # D-110
+    s3.to_csv(out / "sentinel3_only.csv", index=False)
+    text = rl.card(cfg, ev, fires, scars, data["days"], sorted(cubes), d_rows, s3)
+    (out / "README.md").write_text(text, encoding="utf-8")
+    pd.DataFrame(dcfg["blind_days"], columns=list(rl.BLIND)).to_csv(out / "blind_days.csv", index=False)
     (out / "LICENSE.txt").write_text(rl.LICENCE.format(doi=cfg["doi"]), encoding="utf-8")
     (out / "SHA256SUMS.txt").write_text(rl.checksums(out), encoding="utf-8")
     size = sum(p.stat().st_size for p in out.iterdir()) / 1e6
     log.info("%d files, %.0f MB in %s", len(list(out.iterdir())), size, out)
 
 
+@app.command("fire-ids")
+def fire_ids() -> None:
+    """How many fire names survive a change of the detections: `fire_id` against the old number `event`. Needs `events`.
+
+    Writes outputs/tables/fire_id_stability.csv.
+    """
+    import numpy as np
+    import pandas as pd
+
+    from chehili.data import firms as fm
+
+    c, lab = load_config("release")["fire_ids"], load_config("datasets")["labels"]
+    hot = pd.read_parquet(_interim("hotspots.parquet")).drop(columns="event")
+
+    def named(h: pd.DataFrame) -> pd.DataFrame:
+        """Both names of the fire of every detection, grouped again from scratch."""
+        event = fm.group_events(h["x"].to_numpy(), h["y"].to_numpy(), h["acq_datetime"], lab["group_distance_m"],
+                                lab["group_days"])
+        ev = fm.summarise_events(h, event, strongest_first=True).set_index("event")
+        ids = fm.fire_ids(ev["start"], ev["latitude"], ev["longitude"])
+        return pd.DataFrame({"event": event, "fire_id": ids.loc[event].to_numpy()}, index=h.index)
+
+    full, rng, t = named(hot), np.random.default_rng(c["seed"]), hot["acq_datetime"]
+    season = [min(lab["season_months"]), max(lab["season_months"])]
+    first, last = t.dt.year.min(), t.dt.year.max()
+    cases = {f"last season removed (from {last}-{season[0]:02d})": [hot[t < f"{last}-{season[0]:02d}-01"]],
+             f"first season removed (to {first}-{season[1]:02d})": [hot[t >= f"{first}-{season[1] + 1:02d}-01"]],
+             "rows in another order": [hot.sample(frac=1, random_state=c["seed"])]}
+    cases |= {f"{100 * p:g} % of the detections dropped": [hot[rng.random(len(hot)) >= p] for _ in range(c["draws"])]
+              for p in c["drop_shares"]}
+    rows = []
+    for case, builds in cases.items():
+        new = [named(h) for h in builds]
+        for key in ("fire_id", "event"):
+            n = pd.DataFrame([fm.id_survival(full, x, key) for x in new])
+            share = n["kept"] / n["fires"]
+            rows.append({"case": case, "name": key, "builds": len(n), **n.mean().round(1), "kept_share": share.mean(),
+                         "kept_share_min": share.min()})
+    out = pd.DataFrame(rows)
+    out.to_csv(get_settings().outputs_dir / "tables" / "fire_id_stability.csv", index=False)
+    log.info("%d fires, %d ids\n%s", full["event"].nunique(), full["fire_id"].nunique(),
+             out.round(4).to_string(index=False))
+
+
 @app.command()
-def review(data: bool = True) -> None:
+def review(data: bool = True, trial: bool = typer.Option(False, help="look at the trial build")) -> None:
     """Page to look at the packed data set before publishing -> release/review-<version>/index.html.
 
     Reads only the release folder. `--no-data` copies the page again without rebuilding the pictures.
@@ -2692,7 +2767,7 @@ def review(data: bool = True) -> None:
 
     from chehili.viz import review as rv
 
-    version = load_config("release")["version"]
+    version = load_config("release")["version"] + ("-trial" if trial else "")
     root, assets = get_settings().release_dir, get_settings().outputs_dir.parent / "assets"
     out = root / f"review-{version}"
     out.mkdir(parents=True, exist_ok=True)

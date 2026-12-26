@@ -275,3 +275,31 @@ def summarise_events(hot: pd.DataFrame, labels: np.ndarray, strongest_first: boo
     ev["year"] = ev["start"].dt.year
     ev["month"] = ev["start"].dt.month
     return ev.reset_index()
+
+
+def fire_ids(start: pd.Series, latitude: pd.Series, longitude: pd.Series) -> pd.Series:
+    """Stable fire id from the first detection: `YYYYMMDDThhmm_LAT_LON` (UTC minute, degrees EPSG:4326, 3 decimals).
+
+    It uses nothing but the fire itself, so row order and other fires never change it. Several pixels in the first
+    minute: the one with the highest FRP, then the southernmost, then the westernmost (`summarise_events` with
+    `strongest_first`). Two fires cannot share an id: the same minute and the same 3 decimals mean less than 150 m
+    apart, and the grouping joins everything within 1 km. A duplicate therefore stops the build.
+    """
+    t = pd.to_datetime(start, utc=True).dt.strftime("%Y%m%dT%H%M")
+    ids = pd.Series([f"{a}_{b:.3f}_{c:.3f}" for a, b, c in zip(t, latitude, longitude, strict=True)],
+                    index=start.index, dtype=object)
+    if ids.duplicated().any():
+        raise ValueError(f"fire ids used twice: {sorted(set(ids[ids.duplicated()]))[:5]}")
+    return ids
+
+
+def id_survival(old: pd.DataFrame, new: pd.DataFrame, key: str) -> dict[str, int]:
+    """What happens to the fire names `key` between two builds. Both tables hold detections; the same index is the
+    same detection. Counted over the fires of `old` that still have a detection in `new`:
+    kept = the name still points to that fire; moved = the name now points to another fire (a silent error);
+    gone = the name does not exist any more."""
+    both = old[[key]].join(new[[key]], rsuffix="_new", how="inner")
+    kept = set(both.loc[both[key] == both[f"{key}_new"], key])
+    rest = set(both[key]) - kept
+    moved = rest & set(new[key])
+    return {"fires": len(kept) + len(rest), "kept": len(kept), "moved": len(moved), "gone": len(rest) - len(moved)}

@@ -5,3 +5,6 @@ title: "Chehili: open wildfire data for Tunisian forests"
 # A place seen on at least this many days, nearly always at night, is industry or burning waste, not a vegetation fire (D-041). Marked, not removed.
 steady_heat: {radius_m: 500, min_days: 10, min_night_share: 0.9}
 private: [carte_agricole]      # a source path that contains one of these words stops the build
+published: ["0.1"]             # versions with a DOI: `release` refuses to build them again
+# `fire-ids`: share of the detections dropped at random before the fires are grouped again, number of draws
+fire_ids: {drop_shares: [0.01, 0.05], draws: 20, seed: 42}

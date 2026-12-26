@@ -1,0 +1,11 @@
+case,name,builds,fires,kept,moved,gone,kept_share,kept_share_min
+last season removed (from 2026-05),fire_id,1,8324.0,8324.0,0.0,0.0,1.0,1.0
+last season removed (from 2026-05),event,1,8324.0,8324.0,0.0,0.0,1.0,1.0
+first season removed (to 2012-10),fire_id,1,8216.0,8216.0,0.0,0.0,1.0,1.0
+first season removed (to 2012-10),event,1,8216.0,0.0,7282.0,934.0,0.0,0.0
+rows in another order,fire_id,1,9150.0,9150.0,0.0,0.0,1.0,1.0
+rows in another order,event,1,9150.0,1.0,9149.0,0.0,0.0001092896174863388,0.0001092896174863388
+1 % of the detections dropped,fire_id,20,9089.0,9057.4,0.0,31.6,0.9965232326776814,0.9952643171806167
+1 % of the detections dropped,event,20,9089.0,130.9,8901.6,56.5,0.014396995748395768,0.0
+5 % of the detections dropped,fire_id,20,8854.2,8697.4,0.0,156.8,0.9822858438832451,0.9800405953991881
+5 % of the detections dropped,event,20,8854.2,24.0,8563.8,266.4,0.0027159341242707882,0.00022596316800361542

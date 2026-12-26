@@ -136,6 +136,9 @@ def build(rel: Path, out: Path) -> list[dict]:
     t = det.groupby("event")["time_utc"].agg(["min", "max"]).reindex(ev["event"])
     check("Fires", "First and last detection agree with the fire dates",
           (t["min"].to_numpy() == ev["start_utc"]).all() and (t["max"].to_numpy() == ev["last_utc"]).all())
+    if "fire_id" in ev:  # from 0.2 on
+        same = det["fire_id"].to_numpy() == det["event"].map(ev.set_index("event")["fire_id"]).to_numpy()
+        check("Fires", "Every fire has its own id, and its detections carry it", ev["fire_id"].is_unique and same.all())
     csv = pd.read_csv(rel / "fire_events.csv")
     check("Fires", "The CSV and Parquet files hold the same fires", (csv["event"].to_numpy() == ev["event"].to_numpy()).all())
     rep, heat = hot_places(ev, det), ev["steady_heat"]
@@ -287,12 +290,21 @@ def build(rel: Path, out: Path) -> list[dict]:
     p = gpd.GeoSeries.from_xy(t0.c + (c + 0.5) * t0.a, t0.f + (r + 0.5) * t0.e, crs=crs0).to_crs(4326)
     _js(out / "d/samples.js", "SAMPLES", {"lon": p.x.round(5).tolist(), "lat": p.y.round(5).tolist(),
                                          **_rows(s[["year", "month", "label"]])})
+    daily = {}
+    if (rel / "daily_samples.parquet").exists():  # from 0.2 on
+        daily = {f"{k}.parquet": pd.read_parquet(rel / f"{k}.parquet") for k in ("daily_samples", "daily_fire_months")}
+        d, m = daily.values()
+        fd, md = d.loc[d["label"] == 1, ["block_id", "date"]], m.loc[m["is_fire"], ["block_id", "date"]]
+        check("Samples", "Both daily tables hold the same fire days", np.array_equal(fd, md), f"{len(fd)} fire days, {len(d) - len(fd)} without fire")
+        gap = [c for c in d if d[c].isna().any() and c not in ("log_history", "n_detections")]
+        check("Samples", "No predictor of the daily table is empty (fire history: only in the first year)",
+              not gap and set(d.loc[d["log_history"].isna(), "date"].dt.year) == {d["date"].dt.year.min()}, ", ".join(gap))
     z = zipfile.ZipFile(rel / "reference_scores.zip")
     scores = {x: _rows(pd.read_csv(io.BytesIO(z.read(f"{x}.csv")))) for x in ("daily", "forward")}
 
     tables = {"fire_events.parquet": ev, "detections.parquet": det, "burn_scars_s2.gpkg": gpd.read_file(rel / "burn_scars_s2.gpkg"),
               "burn_scars_landsat.gpkg": gpd.read_file(rel / "burn_scars_landsat.gpkg"), "progression_fires.gpkg": f,
-              "progression_steps.csv": st, "progression_detections.parquet": pd_, "fire_weather_daily.zip": w, "monthly_samples.parquet": s}
+              "progression_steps.csv": st, "progression_detections.parquet": pd_, "fire_weather_daily.zip": w, "monthly_samples.parquet": s, **daily}
     tables = {k: {"rows": len(v), "head": _rows(pd.DataFrame(v.drop(columns="geometry", errors="ignore")).head(6))} for k, v in tables.items()}
     dic = pd.read_csv(rel / "DICTIONARY.csv")
     meaning = dict(zip(dic["column"], dic["meaning"], strict=True))
