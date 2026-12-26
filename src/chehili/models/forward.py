@@ -157,10 +157,12 @@ def run(
 
 
 def summarise(
-    rows: pd.DataFrame, n_boot: int, seed: int, references: list[str] = REFERENCES, weight: str = "n_fire"
+    rows: pd.DataFrame, n_boot: int, seed: int, references: list[str] = REFERENCES, weight: str = "n_fire",
+    bar: list[str] | None = None,
 ) -> pd.DataFrame:
     """Fire-weighted mean over test years, 95 % interval over resampled years, and paired differences to
-    each reference model (and, for ablation variants, to the full model)."""
+    each reference model (and, for ablation variants, to the full model). `bar`: simple models compared with the
+    references, and to which the other models are compared too (D-091)."""
     wide = rows.pivot_table(index="test_year", columns=["metric", "variant", "scorer"], values="value")
     weight = rows.groupby("test_year")[weight].first().reindex(wide.index).to_numpy(float)
     rng = np.random.default_rng(seed)
@@ -177,6 +179,8 @@ def summarise(
         r = {"metric": metric, "variant": variant, "scorer": scorer, "mean": m, "lo": lo, "hi": hi,
              "worst_year": float(v.min()), "best_year": float(v.max())}
         versus = [("full", s) for s in references if scorer not in references and variant == "full"]
+        if variant == "full" and scorer not in [*references, *(bar or [])]:
+            versus += [("full", s) for s in bar or []]
         if variant != "full":
             versus = [("full", scorer)]
         for rv, rs in versus:

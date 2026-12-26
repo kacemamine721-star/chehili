@@ -9,6 +9,7 @@ import pandas as pd
 import pytest
 
 from chehili.danger import daily as dd
+from chehili.data import release as rl
 from chehili.geo.grid import Grid
 from chehili.settings import load_config
 from tests.fixtures import synthetic as syn
@@ -69,6 +70,17 @@ def test_every_test_year_is_scored_from_earlier_years_with_the_planted_rule_foun
     assert when["fwi"] > 0.6 and when["xgb"] > 0.6, when  # the day of the fire stands out by its weather
     assert when["climatology"] == pytest.approx(0.5)  # a map that does not change by day cannot pick the day
     assert set(calib["scorer"]) == {"additive", "xgb", "xgb_no_history"}
+
+
+def test_fwi_percentile_is_a_rank_among_earlier_years_of_the_same_cell(daily):
+    data, _, _ = daily
+    day = np.flatnonzero((data.days.year == 2018) & (data.days.month == 7))[:3]
+    rows = data.frame(np.zeros(3, int), day)
+    got = dd.fwi_percentile(data, rows, range(2015, 2018), SEASON)
+    use = data.days.month.isin(SEASON) & (data.days.year >= 2015) & (data.days.year < 2018)
+    past = data.wx["fwi"][use, data.cell[0]]
+    want = [np.mean((past < v) + 0.5 * (past == v)) for v in rows["fwi"]]
+    np.testing.assert_allclose(got, want, atol=1e-9)
 
 
 def test_benchmark_scores_every_candidate_on_the_same_samples(daily):
@@ -152,3 +164,40 @@ def test_platt_finds_the_right_coefficients_on_rare_weighted_samples():
         beta += np.linalg.solve(x.T @ (x * (w * q * (1 - q))[:, None]), x.T @ (w * (y - q)))
     np.testing.assert_allclose([a, b], beta, atol=2e-3)
     assert abs(beta[0] + np.log(2)) < 0.5 and abs(beta[1] - 1) < 0.1  # and near the truth, within sampling noise
+
+
+def test_public_daily_table_is_enough_to_refit(daily):
+    """Synthetic: the published rows alone give the scores of the simple scorers; dates and licences are respected."""
+    data, fires, cfg = daily
+    s = dd.samples(data, fires, SEASON, cfg, EXTERNAL)
+    grid = Grid("EPSG:32632", 250.0, 500000.0, 4100000.0, 60, 48)
+    rows, months = rl.daily_tables(s, data.b, data.days, grid)
+    assert list(rows) == list(rl.DAILY) and list(months) == list(rl.DAILY_MONTHS)
+    assert set(rl.DAILY_PREDICTORS) == {"doy", "log_history", "log_forest", *dd.WEATHER, *dd.STATIC, *dd.MONTHLY}
+    year = rows["date"].dt.year
+    assert rows.loc[year == YEARS[0], "log_history"].isna().all()  # no year before the first one: empty, not zero
+    assert rows.loc[year > YEARS[0], "log_history"].notna().all()
+    assert (rows["n_detections"].notna() == (rows["label"] == 1)).all()
+    n_days = np.isin(data.days.month, SEASON) & (data.days.year >= YEARS[0]) & (data.days.year < EXTERNAL)
+    total = rows.loc[year < EXTERNAL, "weight"].sum()  # the weights add up to every block-day
+    assert total == pytest.approx(n_days.sum() * len(data.b.cells))
+    tr, te = rows[(year > YEARS[0]) & (year < 2018)], rows[year == 2018]
+    cols = ["log_history", "log_forest", "fwi", "doy"]
+    p = dd.additive_model().fit(tr[cols], tr["label"]).predict_proba(te[cols])[:, 1]
+    want = dd.run(data, fires, SEASON, cfg).rows.set_index(["test_year", "scorer", "metric"])["value"]
+    got = dd.roc_auc_score(te["label"], p, sample_weight=te["weight"])
+    assert got == pytest.approx(want[2018, "additive", "roc_auc"], abs=1e-9)
+    assert months.groupby("fire_no")["is_fire"].sum().eq(1).all()
+
+
+def test_blind_days_are_unknown_not_without_fire(daily):
+    """Synthetic: days without satellite data lose their rows without fire; every other row stays the same (D-109)."""
+    data, fires, cfg = daily
+    first, last = pd.Timestamp("2018-07-05"), pd.Timestamp("2018-07-20")
+    full = dd.samples(data, fires, SEASON, {**cfg, "blind_days": []})
+    cut = dd.samples(data, fires, SEASON, {**cfg, "blind_days": [[first.date(), last.date()]]})
+    for name, fire in (("rows", "label"), ("months", "is_fire")):
+        a, b = getattr(full, name), getattr(cut, name)
+        blind = np.asarray((data.days[a["day"]] >= first) & (data.days[a["day"]] <= last)) & (a[fire] == 0).to_numpy()
+        assert blind.any()
+        pd.testing.assert_frame_equal(a[~blind].reset_index(drop=True), b)

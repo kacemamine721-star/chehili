@@ -38,10 +38,9 @@ log = logging.getLogger(__name__)
 
 WEATHER = ["t2m_c", "rh_pct", "wind_kmh", "wind_max_kmh", "u10", "v10", "rain24_mm", "swvl1",
            "ffmc", "dmc", "dc", "isi", "bui", "fwi", "fwi_7d", "rain_30d", "t2m_7d"]
-STATIC = ["elevation", "slope", "northness", "eastness", "tpi", "frac_tree", "frac_shrub", "frac_crop", "frac_built",
-          "dist_road_m", "pop_log"]
+STATIC = ["elevation", "slope", "northness", "eastness", "tpi", "frac_tree", "frac_shrub", "frac_crop", "frac_built"]
 MONTHLY = ["ndvi", "ndvi_anom", "nbr"]  # of the month before; needs the past-only vegetation of D-028
-REFERENCES = ["climatology", "fwi"]
+REFERENCES = ["climatology", "fwi", "fwi_pct"]  # fwi_pct: the weather reference of the bar since D-092
 # longer weather memory, only for the model benchmark (D-049): what a sequence model would learn from past weather
 WINDOWS = ["t2m_30d", "rh_30d", "fwi_30d", "wind_max_7d", "rain_90d", "days_since_rain"]
 HISTORY_FLOOR = 1e-3  # fires per year in the kernel: keeps the logarithm finite where nothing burned yet
@@ -147,6 +146,16 @@ class Daily:
         return df
 
 
+def fwi_percentile(data: Daily, rows: pd.DataFrame, years: range, season: list[int]) -> np.ndarray:
+    """FWI of `rows` as its rank (0 to 1) among the season days of `years` at the same weather cell (D-092)."""
+    past = np.flatnonzero(data.days.month.isin(season) & data.days.year.isin(years))
+    cell, v, out = data.cell[rows["block"]], rows["fwi"].to_numpy(), np.empty(len(rows))
+    for k in np.unique(cell):
+        s, a = cell == k, np.sort(data.wx["fwi"][past, k])
+        out[s] = (np.searchsorted(a, v[s], "left") + np.searchsorted(a, v[s], "right")) / 2 / len(a)
+    return out
+
+
 def fire_block_days(fires: pd.DataFrame, blocks: Blocks, grid: Grid, days: pd.DatetimeIndex, cfg: dict) -> pd.DataFrame:
     """One row per (block, day) with a forest fire start: n_hotspots = the largest fire that started there."""
     r, c = grid.rowcol_from_id(fires["cell_id"].to_numpy())
@@ -208,6 +217,13 @@ class DailyRun:
     external: dict | None  # external year: its samples and every scorer's predictions, for its intervals (D-079)
 
 
+def blend(*models):
+    """Mean of the logits of the models, equal weights, nothing fitted (D-101)."""
+    def predict(d):
+        return 1 / (1 + np.exp(-np.mean([_logit(m(d)) for m in models], axis=0)))
+    return predict
+
+
 def _draw_nonfire(rng, nb: int, days: np.ndarray, frac: float, fire_key: np.ndarray, n_fire: int):
     """Uniform sample of block-days without fire among `days`; returns (keys, share really kept)."""
     n = rng.binomial(nb * len(days), frac)
@@ -216,14 +232,29 @@ def _draw_nonfire(rng, nb: int, days: np.ndarray, frac: float, fire_key: np.ndar
     return neg, len(neg) / (nb * len(days) - n_fire)  # share really kept, after removing duplicates
 
 
-def run(data: Daily, fires: pd.DataFrame, season: list[int], cfg: dict,
-        bench: bool = False, external: int | None = None) -> DailyRun:
-    """Forward chaining over the test years. `fires` from fire_block_days.
-    With `bench`, the scorers are the references, XGBoost and the candidates of the benchmark (D-049).
-    With `external` (a year after `cfg["years"]`), that year is also scored, by models trained on every year of
-    `cfg["years"]`; its non-fire block-days are drawn apart, so the samples of the other years do not change (D-079)."""
-    from xgboost import XGBClassifier
+@dataclass
+class Samples:
+    """Rows the daily models are fitted and scored on."""
 
+    rows: pd.DataFrame  # every fire block-day and the drawn block-days without fire: predictors, label, w
+    months: pd.DataFrame  # the days of the month of each fire at its block: predictors, group, is_fire
+    fires: pd.DataFrame  # fires used, in the order of `group`
+    fire_year: np.ndarray
+    frac: float  # share of the block-days without fire really kept (forward years)
+
+
+def blind_days(days: pd.DatetimeIndex, periods: list) -> np.ndarray:
+    """True for the days inside `periods` (first and last day, both included)."""
+    out = np.zeros(len(days), bool)
+    for first, last in periods:
+        out |= (days >= pd.Timestamp(first)) & (days <= pd.Timestamp(last))
+    return out
+
+
+def samples(data: Daily, fires: pd.DataFrame, season: list[int], cfg: dict, external: int | None = None) -> Samples:
+    """Rows with their predictors. The history of a row holds the fires of the years before its own year only.
+    With `external`, that year is added, its non-fire block-days drawn apart (D-079).
+    Days without fire inside `cfg["blind_days"]` are removed after the draw, so the other rows do not change (D-109)."""
     rng, frac = np.random.default_rng(cfg["seed"]), cfg["nonfire_fraction"]
     y0, y1 = cfg["years"]
     if external is not None and external <= y1:
@@ -264,9 +295,26 @@ def run(data: Daily, fires: pd.DataFrame, season: list[int], cfg: dict,
         allf = pd.concat([allf, prepare(neg_x // 100000, neg_x % 100000).assign(label=0, w=1 / frac_x, big=False)],
                          ignore_index=True)
     comp = pd.concat([prepare(cmp_["block"], cmp_["day"]), cmp_[["group", "is_fire"]]], axis=1)
+    blind = blind_days(data.days, cfg.get("blind_days", []))
+    allf = allf[(allf["label"] == 1) | ~blind[allf["day"]]].reset_index(drop=True)
+    comp = comp[comp["is_fire"] | ~blind[comp["day"]]].reset_index(drop=True)
     bad = allf[["fwi", "log_forest"]].isna().any(axis=None)
     if bad:
         raise ValueError("missing weather in the samples")
+    return Samples(allf, comp, fires, fire_year, frac)
+
+
+def run(data: Daily, fires: pd.DataFrame, season: list[int], cfg: dict,
+        bench: bool = False, external: int | None = None) -> DailyRun:
+    """Forward chaining over the test years. `fires` from fire_block_days.
+    With `bench`, the scorers are the references, XGBoost and the candidates of the benchmark (D-049).
+    With `external` (a year after `cfg["years"]`), that year is also scored, by models trained on every year of
+    `cfg["years"]`; its non-fire block-days are drawn apart, so the samples of the other years do not change (D-079)."""
+    from xgboost import XGBClassifier
+
+    y0, y1 = cfg["years"]
+    s = samples(data, fires, season, cfg, external)
+    allf, comp, fires, fire_year, frac = s.rows, s.months, s.fires, s.fire_year, s.frac
     tree = ["doy", "log_forest", *WEATHER, *STATIC, *MONTHLY]
     rows, calib, preds, ext = [], [], [], None
     keep_p = set(cfg.get("calibration", {}).get("scorers", [])) if not bench else set()
@@ -294,14 +342,16 @@ def run(data: Daily, fires: pd.DataFrame, season: list[int], cfg: dict,
         scorers = {
             "climatology": clim,
             "fwi": lambda d: d["fwi"],
+            "fwi_pct": lambda d, ty=ty: fwi_percentile(data, d, range(y0, ty), season),
             "climatology_x_fwi": lambda d, clim=clim: clim(d) * d["fwi"],
             "additive": fitted(additive_model(), ["log_history", "log_forest", "fwi", "doy"]),
             "xgb_no_history": fitted(XGBClassifier(**cfg["xgb"], random_state=cfg["seed"], n_jobs=4), tree),
             "xgb": fitted(XGBClassifier(**cfg["xgb"], random_state=cfg["seed"], n_jobs=4), [*tree, "log_history"]),
         }
+        scorers["blend"] = blend(scorers["xgb"], scorers["additive"])
         if bench:  # same samples and years; the candidates use the predictors of the full XGBoost
             full = [*tree, "log_history"]
-            scorers = {k: scorers[k] for k in ("climatology", "fwi", "xgb")}
+            scorers = {k: scorers[k] for k in (*REFERENCES, "xgb")}
             scorers |= {k: fitted(m, full) for k, m in benchmark_models(cfg).items()}
             for k, extra in (("xgb_windows", WINDOWS), ("xgb_weekday", ["weekday"])):
                 scorers[k] = fitted(XGBClassifier(**cfg["xgb"], random_state=cfg["seed"], n_jobs=4), [*full, *extra])

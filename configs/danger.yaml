@@ -10,6 +10,13 @@ weather:
 
 daily:
   block: 4                       # 4 x 4 cells of the 250 m grid = 1 km
+  # Suomi-NPP gave no data at all (runs of 4 days or more, D-109): "no fire" is unknown, these days are left out
+  blind_days:
+    - [2022-07-27, 2022-08-10]
+    - [2024-05-30, 2024-06-03]
+    - [2024-07-10, 2024-07-16]
+    - [2024-07-24, 2024-07-29]
+    - [2026-07-11, 2026-07-17]
   night_shift_h: 6               # a fire first seen at 00-02 UTC started under the weather of the day before
   years: [2012, 2025]            # 2026 stays the untouched external year
   external_year: 2026            # scored once by `daily-external`, after everything else is fixed (D-079)

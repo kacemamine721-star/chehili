@@ -2696,8 +2696,8 @@ def weather(workers: int = 6) -> None:
     wx.download(_grid().lonlat_bbox(0), load_config("danger")["weather"], _data("weather"), workers)
 
 
-def _daily_run(bench: bool, external: int | None = None):
-    """Samples and forward run of the daily danger (shared by `daily-danger`, `daily-benchmark`, `daily-external`)."""
+def _daily_inputs(last: int):
+    """(config, blocks, predictors, fire block-days, season months) of the daily danger, up to the year `last`."""
     import pandas as pd
 
     from chehili.danger import daily as dd
@@ -2705,7 +2705,6 @@ def _daily_run(bench: bool, external: int | None = None):
 
     cfg, grid = load_config("danger")["daily"], _grid()
     season = load_config("datasets")["labels"]["season_months"]
-    last = external if external is not None else cfg["years"][1]
     mask, _, _ = _fire_and_hotspots()
     ev = pd.read_parquet(_interim("events.parquet"))
     ev = ev[(ev["cell_id"] >= 0) & ev["year"].between(cfg["years"][0], last)]
@@ -2724,6 +2723,15 @@ def _daily_run(bench: bool, external: int | None = None):
             raise ValueError("fire starts in the season after the end of the weather record")
         ev = ev[~after.to_numpy()]
     fires = dd.fire_block_days(ev, blocks, grid, data.days, cfg)
+    return cfg, blocks, data, fires, season
+
+
+def _daily_run(bench: bool, external: int | None = None):
+    """Samples and forward run of the daily danger (shared by `daily-danger`, `daily-benchmark`, `daily-external`)."""
+    from chehili.danger import daily as dd
+
+    last = external if external is not None else load_config("danger")["daily"]["years"][1]
+    cfg, blocks, data, fires, season = _daily_inputs(last)
     return cfg, blocks, data, dd.run(data, fires, season, cfg, bench, external)
 
 
@@ -2754,12 +2762,13 @@ def _daily_scores(bench: bool) -> None:
 
     rep = get_settings().outputs_dir
     name, refs = ("daily_benchmark", [*dd.REFERENCES, "xgb"]) if bench else ("daily", dd.REFERENCES)
+    bar = None if bench else ["climatology_x_fwi", "additive"]
     cfg, blocks, data, run = _daily_run(bench)
     rows, calib = run.rows, run.calib
     big = rows["metric"].str.endswith("_big")
     summ = pd.concat([
-        summarise(rows[~big], cfg["bootstrap"], cfg["seed"], refs),
-        summarise(rows[big & (rows["n_big"] > 0)], cfg["bootstrap"], cfg["seed"], refs, "n_big"),
+        summarise(rows[~big], cfg["bootstrap"], cfg["seed"], refs, bar=bar),
+        summarise(rows[big & (rows["n_big"] > 0)], cfg["bootstrap"], cfg["seed"], refs, "n_big", bar),
     ], ignore_index=True)
     for d in ("metrics", "tables"):
         (rep / d).mkdir(parents=True, exist_ok=True)

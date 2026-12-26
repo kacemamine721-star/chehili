@@ -15,6 +15,8 @@ log = logging.getLogger(__name__)
 
 # static bands that are not predictors (masks / identifiers / categorical)
 NON_PREDICTOR_STATIC = {"aoi", "gov_id", "lc_major", "forest_frac"}
+# population 2020, roads 2026: later than most fires, never a predictor (rule 3, D-096)
+LATE_MAPS = {"pop_log", "dist_road_m", "spi3"}  # spi3: its normal, 1991-2020, holds later years (D-106)
 
 
 def cube_path(cube_dir: Path, year: int, month: int) -> Path:
@@ -56,5 +58,5 @@ def extract(
 
 
 def predictor_columns(static_names: list[str], monthly_names: list[str], extra: list[str]) -> list[str]:
-    stat = [n for n in static_names if n not in NON_PREDICTOR_STATIC]
-    return stat + list(extra) + list(monthly_names)
+    names = [n for n in static_names if n not in NON_PREDICTOR_STATIC] + list(extra) + list(monthly_names)
+    return [n for n in names if n not in LATE_MAPS]
