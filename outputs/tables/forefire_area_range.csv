@@ -1,0 +1,9 @@
+scale,label,factor,fires,inside_share,from,to,answer,real_area_below,real_area_above
+pixel,effis_outline,held_out,50,0.2,0.1124,0.3304,STOP,15,25
+pixel,effis_outline,factor_1,50,0.0,0.0,0.0714,STOP,48,2
+pixel,scar,held_out,38,0.1316,0.0575,0.2733,STOP,11,22
+pixel,scar,factor_1,38,0.0,0.0,0.0918,STOP,37,1
+point,effis_outline,held_out,50,0.2,0.1124,0.3304,STOP,17,23
+point,effis_outline,factor_1,50,0.0,0.0,0.0714,STOP,48,2
+point,scar,held_out,38,0.1316,0.0575,0.2733,STOP,14,19
+point,scar,factor_1,38,0.0,0.0,0.0918,STOP,37,1

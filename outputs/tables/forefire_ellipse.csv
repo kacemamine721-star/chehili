@@ -1,0 +1,65 @@
+scale,label,ellipse,question,fires,mean_gain,from,to,answer
+pixel,effis_outline,ten,single_run_sorensen,50,0.4614,0.419,0.5043,YES
+pixel,effis_outline,ten,ensemble_log_brier_ratio,50,4.1777,4.0009,4.3478,YES
+pixel,effis_outline,fitted,single_run_sorensen,50,0.0319,-0.0083,0.0693,NOT SHOWN
+pixel,effis_outline,fitted,ensemble_log_brier_ratio,50,0.1792,0.0839,0.272,YES
+pixel,effis_outline,ten_lb2,single_run_sorensen,50,0.4394,0.3962,0.4817,YES
+pixel,effis_outline,ten_lb2,ensemble_log_brier_ratio,50,3.3324,3.1286,3.5358,YES
+pixel,effis_outline,ten_lb3,single_run_sorensen,50,0.4099,0.3666,0.4541,YES
+pixel,effis_outline,ten_lb3,ensemble_log_brier_ratio,50,2.4306,2.2376,2.621,YES
+pixel,effis_outline,fitted_lb2,single_run_sorensen,50,0.0539,0.0108,0.0939,YES
+pixel,effis_outline,fitted_lb2,ensemble_log_brier_ratio,50,-0.0064,-0.0776,0.0648,NOT SHOWN
+pixel,effis_outline,fitted_lb3,single_run_sorensen,50,0.0756,0.0288,0.1191,YES
+pixel,effis_outline,fitted_lb3,ensemble_log_brier_ratio,50,-0.0553,-0.1302,0.0119,NOT SHOWN
+pixel,scar,ten,single_run_sorensen,38,0.4761,0.425,0.5266,YES
+pixel,scar,ten,ensemble_log_brier_ratio,38,4.1192,3.9178,4.3176,YES
+pixel,scar,fitted,single_run_sorensen,38,0.0319,-0.009,0.0722,NOT SHOWN
+pixel,scar,fitted,ensemble_log_brier_ratio,38,0.1595,0.0646,0.2582,YES
+pixel,band_0,ten,single_run_sorensen,34,0.1583,0.0888,0.2294,YES
+pixel,band_0,ten,ensemble_log_brier_ratio,34,0.7169,0.4886,0.9639,YES
+pixel,band_0,fitted,single_run_sorensen,34,-0.0057,-0.0153,0.0032,NOT SHOWN
+pixel,band_0,fitted,ensemble_log_brier_ratio,34,-0.0189,-0.0646,0.0249,NOT SHOWN
+pixel,band_15,ten,single_run_sorensen,43,0.5193,0.4685,0.5681,YES
+pixel,band_15,ten,ensemble_log_brier_ratio,43,3.9077,3.6714,4.1259,YES
+pixel,band_15,fitted,single_run_sorensen,43,0.0204,-0.0084,0.0492,NOT SHOWN
+pixel,band_15,fitted,ensemble_log_brier_ratio,43,0.0604,-0.0077,0.1296,NOT SHOWN
+pixel,band_27,ten,single_run_sorensen,45,0.5175,0.473,0.5626,YES
+pixel,band_27,ten,ensemble_log_brier_ratio,45,4.256,4.0438,4.4691,YES
+pixel,band_27,fitted,single_run_sorensen,45,0.0263,-0.0073,0.0608,NOT SHOWN
+pixel,band_27,fitted,ensemble_log_brier_ratio,45,0.0914,0.0108,0.175,YES
+pixel,band_9,ten,single_run_sorensen,39,0.5443,0.4939,0.5903,YES
+pixel,band_9,ten,ensemble_log_brier_ratio,39,3.159,2.8913,3.4211,YES
+pixel,band_9,fitted,single_run_sorensen,39,0.0033,-0.0227,0.0292,NOT SHOWN
+pixel,band_9,fitted,ensemble_log_brier_ratio,39,0.0172,-0.0938,0.1056,NOT SHOWN
+point,effis_outline,ten,single_run_sorensen,50,0.3978,0.3553,0.4416,YES
+point,effis_outline,ten,ensemble_log_brier_ratio,50,4.4425,4.2507,4.627,YES
+point,effis_outline,fitted,single_run_sorensen,50,0.0227,-0.0189,0.062,NOT SHOWN
+point,effis_outline,fitted,ensemble_log_brier_ratio,50,0.2413,0.1329,0.3508,YES
+point,effis_outline,ten_lb2,single_run_sorensen,50,0.3818,0.3356,0.4264,YES
+point,effis_outline,ten_lb2,ensemble_log_brier_ratio,50,3.5681,3.3521,3.7689,YES
+point,effis_outline,ten_lb3,single_run_sorensen,50,0.36,0.3173,0.4048,YES
+point,effis_outline,ten_lb3,ensemble_log_brier_ratio,50,2.6476,2.4493,2.8537,YES
+point,effis_outline,fitted_lb2,single_run_sorensen,50,0.0409,-0.0052,0.0841,NOT SHOWN
+point,effis_outline,fitted_lb2,ensemble_log_brier_ratio,50,-0.0115,-0.0903,0.0703,NOT SHOWN
+point,effis_outline,fitted_lb3,single_run_sorensen,50,0.0611,0.0106,0.1071,YES
+point,effis_outline,fitted_lb3,ensemble_log_brier_ratio,50,-0.0872,-0.1631,-0.0204,NO
+point,scar,ten,single_run_sorensen,38,0.3869,0.3436,0.4301,YES
+point,scar,ten,ensemble_log_brier_ratio,38,4.3769,4.1846,4.5596,YES
+point,scar,fitted,single_run_sorensen,38,0.0287,-0.0111,0.0679,NOT SHOWN
+point,scar,fitted,ensemble_log_brier_ratio,38,0.2512,0.1425,0.3661,YES
+point,band_0,ten,single_run_sorensen,34,0.2247,0.1562,0.2954,YES
+point,band_0,ten,ensemble_log_brier_ratio,34,1.0641,0.7779,1.3702,YES
+point,band_0,fitted,single_run_sorensen,34,0.0099,0.0032,0.0176,YES
+point,band_0,fitted,ensemble_log_brier_ratio,34,0.1106,0.0504,0.1889,YES
+point,band_15,ten,single_run_sorensen,43,0.4511,0.3965,0.5044,YES
+point,band_15,ten,ensemble_log_brier_ratio,43,4.353,4.087,4.6122,YES
+point,band_15,fitted,single_run_sorensen,43,0.0144,-0.0178,0.0491,NOT SHOWN
+point,band_15,fitted,ensemble_log_brier_ratio,43,0.109,0.0186,0.2016,YES
+point,band_27,ten,single_run_sorensen,45,0.4339,0.3865,0.4815,YES
+point,band_27,ten,ensemble_log_brier_ratio,45,4.6361,4.3903,4.8813,YES
+point,band_27,fitted,single_run_sorensen,45,0.0056,-0.0335,0.0458,NOT SHOWN
+point,band_27,fitted,ensemble_log_brier_ratio,45,0.1294,0.0281,0.2339,YES
+point,band_9,ten,single_run_sorensen,39,0.5153,0.4596,0.5699,YES
+point,band_9,ten,ensemble_log_brier_ratio,39,3.6382,3.3023,3.9574,YES
+point,band_9,fitted,single_run_sorensen,39,0.017,-0.0069,0.0427,NOT SHOWN
+point,band_9,fitted,ensemble_log_brier_ratio,39,0.1055,0.023,0.1898,YES

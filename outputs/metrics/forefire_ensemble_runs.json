@@ -25,11 +25,12 @@
     "2017": 0.18,
     "2019": 0.18,
     "2020": 0.18,
-    "2021": 0.18,
+    "2021": 0.12,
     "2022": 0.18,
     "2023": 0.18,
     "2025": 0.18
   },
+  "factor_all_tier_a": 0.18,
   "factor_1_tiers": [
     "A"
   ],
@@ -573,64 +574,6 @@
       "failed": []
     },
     {
-      "effis_id": "348",
-      "fuel_class_shares_of_burnable": {
-        "broadleaf_forest": 0.07789529053148053,
-        "conifer_forest": 0.14199588681409175,
-        "grass_steppe": 0.0026321802903374624,
-        "mixed_forest": 0.007738308247498243,
-        "orchard": 0.0471244346525134,
-        "scrub": 0.15160021902499385,
-        "stubble": 0.5709313304906074,
-        "wetland": 8.234994847738826e-05
-      },
-      "sparse_share_of_burnable": 0.00262183265283245,
-      "first_pass_utc": "2016-08-21 01:10:00+00:00",
-      "start_pass": 0,
-      "domain_cells": [
-        1589,
-        1466
-      ],
-      "cgls_year": 2015,
-      "regime": "A",
-      "rain_mm_range": [
-        492.8709716796875,
-        1095.082763671875
-      ],
-      "fuel_model_shares_of_burnable": {
-        "map": {
-          "GR2": 0.6180557651431208,
-          "GR4": 0.0026321802903374624,
-          "GR7": 8.234994847738826e-05,
-          "SH5": 0.12598119316883463,
-          "SH7": 0.23125547023545187,
-          "TU1": 0.021828772468385813,
-          "TU5": 0.00016426874539206767
-        }
-      },
-      "unburnable_share": 0.004337459872915517,
-      "landcover_year": 2015,
-      "outline_unburnable_share": 0.00577374532072838,
-      "burnable_with_srtm_terrain": 8.105649378926174e-05,
-      "weather_cell_lonlat": [
-        8.4,
-        36.3
-      ],
-      "ffmc_start": 97.15275919897316,
-      "dead_moisture_min": 0.07497555746218723,
-      "dead_moisture_max": 0.19567831178588135,
-      "wind_10m_mean_ms": 1.9922643632016774,
-      "era5_mean_direction": [
-        0.19894177200917373,
-        -0.9800113118479041
-      ],
-      "observed_axis": [
-        -0.9381772928638802,
-        -0.3461551200756694
-      ],
-      "failed": []
-    },
-    {
       "effis_id": "8416",
       "fuel_class_shares_of_burnable": {
         "broadleaf_forest": 0.0210174290989726,
@@ -685,6 +628,64 @@
       "observed_axis": [
         0.8534594711992519,
         0.5211592184930562
+      ],
+      "failed": []
+    },
+    {
+      "effis_id": "348",
+      "fuel_class_shares_of_burnable": {
+        "broadleaf_forest": 0.07789529053148053,
+        "conifer_forest": 0.14199588681409175,
+        "grass_steppe": 0.0026321802903374624,
+        "mixed_forest": 0.007738308247498243,
+        "orchard": 0.0471244346525134,
+        "scrub": 0.15160021902499385,
+        "stubble": 0.5709313304906074,
+        "wetland": 8.234994847738826e-05
+      },
+      "sparse_share_of_burnable": 0.00262183265283245,
+      "first_pass_utc": "2016-08-21 01:10:00+00:00",
+      "start_pass": 0,
+      "domain_cells": [
+        1589,
+        1466
+      ],
+      "cgls_year": 2015,
+      "regime": "A",
+      "rain_mm_range": [
+        492.8709716796875,
+        1095.082763671875
+      ],
+      "fuel_model_shares_of_burnable": {
+        "map": {
+          "GR2": 0.6180557651431208,
+          "GR4": 0.0026321802903374624,
+          "GR7": 8.234994847738826e-05,
+          "SH5": 0.12598119316883463,
+          "SH7": 0.23125547023545187,
+          "TU1": 0.021828772468385813,
+          "TU5": 0.00016426874539206767
+        }
+      },
+      "unburnable_share": 0.004337459872915517,
+      "landcover_year": 2015,
+      "outline_unburnable_share": 0.00577374532072838,
+      "burnable_with_srtm_terrain": 8.105649378926174e-05,
+      "weather_cell_lonlat": [
+        8.4,
+        36.3
+      ],
+      "ffmc_start": 97.15275919897316,
+      "dead_moisture_min": 0.07497555746218723,
+      "dead_moisture_max": 0.19567831178588135,
+      "wind_10m_mean_ms": 1.9922643632016774,
+      "era5_mean_direction": [
+        0.19894177200917373,
+        -0.9800113118479041
+      ],
+      "observed_axis": [
+        -0.9381772928638802,
+        -0.3461551200756694
       ],
       "failed": []
     },

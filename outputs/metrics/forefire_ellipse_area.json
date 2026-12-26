@@ -1,0 +1,34 @@
+{
+  "rule": "D-090",
+  "fires": "tier A, 2016-2025, held-out speed factor; no 2026 fire",
+  "beats_ellipse": false,
+  "against_10_percent_of_wind": [
+    "YES",
+    "YES"
+  ],
+  "against_fitted_ellipse": [
+    "NOT SHOWN",
+    "YES"
+  ],
+  "fitted_share_of_wind_by_year": {
+    "2016": 0.004275848395290786,
+    "2017": 0.004949828998598496,
+    "2019": 0.004072236566943605,
+    "2020": 0.004275848395290786,
+    "2021": 0.003350239101562501,
+    "2022": 0.004275848395290786,
+    "2023": 0.004072236566943605
+  },
+  "real_area_in_10_90_range": {
+    "scale": "pixel",
+    "label": "effis_outline",
+    "factor": "held_out",
+    "fires": 50,
+    "inside_share": 0.2,
+    "from": 0.11243629945973886,
+    "to": 0.3303737210448524,
+    "answer": "STOP",
+    "real_area_below": 15,
+    "real_area_above": 25
+  }
+}
