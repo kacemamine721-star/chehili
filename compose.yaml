@@ -32,3 +32,10 @@ services:
     image: chehili-windninja:4.0.0
     volumes:
       - ./data:/data
+
+  # Test of complex models (D-111): docker compose --profile tools build deep, after `docker compose build`
+  deep:
+    <<: *common
+    profiles: [tools]
+    build: docker/deep
+    image: chehili-deep:0.1
