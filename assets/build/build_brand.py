@@ -174,10 +174,10 @@ png(svg(1400, 400, poster(1400, 400, 136, 960, -14, 2.72, 70, 262)), 2800, 800).
 png(svg(1280, 640, poster(1280, 640, 118, 762, 34, 3.5, 80, 372)), 1280, 640).convert("RGB").save(
     B / "social-card.png", optimize=True)
 
-STEPS = [("Data", "Open fire data", "Fires, burn scars, weather", "and predictors", "First layers"),
+STEPS = [("Data", "Open fire data", "Fires, burn scars, weather", "and predictors", "Version 0.1 published"),
          ("When", "Daily danger", "Fire history, weather and", "forest, on a 1 km grid", "First baseline"),
          ("How", "Fire spread", "Observed progressions,", "Rothermel, ForeFire", "Tested on 2026"),
-         ("Fit", "Own engine", "JAX model fitted to", "Tunisian fires", "Research"),
+         ("Fit", "Own engine", "JAX model fitted to", "Tunisian fires", "On hold"),
          ("Use", "Platform", "Danger, detections and", "spread on one dated map", "Planned")]
 
 
@@ -220,9 +220,11 @@ def fires(t) -> str:
         x, h = 50 + k * 45, (base - top) * n / best
         body += f'<rect x="{x}" y="{base - h:.1f}" width="33" height="{h:.1f}" fill="{t["detection"]}"/>'
         body += text(f"’{y[2:]}", x + 16.5, base + 26, 16, t["text-soft"], anchor="middle")
-        body += text(str(n), x + 16.5, base - h - 9, 16, t["text"], "rubik", 500, "middle")
+        body += text(f"{n}{'*' * (y in DATA['blind_days'])}", x + 16.5, base - h - 9, 16, t["text"], "rubik", 500, "middle")
     body += text("Fires per year", 50, 176, 19, t["text"], "rubik", 600)
     body += f'<path d="M50 {base + .5}h663" stroke="{t["text-soft"]}"/>'
+    *first, last = map(str, DATA["blind_days"].values())
+    body += text(f"* The satellite gave no data for {', '.join(first)} and {last} days of these seasons: the count may be too low", 50, 618, 14.5, t["text-soft"])
     s1, s2 = 5.1, 3.2 + 1.9 * 50**.5
     body += f'<rect x="50" y="{650 - s1 / 2}" width="{s1}" height="{s1}" fill="{t["detection"]}"/>' + text("1 satellite detection", 64, 656, 16, t["text-soft"])
     return body + f'<rect x="250" y="{650 - s2 / 2}" width="{s2}" height="{s2}" fill="{t["detection"]}"/>' + text("50 or more", 276, 656, 16, t["text-soft"])
@@ -262,7 +264,7 @@ def scars(t) -> str:
     return body + text("5 km", 1350 - km - 10, 110, 16, t["text"], "rubik", 500, "end")
 
 
-METHODS = [("fwi", "Fire Weather Index"), ("climatology", "Fire history + month"), ("additive", "Simple model"), ("xgb", "XGBoost")]
+METHODS = [("fwi", "Fire Weather Index"), ("climatology", "Fire history + month"), ("additive", "Simple model"), ("blend", "Our model")]
 
 
 def danger(t) -> str:
@@ -276,7 +278,7 @@ def danger(t) -> str:
         for k, (m, lab) in enumerate(METHODS):
             y, (v, l, h) = 206 + k * 50, DATA["danger"][metric][m]
             px = lambda q, lo=lo, hi=hi, x=x, w=w: x + w * (q - lo) / (hi - lo)  # noqa: E731
-            model = m in ("additive", "xgb")
+            model = m in ("additive", "blend")
             if metric == "capture_top5":
                 body += text(lab, x - 16, y + 21, 18, t["text"], "rubik", 600 if model else 400, "end")
             body += f'<rect x="{x}" y="{y}" width="{max(px(v) - x, 0):.1f}" height="28" fill="{t["select"] if model else t["map-shade"] if t["text"] == INK else t["text-soft"]}"/>'

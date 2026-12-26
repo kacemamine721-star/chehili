@@ -12,6 +12,7 @@ import pandas as pd
 import rasterio
 
 from chehili import cli
+from chehili.settings import load_config
 
 # Sentinel-2 scars to draw, four different forests (effis_id)
 SCARS = ["50923", "49801", "646806", "217484"]
@@ -54,10 +55,14 @@ for i in SCARS:
                   "rows": ["".join(map(str, row)) for row in cls]})
 
 d = json.loads((out_dir / "metrics" / "daily.json").read_text())
-danger = {m: {s["scorer"]: [s["mean"], s["lo"], s["hi"]] for s in d["summary"] if s["metric"] == m}
+danger = {m: {s["scorer"]: [s["mean"], s["lo"], s["hi"]] for s in d["summary"]
+              if s["metric"] == m and s["variant"] == "full"}
           for m in ("capture_top5", "when_auc")}
 years = {int(k): int(v) for k, v in ev.groupby("year").size().items()}
-res = {"forest_share": forest, "fires": fires, "fires_per_year": years, "scars": scars, "scar_px_m": SCAR_PX,
+blind = {}  # season days without any satellite data, per year (D-109)
+for a, b in load_config("danger")["daily"]["blind_days"]:
+    blind[str(a)[:4]] = blind.get(str(a)[:4], 0) + (pd.Timestamp(b) - pd.Timestamp(a)).days + 1
+res = {"blind_days": blind, "forest_share": forest, "fires": fires, "fires_per_year": years, "scars": scars, "scar_px_m": SCAR_PX,
        "danger": danger, "danger_years": [min(map(int, d["fires_per_year"]["n_fire"])), max(map(int, d["fires_per_year"]["n_fire"]))],
        "danger_fires": sum(d["fires_per_year"]["n_fire"].values()), "governorates": len(cli._region()["boundaries"]["points"])}
 Path("/app/assets/build/readme_data.json").write_text(json.dumps(res, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
