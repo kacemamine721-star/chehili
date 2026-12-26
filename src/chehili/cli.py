@@ -1213,7 +1213,7 @@ def _forefire_simulate(fires, fuels: dict, factors, parts, keep_shapes: bool,
     def tables_of(codes: tuple[str, ...], live: str, k: float):
         if (codes, live, k) not in table_cache:
             table_cache[codes, live, k] = sim.fuel_tables(list(codes), tuple(cfg["live_moisture"][live]),
-                                                          cfg["moisture_step"], cfg["spatialIncrement"], k)
+                                                          cfg["moisture_step"], cfg["spatialIncrement"] / k)
         return table_cache[codes, live, k]
     params = {k: cfg[k] for k in ("model", "spatialIncrement", "minimalPropagativeFrontDepth", "perimeterResolution",
                                   "relax", "minSpeed", "wind_cell_m")}
@@ -1436,7 +1436,7 @@ def _forefire_simulate(fires, fuels: dict, factors, parts, keep_shapes: bool,
                 if member is not None and member != "era5":  # D-083: one steady direction, the hourly speeds
                     uv["u"], uv["v"] = sim.wind_along(hours["u"], hours["v"], ens.rotate(mean_dir, float(member)))
                 table_text, where = tables_of(codes, live, k)
-                case = {"params": params, "fuel_table": table_text, "west": w, "south": s, "res": res,
+                case = {"params": params, "fuel_table": table_text, "rate_factor": k, "west": w, "south": s, "res": res,
                         "altitude": alt, "burnable": burnable, "models": models,
                         "wind_factor": wind[name], "start_nodes": sim.front_nodes(seen[0], cfg["perimeterResolution"]),
                         "hours": {**hours, **uv, "fuel": sim.hourly_fuel_index(moisture, list(codes), where)},

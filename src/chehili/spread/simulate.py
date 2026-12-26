@@ -85,8 +85,7 @@ def seen_by_pass(dets: pd.DataFrame, outline) -> list:
     return out
 
 
-def fuel_table(fuel_code: str, live: tuple[float, float], step: float, min_rate_m_h: float,
-               rate_factor: float = 1.0) -> tuple[str, np.ndarray]:
+def fuel_table(fuel_code: str, live: tuple[float, float], step: float, min_rate_m_h: float) -> tuple[str, np.ndarray]:
     """One Scott & Burgan (2005) fuel model as ForeFire RothermelAndrews2018 rows, one per dead fuel moisture
     0, step, 2 step, ... up to the model's dead moisture of extinction (index i + 1 = moisture i * step). `live`:
     (herbaceous, woody) live fuel moisture as fractions. Returns (table, moistures).
@@ -101,8 +100,8 @@ def fuel_table(fuel_code: str, live: tuple[float, float], step: float, min_rate_
     The no-wind rate is never under `min_rate_m_h` (m per hour): a ForeFire front whose rate is zero (at extinction)
     stops for ever, and a node is updated only after it moved `spatialIncrement`, so a slower one misses the hourly
     weather (D-066, D-067).
-    `rate_factor` multiplies every rate of the table (D-072): the heat content scales the no-wind rate, and the wind and
-    slope factors multiply it. The floor is applied after it.
+    A rate factor (D-072) must not go through the heat content: ForeFire caps the wind at 0.9 x the reaction intensity,
+    which holds it, so the cap would shrink too (D-097). See `rate_factor` in `run_fire`.
     """
     import copy
 
@@ -128,21 +127,20 @@ def fuel_table(fuel_code: str, live: tuple[float, float], step: float, min_rate_
     moist = np.arange(0.0, full.moisture_of_extinction_dead + step / 2, step)
     lines = [ANDREWS_HEADER]
     for i, m in enumerate(moist):
-        rate = max(rate_factor * no_wind_rate(full, float(m), *live), min_rate_m_h / 1000)  # km/h
+        rate = max(no_wind_rate(full, float(m), *live), min_rate_m_h / 1000)  # km/h
         heat = HEAT_BTU_LB * rate / reference
         lines.append(f"{i + 1};{loads.sum() * T_AC_PER_KG_M2:.4f};{full.fuel_bed_depth / FT:.4f};100;"
                      f"{sigma * FT * 100:.2f};{heat:.3f};32;0.0555;0.010;0.0")
     return "\n".join(lines), moist
 
 
-def fuel_tables(codes: list[str], live: tuple[float, float], step: float, min_rate_m_h: float,
-                rate_factor: float = 1.0) -> tuple[str, dict]:
+def fuel_tables(codes: list[str], live: tuple[float, float], step: float, min_rate_m_h: float) -> tuple[str, dict]:
     """Several fuel models in one ForeFire table (D-063): the rows of `fuel_table` of each model one after the other.
     Returns (table, {code: (offset, moistures)}): the row of `code` at moisture step i (0-based) has index
-    offset + i + 1. `rate_factor`: see `fuel_table`."""
+    offset + i + 1."""
     lines, where, offset = [ANDREWS_HEADER], {}, 0
     for code in codes:
-        text, moist = fuel_table(code, live, step, min_rate_m_h, rate_factor)
+        text, moist = fuel_table(code, live, step, min_rate_m_h)
         for row in text.splitlines()[1:]:
             i, rest = row.split(";", 1)
             lines.append(f"{int(i) + offset};{rest}")
@@ -396,7 +394,9 @@ def run_fire(case: dict) -> dict:
     `case["hours"]`: t (s), u, v (wind, m/s; times `case["wind_factor"]`, a value per cell, rows
     south to north, it is the mid-flame wind; without it u, v are mid-flame) and fuel: table index of the hour, one
     value (one fuel on the burnable cells) or one per model (hours x models) with `case["models"]`, the model of each
-    cell (column of `fuel`, -1 where nothing burns; then `burnable` is not used)."""
+    cell (column of `fuel`, -1 where nothing burns; then `burnable` is not used).
+    `case["rate_factor"]` (default 1) multiplies every spread rate (D-097): ForeFire runs with all times multiplied by
+    it, and the times given back are real ones."""
     import pyforefire
     import shapely
     from pyforefire.helpers import printToPathe
@@ -414,7 +414,9 @@ def run_fire(case: dict) -> dict:
     ff["SWx"], ff["SWy"], ff["Lx"], ff["Ly"] = w, s, lx, ly
     ff.execute(f"FireDomain[sw=({w},{s},0);ne=({w + lx},{s + ly},0);t=0.]")
     ff.addLayer("propagation", p["model"], "propagationModel")
-    hours = case["hours"]
+    rate = case.get("rate_factor", 1.0)
+    hours = {**case["hours"], "t": np.asarray(case["hours"]["t"]) * rate}
+    asked = {t * rate: t for t in case["times"]}  # time in ForeFire -> real time
 
     models = case.get("models")
     models = np.where(burnable, 0, -1) if models is None else np.asarray(models)
@@ -463,7 +465,7 @@ def run_fire(case: dict) -> dict:
     if arrival is not None:
         mark(0.0, burned(printToPathe(ff.execute("print[]"))))
     out, now = [], 0.0
-    for t in sorted(set(hours["t"][hours["t"] > 0]) | set(case["times"])):
+    for t in sorted(set(hours["t"][hours["t"] > 0]) | set(asked)):
         k = np.searchsorted(hours["t"], now, side="right") - 1  # the hour that holds `now`
         if k != fuel_now and not np.array_equal(fuel[k], fuel[fuel_now]):
             set_fuel(k)
@@ -473,15 +475,15 @@ def run_fire(case: dict) -> dict:
         wind_now = k
         ff.execute(f"step[dt={t - now}]")
         now = t
-        if t in case["times"] or arrival is not None:
+        if t in asked or arrival is not None:
             paths = printToPathe(ff.execute("print[]"))
             if not paths:
                 raise RuntimeError(f"ForeFire lost the front at t = {t:.0f} s")
             area = burned(paths)
             mark(t, area)
-            if t in case["times"]:
-                out.append({"t": t, "wkt": shapely.to_wkt(area)})
-    return {"passes": out, "arrival_s": arrival}
+            if t in asked:
+                out.append({"t": asked[t], "wkt": shapely.to_wkt(area)})
+    return {"passes": out, "arrival_s": None if arrival is None else arrival / rate}
 
 
 def fuel_scores(table: pd.DataFrame, early_h: float = 3.0) -> pd.DataFrame:

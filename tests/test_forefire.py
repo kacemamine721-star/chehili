@@ -269,10 +269,20 @@ def test_test_fires_are_refused():
 
 def test_rate_factor_scales_the_spread_rate():
     """D-072: every rate of the table times the factor; the head fire then runs at half the speed with 0.5."""
-    half, _ = sim.fuel_table("SH5", (0.6, 0.9), 0.005, 2, rate_factor=0.5)
-    cases = [_case(1, u=2.0, times=[600.0, 1200.0]), {**_case(1, u=2.0, times=[600.0, 1200.0]), "fuel_table": half}]
+    cases = [_case(1, u=2.0, times=[600.0, 1200.0]), {**_case(1, u=2.0, times=[600.0, 1200.0]), "rate_factor": 0.5}]
     (a1, b1), (a2, b2) = _run(*cases)
     assert (b2.bounds[2] - a2.bounds[2]) == pytest.approx(0.5 * (b1.bounds[2] - a1.bounds[2]), rel=0.1)
+
+
+def test_rate_factor_keeps_the_effect_of_the_wind():
+    """D-097: a small factor must not lower ForeFire's wind cap. The fire with factor 0.2 is, after five times the time,
+    the fire with factor 1, and it still runs faster in more wind."""
+    fast = _case(1, u=5.0, times=[600.0, 1200.0])
+    slow = {**_case(2, u=5.0, times=[3000.0, 6000.0]), "rate_factor": 0.2}
+    less = {**_case(2, u=2.5, times=[3000.0, 6000.0]), "rate_factor": 0.2}
+    (a1, b1), (a2, b2), (a3, b3) = _run(fast, slow, less, workers=3)
+    assert a2.area == pytest.approx(a1.area, rel=0.02) and b2.area == pytest.approx(b1.area, rel=0.02)
+    assert (b2.bounds[2] - a2.bounds[2]) > 1.5 * (b3.bounds[2] - a3.bounds[2])
 
 
 def test_arrival_times_follow_the_front():
