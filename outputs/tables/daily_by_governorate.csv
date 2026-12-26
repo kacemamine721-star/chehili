@@ -1,0 +1,13 @@
+governorate,fires,additive,xgb,blend,xgb_minus_additive,blend_minus_additive
+Beja,88,12,17,14,5,2
+Ben Arous,6,0,0,0,0,0
+Bizerte,238,77,142,122,65,45
+Jendouba,166,79,72,78,-7,-1
+Kairouan,24,7,6,8,-1,1
+Kasserine,141,74,75,82,1,8
+Le Kef,79,38,39,42,1,4
+Nabeul,17,1,1,1,0,0
+Siliana,43,16,13,16,-3,0
+Zaghouan,15,4,2,3,-2,-1
+all,817,308,367,366,59,58
+all but Bizerte,579,231,225,244,-6,13
